@@ -91,13 +91,15 @@ import Testing
         track.pause(at: at(61))
         #expect(track.pauses == [2])
 
-        // A minute later it carries on: the next second of audio is the track's third.
+        // A minute later it carries on. The first buffer to arrive ends half a second after Resume, so
+        // its first half was heard while paused: only the second half is kept, straight after the
+        // track's first two seconds. The buffer after it is kept whole.
         track.resume(at: at(62.5))
         track.resume(at: at(62.7))
-        append(track, second(3), at: at(63))
+        append(track, [Int16](repeating: 9, count: 8_000) + [Int16](repeating: 3, count: 8_000), at: at(63))
         append(track, second(4), at: at(64))
-        #expect(file.samples.count == 64_000 && track.elapsed == 4)
-        #expect(file.samples[32_000..<48_000].allSatisfy { $0 == 3 } && !file.samples.contains(9))
+        #expect(file.samples.count == 56_000 && track.elapsed == 3.5)
+        #expect(file.samples[32_000..<40_000].allSatisfy { $0 == 3 } && file.samples[40_000...].allSatisfy { $0 == 4 } && !file.samples.contains(9))
         // Where the track starts is told by the recording's clock, which a pause after it doesn't move.
         #expect(track.firstBufferAt == at(1))
 
@@ -105,13 +107,15 @@ import Testing
         // by (the track ends nine seconds after its first buffer did), without the minute it was paused.
         track.markGap()
         append(track, second(5), at: at(70))
-        #expect(file.samples.count == 144_000 && file.samples[64_000..<128_000].allSatisfy { $0 == 0 })
+        #expect(file.samples.count == 144_000 && file.samples[56_000..<128_000].allSatisfy { $0 == 0 })
 
         // Paused again a second after its last audio, and slow to come back after Resume (two seconds
         // before its next second of audio starts): the three seconds it missed while recording are
         // silence, the nine it was paused for are nothing.
         track.pause(at: at(71))
         track.resume(at: at(80))
+        // One that arrives at the moment of resuming is all from the pause, and none of it is kept.
+        append(track, second(9), at: at(80))
         append(track, second(6), at: at(83))
         #expect(track.pauses == [2, 9])
         #expect(file.samples.count == 208_000 && file.samples[144_000..<192_000].allSatisfy { $0 == 0 } && file.samples[192_000...].allSatisfy { $0 == 6 })

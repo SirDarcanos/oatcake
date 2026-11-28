@@ -86,17 +86,13 @@ public final class TrackWriter: @unchecked Sendable {
     private var _failure: String?
     private var clock = RecordingClock()
     private var _pauses: [Int] = []
+    /// When the recording was last resumed, until the first buffer that ends after it has been taken.
+    private var resumedAt: Date?
 
     public init(output: TrackOutput) { self.output = output }
 
     /// `now` is when the buffer arrived, which is when its last sample was heard.
-    public func append(_ samples: UnsafeBufferPointer<Int16>, at now: Date = Date()) {
-        let count = samples.count
-        var bufferPeak: Int16 = 0
-        for v in samples {
-            let level = v == Int16.min ? Int16.max : abs(v)
-            if level > bufferPeak { bufferPeak = level }
-        }
+    public func append(_ whole: UnsafeBufferPointer<Int16>, at now: Date = Date()) {
         lock.lock()
         defer { lock.unlock() }
         // A buffer that was already on its way when the recording finished, or after the disk filled.
@@ -106,6 +102,25 @@ public final class TrackWriter: @unchecked Sendable {
         guard !clock.isPaused else {
             _lastBufferAt = now
             return
+        }
+        // The first buffer after Resume was partly heard while paused: its last sample is from `now`,
+        // so whatever of it is older than the moment of resuming is left out, like the rest of the pause.
+        var samples = whole
+        if let resumed = resumedAt {
+            let since = Int((now.timeIntervalSince(resumed) * Double(recorderSampleRate)).rounded(.down))
+            let early = min(whole.count, max(0, whole.count - since))
+            guard early < whole.count else {
+                _lastBufferAt = now
+                return
+            }
+            samples = UnsafeBufferPointer(rebasing: whole[early...])
+            resumedAt = nil
+        }
+        let count = samples.count
+        var bufferPeak: Int16 = 0
+        for v in samples {
+            let level = v == Int16.min ? Int16.max : abs(v)
+            if level > bufferPeak { bufferPeak = level }
         }
         let heard = clock.time(now)
         do {
@@ -148,6 +163,7 @@ public final class TrackWriter: @unchecked Sendable {
         lock.withLock {
             guard !clock.isPaused else { return }
             clock.pause(at: now)
+            resumedAt = nil
             // Not at the very start, where there's nothing before it to keep apart, nor twice in one place.
             if samplesWritten > 0, _pauses.last != samplesWritten { _pauses.append(samplesWritten) }
         }
@@ -159,6 +175,7 @@ public final class TrackWriter: @unchecked Sendable {
         lock.withLock {
             guard clock.isPaused else { return }
             clock.resume(at: now)
+            resumedAt = now
             gapPending = true
         }
     }
