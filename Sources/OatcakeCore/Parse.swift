@@ -239,6 +239,13 @@ public struct TodoItem: Identifiable, Equatable, Sendable {
     }
 }
 
+/// The order to-dos are listed in: earliest due first, those with no date last, and of two due the
+/// same day, the newer meeting's first.
+public func dueFirst(_ a: TodoItem, _ b: TodoItem) -> Bool {
+    let da = a.dueDate ?? .distantFuture, db = b.dueDate ?? .distantFuture
+    return da != db ? da < db : (a.meeting.startedAt ?? .distantPast) > (b.meeting.startedAt ?? .distantPast)
+}
+
 /// The To-dos page's groups by due date, in the order they're listed.
 public enum DueGroup: Int, CaseIterable, Comparable, Sendable {
     case overdue, dueEarlier, today, thisWeek, nextWeek, later, noDate

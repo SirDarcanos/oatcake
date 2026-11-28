@@ -180,7 +180,7 @@ struct SidebarView: View {
         case .job(let id): .job(id)
         case .meeting(let path, _) where parentOf(path).isEmpty: .meeting(path)
         case .meeting, .folder: .folder(model.folder)
-        case .new: nil
+        case .new, .person: nil
         }
     }
 

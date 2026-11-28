@@ -44,7 +44,7 @@ public enum AskScope: Equatable, Hashable, Sendable {
         case .folder(let path): return path.isEmpty ? meetings : meetings.filter { $0.path.hasPrefix(path + "/") }
         case .person(let name):
             let wanted = personKey(name)
-            return wanted.isEmpty ? [] : meetings.filter { $0.participants?.contains { personKey($0) == wanted } ?? false }
+            return wanted.isEmpty ? [] : meetings.filter { $0.participants.contains { personKey($0) == wanted } }
         }
     }
 
@@ -72,8 +72,6 @@ public enum AskScope: Equatable, Hashable, Sendable {
 
 private func folderName(_ path: String) -> String { (path as NSString).lastPathComponent }
 
-/// A name as it's compared: capitals and the space around it don't make another person.
-private func personKey(_ name: String) -> String { name.trimmed.lowercased() }
 
 /**
  * The people Ask's pop-up offers: those who took part in the most of `meetings`, the most first and
@@ -85,7 +83,7 @@ public func askPeople(_ meetings: [TreeNode], besides me: String, limit: Int = 1
     for meeting in meetings {
         // Once for a meeting, however often its meeting.json lists them.
         var seen: Set<String> = [personKey(me), ""]
-        for name in meeting.participants ?? [] where seen.insert(personKey(name)).inserted {
+        for name in meeting.participants where seen.insert(personKey(name)).inserted {
             people[personKey(name), default: (name.trimmed, 0)].meetings += 1
         }
     }

@@ -419,7 +419,20 @@ struct MeetingView: View {
                         PageTitle(text: meta.title ?? meetingTitle(node)).frame(maxWidth: .infinity, alignment: .leading)
                         viewSwitch.padding(.top, 5)
                     }
-                    Text(metaLine).foregroundStyle(.secondary).padding(.top, 8)
+                    Text(when.joined(separator: " · ")).foregroundStyle(.secondary).padding(.top, 8)
+                    if !others.isEmpty {
+                        // Each of them opens that person's page: the page of the name as it's written here.
+                        FlowLayout(spacing: 6) {
+                            Text("With").foregroundStyle(.secondary).frame(minHeight: 24)
+                            ForEach(others, id: \.self) { name in
+                                PersonLink(name: plainName(name), boxed: true) {
+                                    Avatar(name: name, size: 20)
+                                    Text(plainName(name)).lineLimit(1)
+                                }
+                            }
+                        }
+                        .padding(.top, 6)
+                    }
                     RecordingPlayerView(url: recordingAudio, playback: playback, chapters: chapters) { model.library.reveal(path) }
                     if granola {
                         Notice(tone: .grey) { Text(granolaNotice(files)) }.padding(.top, 14)
@@ -494,14 +507,25 @@ struct MeetingView: View {
         })
     }
 
+    /// Under the title, and in what Copy and Share take: when it was, how long, and who with.
     var metaLine: String {
+        (when + (others.isEmpty ? [] : ["with \(others.map(plainName).joined(separator: ", "))"])).joined(separator: " · ")
+    }
+
+    /// The meeting's day, time and length.
+    private var when: [String] {
         let date = parseISO(meta.startedAt) ?? meetingDate(node)
         let length = parseISO(meta.endedAt).flatMap { end in parseISO(meta.startedAt).map { end.timeIntervalSince($0) } }
-        let withWhom = (meta.participants ?? []).filter { $0 != model.config.myName }
-            .map { $0.replacingOccurrences(of: #"\s*\(.*\)$"#, with: "", options: .regularExpression) }
-        return [date.map { longDay($0) }, date.map { timeOfDay($0) }, length.map(longDuration),
-                !granola && !withWhom.isEmpty ? "with \(withWhom.joined(separator: ", "))" : nil]
-            .compactMap { $0 }.joined(separator: " · ")
+        return [date.map { longDay($0) }, date.map { timeOfDay($0) }, length.map(longDuration)].compactMap { $0 }
+    }
+
+    /// Who the meeting was with, as meeting.json names them: not you, each once, and nobody for a
+    /// Granola import.
+    private var others: [String] {
+        guard !granola else { return [] }
+        var names: [String] = []
+        for name in meta.participants ?? [] where name != model.config.myName && !names.contains(name) { names.append(name) }
+        return names
     }
 
     /// Saved straight after the call, without anyone checking who's who (Settings › General › After a call).

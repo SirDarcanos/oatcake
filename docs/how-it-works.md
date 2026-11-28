@@ -55,8 +55,9 @@ your own, on your Mac or your network, instead.
 
 With a folder or **All meetings** chosen, or a meeting open, the window is laid out as Mail's is,
 in three columns: the sidebar, the meetings in that folder, and the meeting itself. The other
-screens (Home, To-dos, Record a call, a call being recorded, Who's who) have the rest of the window
-to themselves beside the sidebar, with their own name as the window's title. One toolbar runs
+screens (Home, To-dos, Record a call, a call being recorded, Who's who, a person's page) have the
+rest of the window to themselves beside the sidebar, with their own name as the window's title.
+One toolbar runs
 across the top: over the meeting list, the folder's name, how many meetings it has, and the search
 button; over the screen on the right, its own controls, what it is at the left and what can be
 done at the right. What doesn't fit goes in the toolbar's » menu. The window can be as narrow as
@@ -77,8 +78,22 @@ Mac's region writes them ("Thu 29 Oct" or "Thu, Oct 29"), on its 12- or 24-hour 
 at the bottom of the window says what just happened; one that says something went wrong stays
 until you click it.
 
+Each person has a page: their avatar and name, how many meetings they were in and how many of
+their to-dos are open, then **Meetings**, newest first, and **To-dos**, the open ones before the
+done. Click a meeting to open it, and tick a to-do as on the To-dos page (⌘Z ticks it back). Click
+someone's name or avatar under a meeting's title, a to-do's owner on Home or the To-dos page, or
+**Show meetings** in Settings › People to see their page; ⌘[ goes back to where you were. The page
+is made from what the Meetings folder already says (each meeting's people in `meeting.json`, each
+to-do's owner): nothing about anyone is looked up anywhere. Names match whatever their capitals,
+and a note in brackets after one is set aside, as it is under a meeting's title ("Jane Doe (Acme)"
+is Jane Doe). Otherwise "John" and "John Smith" are two people until one is put right, with
+[Rename People](#rename-people) in a meeting. Your own page also has the to-dos under your first
+name alone, as **Mine** has on the To-dos page. A label that isn't one person ("Voice 2") has no
+page.
+
 Oatcake opens where it was when it was last closed: Home, To-dos or the meeting that was open (on
-the tab last chosen), with the folder that was listed; or on a recording that was still going. Home
+the tab last chosen), with the folder that was listed; or on a recording that was still going.
+Closed on a person's page, it opens on Home. Home
 shows upcoming calls, the same rows as the sidebar's Upcoming (click one for Record a call,
 right-click to ignore it), with **Join the call** beside the one on now or next. The
 sidebar's **Record a call** button is beside it, or **Return to the call** during a call. When to-dos are enabled, Home
@@ -93,8 +108,8 @@ type, newest first, with the words marked; one found by its text shows the line 
 marked, and Escape or a click outside closes search. Search keeps its words and results: open it
 again and ↓ goes on to the next. ⌘F finds words on the tab you're reading, marked wherever they are;
 on the transcript, ⌘G and ⇧⌘G step through the lines with every word. After following a link (a
-to-do's, a citation in Ask or in a brief, a search result), ⌘[ goes back to where you were and ⌘]
-forward again.
+to-do's, a citation in Ask or in a brief, a search result, a person's name), ⌘[ goes back to where you
+were and ⌘] forward again.
 
 The window's commands are in the menus: File (New Folder, Refresh Calendars, Import Recording…, Move to Trash), Edit (Find, Search
 Meetings, Ask About Your Meetings, Ask a Saved Question), View (the meeting's tabs, the To-dos page's Open, Done and All,
@@ -432,6 +447,7 @@ a to-do's time (on the line under it, after its owner and due date) jumps to tha
 transcript. **To-dos** at the top of the sidebar gathers every meeting's to-dos (open and overdue
 counts beside it): Open / Done / All, grouped by due date, folder or owner, and everyone's, yours
 ("Mine" is your name from Settings) or one person's. It keeps those choices while Oatcake is open.
+Click a to-do's owner, there or on Home, for [that person's page](#the-window).
 Ticking one there updates that meeting's `todo.md`, and under Open it leaves the list a moment
 later, once its tick and line have been seen (⌘Z brings it back, and it's under Done too). Add a to-do under a meeting's Summary and it goes in that
 meeting's `todo.md`; add one on the To-dos page and it goes in the Meetings folder's own

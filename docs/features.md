@@ -124,6 +124,9 @@ Everything Oatcake does today, with a link to where each is described. Planned w
 - A window laid out as Mail's: the sidebar, a folder's meetings and the meeting, or the sidebar
   and one screen for Home, To-dos, recording and Who's who. It narrows to about half a laptop's
   screen, the sidebar making way for the meeting. [The window](how-it-works.md#the-window)
+- A page for each person: the meetings they were in and the to-dos they own, a click away from
+  their name in a meeting, on a to-do or in Settings › People. It's made from the Meetings folder
+  alone; nothing about anyone is looked up. [The window](how-it-works.md#the-window)
 - Each meeting a folder of Markdown (`summary.md`, `todo.md`, `transcript.md`, `notes.md`) and
   `meeting.json` in a Meetings folder you choose, kept in step with Finder.
   [Save](how-it-works.md#4-save)

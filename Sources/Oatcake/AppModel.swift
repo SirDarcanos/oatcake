@@ -19,6 +19,8 @@ enum Selection: Equatable {
     case new(CalendarEvent?)
     case live
     case job(String)
+    /// A person's page, by their name: the meetings they were in and the to-dos they own.
+    case person(String)
 }
 
 struct Jump: Equatable {
@@ -113,13 +115,14 @@ final class AppModel {
             // The window's split view is about to be made again with the other number of columns: what
             // the one before saved mustn't be what the new one opens on (see ContentView).
             if Self.listShown(oldValue) != listShown { forgetSavedColumns() }
-            // Kept for the next launch: Home, To-dos or a meeting. The other screens don't last.
+            // Kept for the next launch: Home, To-dos or a meeting. The other screens don't last, and a
+            // person's page gives way to Home.
             let screen: String?
             switch selection {
             case .meeting(let path, _):
                 lastMeeting = path
                 screen = "meeting"
-            case .home: screen = "home"
+            case .home, .person: screen = "home"
             case .todos: screen = "todos"
             default: screen = nil
             }
@@ -432,6 +435,8 @@ final class AppModel {
         case .folder: library.tree?.find(place.folder)?.kind == .folder
         case .live: recording.live != nil
         case .job(let id): jobs.pending.contains { $0.id == id } || jobs.unchecked.contains { $0.id == id }
+        // Someone whose meetings have all gone since still has a page, which says so.
+        case .person: true
         // A New recording gone back to would be a new one, so only the one a link was just followed
         // from is: what's kept for its call (prep notes, a brief) is there again.
         case .new: place == recordACallLeft && recording.live == nil
@@ -735,6 +740,16 @@ final class AppModel {
     func newRecording(_ event: CalendarEvent? = nil) {
         showWindow()
         leave(for: recording.live != nil ? .live : .new(event))
+    }
+
+    /// Follows a person's name or avatar (in a meeting, on a to-do, in Settings › People) to their
+    /// page, in the main window, which comes forward. Back (⌘[) returns to where you were. The page
+    /// is kept by their name without a note in brackets after it, so "Jane Doe (Acme)" and "Jane Doe"
+    /// are one place to go back to, as they're one page.
+    func openPerson(_ name: String) {
+        guard !name.trimmed.isEmpty else { return }
+        showWindow()
+        leave(for: .person(plainName(name)))
     }
 
     /// To another screen, which Back (and New recording's Cancel) comes back from.

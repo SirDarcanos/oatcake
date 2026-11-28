@@ -171,7 +171,7 @@ import Testing
     /// name twice in a meeting counts once, whatever its capitals. For one meeting, its participants.
     @Test func peopleToAskAbout() {
         func meeting(_ number: Int, _ people: [String]?) -> TreeNode {
-            TreeNode(name: "Call \(number)", path: "Team/Call \(number)", kind: .meeting, participants: people)
+            TreeNode(name: "Call \(number)", path: "Team/Call \(number)", kind: .meeting, participants: people ?? [])
         }
         let meetings = [meeting(1, ["John Doe", "Jane Doe", "Joe Bloggs"]), meeting(2, ["John Doe", " jane doe ", "JANE DOE", "Richard Roe"]),
                         meeting(3, ["Jane Doe", "Jane Smith", " "]), meeting(4, nil)]
