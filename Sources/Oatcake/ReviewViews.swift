@@ -168,6 +168,8 @@ struct ReviewView: View {
     private var title: String { draft.title.trimmed.isEmpty ? rec.title : draft.title.trimmed }
     /// The recording is already a meeting: saving updates it where it is, under the title it has.
     private var rechecking: Bool { rec.state == .saved }
+    /// Made from a file: there's no microphone track, and your own voice is one of the voices.
+    private var imported: Bool { rec.imported == true }
 
     var body: some View {
         Group {
@@ -305,7 +307,19 @@ struct ReviewView: View {
 
     private func cards(_ analysis: Analysis) -> some View {
         let visible = analysis.speakers.filter { voices[$0.id]?.into == nil }
-        let meTalk = analysis.me?.seconds ?? analysis.lines.filter { $0.speaker == me }.reduce(0) { $0 + $1.end - $1.start }
+        // The voices merged into you: their talking is yours.
+        let mine = analysis.speakers.filter { voices[$0.id]?.into == me }
+        // And the ones that reach you another way: merged into a voice that was merged into you, or
+        // given your own name. Saving gives you their lines, so this card counts their talking too.
+        func endsAsYou(_ id: String) -> Bool {
+            var at = id, seen = Set<String>()
+            while let next = voices[at]?.into, seen.insert(at).inserted { at = next }
+            guard at != me else { return true }
+            return voices[at]?.leftOut != true && voices[at]?.name.trimmed.lowercased() == myName.lowercased()
+        }
+        let yours = analysis.speakers.filter { endsAsYou($0.id) }
+        let meTalk = (analysis.me?.seconds ?? analysis.lines.filter { $0.speaker == me }.reduce(0) { $0 + $1.end - $1.start })
+            + yours.reduce(0) { $0 + $1.seconds }
         let colors = provisionalColors(names(analysis))
         let folders = (model.library.tree?.allFolders ?? []).map(\.path)
         return VStack(alignment: .leading, spacing: 16) {
@@ -340,8 +354,13 @@ struct ReviewView: View {
             if !error.isEmpty { Notice(tone: .red) { Text(error) } }
             if analysis.speakers.isEmpty {
                 Notice(tone: .amber) {
-                    Text("No other voices were heard").fontWeight(.semibold)
-                    Text("Only your microphone picked anything up. If people were talking on the call, check that Oatcake is allowed in System Settings › Privacy & Security › Screen & System Audio Recording.")
+                    if imported {
+                        Text("No voices were heard").fontWeight(.semibold)
+                        Text("Oatcake found no speech in this file. Play the file to check that people can be heard talking in it.")
+                    } else {
+                        Text("No other voices were heard").fontWeight(.semibold)
+                        Text("Only your microphone picked anything up. If people were talking on the call, check that Oatcake is allowed in System Settings › Privacy & Security › Screen & System Audio Recording.")
+                    }
                 }
             }
             // Why the model's name suggestions were skipped, in plain words.
@@ -356,12 +375,22 @@ struct ReviewView: View {
                 HStack(spacing: 10) {
                     Avatar(name: myName, size: 30, remember: false, color: colors[myName])
                     VStack(alignment: .leading, spacing: 1) {
-                        Text("\(myName) · your microphone").fontWeight(.semibold)
-                        Text("\(longDuration(meTalk)) talking").font(.callout).foregroundStyle(.secondary)
+                        // A file has no microphone track: you're in it once one of its voices is merged into you.
+                        Text(imported ? myName : "\(myName) · your microphone").fontWeight(.semibold)
+                        Text(imported && yours.isEmpty ? "No voice yet" : "\(longDuration(meTalk)) talking").font(.callout).foregroundStyle(.secondary)
                     }
                 }
                 if let quotes = analysis.me?.quotes, !quotes.isEmpty { clips(quotes) }
-                Text("Labelled with your name from Settings.").font(.callout).foregroundStyle(.secondary)
+                Text(imported ? "Imported from a file, so your own voice is one of the voices below: name it like the others, or choose Merge With › \(myName) from its ⋯ menu."
+                     : "Labelled with your name from Settings.").font(.callout).foregroundStyle(.secondary)
+                // A voice merged into you has no card of its own to undo it from.
+                if !mine.isEmpty {
+                    HStack(spacing: 4) {
+                        Text("Includes \(mine.map { label(analysis, $0.id) }.joined(separator: ", ")).")
+                        Button("Undo") { for o in mine { voices[o.id]?.into = nil } }.buttonStyle(.link)
+                    }
+                    .font(.callout).foregroundStyle(.secondary)
+                }
             }
             ForEach(visible, id: \.id) { s in voiceCard(analysis, s, visible: visible, colors: colors) }
         }
@@ -398,7 +427,7 @@ struct ReviewView: View {
                     } else {
                         if !v.mixed {
                             Menu("Merge With") {
-                                Button("\(myName) (your microphone)") { voices[s.id]?.into = me }
+                                Button(imported ? myName : "\(myName) (your microphone)") { voices[s.id]?.into = me }
                                 ForEach(targets, id: \.id) { o in
                                     Button(voices[o.id].map { $0.name.trimmed.isEmpty ? label(analysis, o.id) : $0.name.trimmed } ?? label(analysis, o.id)) {
                                         voices[s.id]?.into = o.id

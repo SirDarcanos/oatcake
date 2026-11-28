@@ -26,8 +26,8 @@ leaves it, unless you point Oatcake at a model server of your own on your networ
 - **Meetings as folders** of Markdown in a folder you choose, organised by dragging, searched, and
   copied or shared formatted. [Save](docs/how-it-works.md#4-save)
 - **[Ask](docs/how-it-works.md#5-ask)** questions about a meeting or across them.
-- **[Imports](docs/importing.md)** from Granola and Quill, and
-  **[updates itself](docs/updates.md)** from signed releases.
+- **[Imports](docs/importing.md)** of audio and video files recorded elsewhere, and from Granola
+  and Quill, and **[updates itself](docs/updates.md)** from signed releases.
 
 [Features](docs/features.md) lists everything Oatcake does.
 
@@ -57,7 +57,7 @@ recording's permissions and the model downloads, and what to tell the people on 
   [Calendars](docs/settings.md#calendars), [People](docs/settings.md#people),
   [Models](docs/settings.md#models), [Summaries](docs/settings.md#summaries),
   [Storage](docs/settings.md#storage) and [Updates](docs/settings.md#updates).
-- [Importing from Granola and Quill](docs/importing.md).
+- [Importing](docs/importing.md) an audio or video file, and from Granola and Quill.
 - [Speech and language models](docs/models.md): [speech models](docs/models.md#speech-models),
   [the language model](docs/models.md#language-model) and [accuracy](docs/models.md#accuracy).
 - [Updates](docs/updates.md): how Oatcake checks for and installs a new release.

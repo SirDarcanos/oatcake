@@ -329,8 +329,11 @@ final class Jobs {
     }
 
     func discard(_ rec: Recording) {
-        app.confirm(Confirmation(title: "Discard this call?",
-                                    text: "The audio, transcript and your notes will be deleted. This can’t be undone.",
+        // An imported file isn't a call, and what goes is Oatcake's copy of its sound: the file itself is what you'd fear for.
+        let imported = rec.imported == true
+        app.confirm(Confirmation(title: imported ? "Discard this recording?" : "Discard this call?",
+                                    text: imported ? "Oatcake’s copy of the audio and its transcript will be deleted. The file you imported stays where it is."
+                                        : "The audio, transcript and your notes will be deleted. This can’t be undone.",
                                     ok: "Discard", cancel: "Cancel") { [self] in
             // A helper still analysing it would write its transcript and clips back after the folder had gone.
             helpers.removeValue(forKey: rec.id)?.terminate()
@@ -342,7 +345,7 @@ final class Jobs {
             Reminders.withdrawReadyToCheck(rec.id)
             progress.removeValue(forKey: rec.id)
             app.showFolder()
-            toast("Call discarded")
+            toast(imported ? "Recording discarded" : "Call discarded")
             refresh()
         })
     }

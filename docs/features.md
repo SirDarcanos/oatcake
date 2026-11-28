@@ -40,6 +40,9 @@ Everything Oatcake does today, with a link to where each is described. Planned w
   [The menu bar](how-it-works.md#the-menu-bar)
 - A recording carries on if Oatcake crashes, and is picked up if it opens again within ten minutes.
   [Security](security.md)
+- An audio or video file recorded somewhere else (a voice memo, a call from another app) imported
+  as a recording: transcribed, split into voices and named in Who's who like a call, with nobody
+  in it taken to be you. [Importing](importing.md#an-audio-or-video-file)
 
 ## Calendar
 
@@ -180,7 +183,7 @@ nothing listens on the network.
 ## Getting started and staying up to date
 
 - Install with one Terminal line, or by hand. [Install](install.md)
-- Import from Granola's export and Quill's backup. [Importing](importing.md)
+- Import from Granola's export and Quill's backup. [Importing](importing.md#granola)
 - Updates from signed releases, checked daily and installed when you choose.
   [Updates](updates.md)
 - Moving from the Electron version (0.3 and earlier) in place.
