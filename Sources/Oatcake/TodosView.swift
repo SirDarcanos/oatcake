@@ -8,14 +8,25 @@ import SwiftUI
     static var owner = TodosView.Owner.everyone
 }
 
+/// How many of a person's to-dos are open in the list on their page, as that list has them just
+/// now: one ticked there counts at once, before the app has read its file back. nil while the list
+/// isn't on screen. Their page's own count follows it.
+struct OpenTodosListed: PreferenceKey {
+    static let defaultValue: Int? = nil
+    static func reduce(value: inout Int?, nextValue: () -> Int?) { value = nextValue() ?? value }
+}
+
 /// Every meeting's to-dos in one place. Ticking one updates that meeting's todo.md.
 struct TodosView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.undoManager) private var undoManager
     private let homePreview: Bool
+    /// On a person's page: only the to-dos they own.
+    private let person: String?
 
-    init(homePreview: Bool = false) {
+    init(homePreview: Bool = false, person: String? = nil) {
         self.homePreview = homePreview
+        self.person = person
     }
 
     enum Status: CaseIterable, Hashable {
@@ -46,8 +57,9 @@ struct TodosView: View {
     /// so two quick ticks in one meeting don't undo each other.
     @ViewState private var local: [String: String] = [:]
     /// To-dos just ticked here: item ID → that tick. Where only open ones are listed (Open, and
-    /// Home), each stays a moment so its tick and line can be seen before it leaves. Ticked, unticked
-    /// and ticked again, it's the last tick that takes it away.
+    /// Home), each stays a moment so its tick and line can be seen before it leaves; on a person's
+    /// page, before it joins the done ones. Ticked, unticked and ticked again, it's the last tick
+    /// that takes it away.
     @ViewState private var ticks: [String: UUID] = [:]
     private var justTicked: Set<String> { Set(ticks.keys) }
     @FocusState private var addFocused: Bool
@@ -65,6 +77,8 @@ struct TodosView: View {
         SwiftUI.Group {
             if homePreview {
                 preview(items, today: today, myName: myName)
+            } else if let person {
+                owned(by: person, items, today: today, myName: myName)
             } else {
                 fullPage(items, today: today, myName: myName)
                     .focusedSceneValue(\.todoStatus, $status)
@@ -107,9 +121,19 @@ struct TodosView: View {
         }
     }
 
-    private func dueFirst(_ a: TodoItem, _ b: TodoItem) -> Bool {
-        let da = a.dueDate ?? .distantFuture, db = b.dueDate ?? .distantFuture
-        return da != db ? da < db : (a.meeting.startedAt ?? .distantPast) > (b.meeting.startedAt ?? .distantPast)
+    /// A person's page: the to-dos they own, the open ones and then the done, each ticked and
+    /// unticked as on the To-dos page.
+    private func owned(by person: String, _ items: [TodoItem], today: Date, myName: String) -> some View {
+        let theirs = items.filter { owns(person, todoOwnedBy: $0.todo.owner, myName: myName) }
+        let open = theirs.filter { !$0.todo.done || justTicked.contains($0.id) }.sorted(by: dueFirst)
+        let done = theirs.filter { $0.todo.done && !justTicked.contains($0.id) }.sorted(by: dueFirst)
+        return VStack(alignment: .leading, spacing: 0) {
+            if theirs.isEmpty { Text("No to-dos under this name.").foregroundStyle(.secondary) }
+            // The page is theirs, so a row needn't name its owner.
+            ForEach(open + done) { item in row(item, today: today, myName: myName, showOwner: false) }
+        }
+        // One just ticked is still listed among the open ones for a moment, but it's done.
+        .preference(key: OpenTodosListed.self, value: theirs.filter { !$0.todo.done }.count)
     }
 
     private func fullPage(_ items: [TodoItem], today: Date, myName: String) -> some View {
@@ -145,8 +169,15 @@ struct TodosView: View {
                     .font(.caption).foregroundStyle(.secondary).padding(.top, 6)
                 ForEach(groups, id: \.key) { group in
                     HStack(spacing: 6) {
-                        if grouping == .owner, let o = group.items.first?.todo.owner, !o.isEmpty { Avatar(name: o, size: 18) }
-                        Text(group.label).foregroundStyle(group.key == "0" && grouping == .due ? AnyShapeStyle(.red) : AnyShapeStyle(.primary))
+                        if grouping == .owner, let o = group.items.first?.todo.owner, !o.isEmpty {
+                            // The heading names the group's owner: it opens their page, as a row's owner does.
+                            PersonLink(name: pageName(o, myName)) {
+                                Avatar(name: o, size: 18)
+                                Text(group.label)
+                            }
+                        } else {
+                            Text(group.label).foregroundStyle(group.key == "0" && grouping == .due ? AnyShapeStyle(.red) : AnyShapeStyle(.primary))
+                        }
                         Text("\(group.items.count)").foregroundStyle(.secondary)
                     }
                     .font(.scaled(.callout, textScale, weight: .semibold))
@@ -272,10 +303,14 @@ struct TodosView: View {
             // Grouped by owner, the group heading already names them. The owner and the due date
             // take the width they need (up to a limit), and the task has the rest.
             if showOwner {
-                HStack(spacing: 5) {
+                // Aligned on its top, so the room the owner has to be clicked in doesn't push them down the row.
+                HStack(alignment: .top, spacing: 5) {
                     if !item.todo.owner.isEmpty {
-                        Avatar(name: item.todo.owner, size: 18)
-                        Text(ownerLabel(item.todo.owner, myName)).lineLimit(1)
+                        // Clicking the owner opens their page.
+                        PersonLink(name: pageName(item.todo.owner, myName)) {
+                            Avatar(name: item.todo.owner, size: 18)
+                            Text(ownerLabel(item.todo.owner, myName)).lineLimit(1)
+                        }
                     }
                 }
                 .font(.scaled(.callout, textScale))
@@ -296,6 +331,10 @@ struct TodosView: View {
         .font(.scaled(.body, textScale))
         .padding(.vertical, 7)
     }
+
+    /// Whose page an owner's name opens: yours, under your name from Settings, when the owner is
+    /// you ("John" for John Smith, shown as "You"), and otherwise the owner's as it's written.
+    private func pageName(_ owner: String, _ myName: String) -> String { isMe(owner, myName) ? myName : owner }
 
     /// One of your own list's to-dos, being put right: Return saves it, Escape leaves it as it was.
     private func editRow(_ item: TodoItem) -> some View {

@@ -102,6 +102,84 @@ import Testing
         #expect(noMatch.requests.count == 1)
     }
 
+    /// What Ask looks through besides the open meeting: every meeting, one folder's (and those of the
+    /// folders inside it) or one person's. A scope with nothing in it is said, from Home, without
+    /// asking the model.
+    @Test func askScope() async throws {
+        let meetings = TestMeetings()
+        defer { meetings.remove() }
+        let kickoff = "Clients/2026-11-09 1000 Kickoff", pricing = "Clients/Acme/2026-11-10 1000 Pricing"
+        let archived = "Clients archive/2026-11-01 1000 Old pricing", sync = "Team/2026-11-11 1000 Weekly sync"
+        try meetings.write(kickoff, .summary, "- Pricing comes later.\n",
+                           meta: #"{"title":"Kickoff","startedAt":"2026-11-09T10:00:00.000Z","participants":["John Doe","Jane Smith"]}"#)
+        try meetings.write(pricing, .transcript, "**[02:00] Jane Smith:** The pricing is nine thousand.\n",
+                           meta: #"{"title":"Pricing","startedAt":"2026-11-10T10:00:00.000Z","participants":["John Doe"," jane smith ","Joe Bloggs"]}"#)
+        try meetings.write(archived, .summary, "- The old pricing was five thousand.\n", meta: #"{"title":"Old pricing","participants":["John Doe","Richard Roe"]}"#)
+        try meetings.write(sync, .transcript, "**[01:00] Richard Roe:** Pricing is on the agenda.\n",
+                           meta: #"{"title":"Weekly sync","startedAt":"2026-11-11T10:00:00.000Z","participants":["John Doe","Richard Roe"]}"#)
+        let lib = Meetings(root: meetings.root)
+        let all = lib.tree().allMeetings
+        func paths(_ scope: AskScope) -> Set<String> { Set(scope.narrowed(all).map(\.path)) }
+        #expect(paths(.everything).count == 4 && paths(.folder("")).count == 4)
+        // A folder takes in the folders inside it, and not one whose name only starts the same.
+        #expect(paths(.folder("Clients")) == [kickoff, pricing] && paths(.folder("Clients/Acme")) == [pricing] && paths(.folder("Nowhere")).isEmpty)
+        // A person, whatever the capitals and the space around the name, here or in meeting.json; not part of a name.
+        #expect(paths(.person(" JANE SMITH ")) == [kickoff, pricing] && paths(.person("Jane")).isEmpty && paths(.person(" ")).isEmpty)
+        #expect(AskScope.everything.label == "All meetings" && AskScope.folder("Clients/Acme").label == "Folder: Acme")
+        #expect(AskScope.person(" Jane Smith ").label == "Person: Jane Smith")
+
+        // From Home, only the folder's meetings are searched, though every meeting has the word.
+        let server = try await StandIn.model { $0.json["response_format"] != nil ? #"{"beyond":true,"search":["pricing"]}"# : "Nine thousand [M1 02:00]." }
+        var config = server.config
+        config.outputDir = meetings.root.path
+        let question = "What is the pricing?"
+        let inFolder = try await OatcakeCore.ask(config, meeting: nil, question: question, meetings: lib, scope: .folder("Clients"), now: november, locale: american)
+        #expect(inFolder == "Nine thousand [Pricing · Nov 10 · 02:00](Clients/Acme/2026-11-10%201000%20Pricing#02:00).")
+        var read = try #require(server.requests.last).messages.user
+        #expect(read.hasPrefix("[M1] Pricing") && read.contains("[M2] Kickoff") && !read.contains("Old pricing") && !read.contains("Weekly sync"))
+        // And only the person's.
+        _ = try await OatcakeCore.ask(config, meeting: nil, question: question, meetings: lib, scope: .person("richard roe"))
+        read = try #require(server.requests.last).messages.user
+        #expect(read.hasPrefix("[M1] Weekly sync") && read.contains("[M2] Old pricing") && !read.contains("Kickoff") && !read.contains("nine thousand"))
+
+        // The open meeting is read first whatever is chosen: the rest come from the scope.
+        _ = try await OatcakeCore.ask(config, meeting: sync, question: question, meetings: lib, scope: .folder("Clients/Acme"))
+        read = try #require(server.requests.last).messages.user
+        #expect(read.hasPrefix("[M1] Weekly sync") && read.contains("Pricing is on the agenda.") && read.contains("[M2] Pricing"))
+        #expect(!read.contains("Kickoff") && !read.contains("Old pricing"))
+        // With nothing else in the scope, it's answered from the open meeting alone, in one request.
+        var asked = server.requests.count
+        _ = try await OatcakeCore.ask(config, meeting: sync, question: question, meetings: lib, scope: .person("Jane Doe"))
+        read = try #require(server.requests.last).messages.user
+        #expect(server.requests.count == asked + 1 && read.hasPrefix("[M1] Weekly sync") && !read.contains("[M2]"))
+
+        // From Home there's nothing to read then, and the model isn't asked.
+        asked = server.requests.count
+        let noFolder = try await OatcakeCore.ask(config, meeting: nil, question: question, meetings: lib, scope: .folder("Nowhere"))
+        #expect(noFolder == "There are no saved meetings in the “Nowhere” folder. Choose All meetings to look through everything.")
+        let noPerson = try await OatcakeCore.ask(config, meeting: nil, question: question, meetings: lib, scope: .person("Jane Doe"))
+        #expect(noPerson == "There are no saved meetings that Jane Doe took part in. Choose All meetings to look through everything.")
+        #expect(server.requests.count == asked)
+        // Meetings in the scope, and none with the words: it says where it looked.
+        let noMatch = try await StandIn.model { _ in #"{"beyond":true,"search":["zebra"]}"# }
+        config.llm = noMatch.config.llm
+        let missing = try await OatcakeCore.ask(config, meeting: nil, question: "What about the zebra?", meetings: lib, scope: .folder("Clients"))
+        #expect(missing.hasPrefix("I couldn’t find a meeting in the “Clients” folder that matches.") && noMatch.requests.count == 1)
+    }
+
+    /// The people Ask's pop-up offers: those in the most meetings first, then A–Z, without you. A
+    /// name twice in a meeting counts once, whatever its capitals. For one meeting, its participants.
+    @Test func peopleToAskAbout() {
+        func meeting(_ number: Int, _ people: [String]?) -> TreeNode {
+            TreeNode(name: "Call \(number)", path: "Team/Call \(number)", kind: .meeting, participants: people ?? [])
+        }
+        let meetings = [meeting(1, ["John Doe", "Jane Doe", "Joe Bloggs"]), meeting(2, ["John Doe", " jane doe ", "JANE DOE", "Richard Roe"]),
+                        meeting(3, ["Jane Doe", "Jane Smith", " "]), meeting(4, nil)]
+        #expect(askPeople(meetings, besides: " john doe") == ["Jane Doe", "Jane Smith", "Joe Bloggs", "Richard Roe"])
+        #expect(askPeople(meetings, besides: "John Doe", limit: 2) == ["Jane Doe", "Jane Smith"])
+        #expect(askPeople([meetings[0]], besides: "John Doe") == ["Jane Doe", "Joe Bloggs"] && askPeople([], besides: "John Doe").isEmpty)
+    }
+
     /// To-dos turned off: Ask isn't given them, in the open meeting or in the others it looks through.
     @Test func askWithoutTodos() async throws {
         let meetings = TestMeetings()

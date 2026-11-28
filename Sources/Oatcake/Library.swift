@@ -1,5 +1,6 @@
 // The Meetings folder as the window shows it: its folders and meetings, their to-dos, and everything
-// that renames, moves, trashes, reads or writes them. Imports from Granola and Quill land here too.
+// that renames, moves, trashes, reads or writes them. Imports from Granola and Quill land here too,
+// and a file imported as a recording starts here.
 
 import AppKit
 import OatcakeCore
@@ -32,8 +33,8 @@ final class Library {
     private(set) var todoCounts: (open: Int, overdue: Int) = (0, 0)
     /// The day the counts were made on: what's overdue changes at midnight.
     private var countedOn = Date.distantPast
-    /// What the last import from Granola or Quill did, in words, and whether it failed. Kept here
-    /// rather than in Settings' row, so it's still there if Settings was closed while it ran.
+    /// What the last import from Granola or Quill, or of a recording, did, in words, and whether it
+    /// failed. Kept here rather than in Settings' row, so it's still there if Settings was closed while it ran.
     var importOutcomes: [String: (text: String, failed: Bool)] = [:]
     private var watcher: FolderWatcher?
 
@@ -291,7 +292,7 @@ final class Library {
         panel.title = "Import from \(source)"
         panel.prompt = "Import"
         panel.allowedContentTypes = types
-        guard importing == nil, panel.runModal() == .OK, let url = panel.url else { return }
+        guard !isImporting, panel.runModal() == .OK, let url = panel.url else { return }
         importing = source
         defer { importing = nil }
         let root = meetings.root
@@ -306,6 +307,47 @@ final class Library {
             refresh()
         } catch {
             importOutcomes[source] = (error.localizedDescription, true)
+        }
+    }
+
+    /// The file being imported as a recording, by the title it will have, and how far converting it
+    /// has got (0 to 1). Kept here as `importing` is, and for the sidebar, which shows it meanwhile.
+    var importingRecording: (title: String, fraction: Double)?
+
+    /// One import at a time, of whichever kind.
+    var isImporting: Bool { importing != nil || importingRecording != nil }
+
+    /// What a recording's import is remembered under in `importOutcomes`.
+    static let recordingImport = "recording"
+
+    /// Settings › Import a recording, and File › Import Recording…: pick an audio or video file and
+    /// make a recording of it, whose meeting goes into `folder`. From there it's transcribed and
+    /// checked like a call that has just ended.
+    func importRecording(into folder: String) async {
+        let panel = NSOpenPanel()
+        panel.title = "Import a recording"
+        panel.prompt = "Import"
+        panel.allowedContentTypes = [.audio, .movie]
+        guard !isImporting, panel.runModal() == .OK, let url = panel.url else { return }
+        let title = importedTitle(of: url)
+        importingRecording = (title, 0)
+        defer { importingRecording = nil }
+        do {
+            _ = try await Task.detached {
+                // On the main queue, in order, as the import reports from its background task.
+                try await OatcakeCore.importRecording(url, folder: folder, progress: { fraction in
+                    DispatchQueue.main.async { self.importingRecording?.fraction = fraction }
+                })
+            }.value
+            // What Settings goes on saying, so in words that stay true once it has been transcribed and saved.
+            importOutcomes[Self.recordingImport] = ("“\(title)” was imported, and went to Who’s who to be transcribed.", false)
+            // Once the recordings have been read again: its row under Who's who takes over from the one that says it's importing.
+            await app.refreshed()
+            toast("Imported “\(title)”. It’s being transcribed under Who’s who.")
+        } catch {
+            importOutcomes[Self.recordingImport] = (error.localizedDescription, true)
+            // Said in the window too: from the File menu, Settings may not be open to say it.
+            toast(error.localizedDescription, isError: true)
         }
     }
 

@@ -56,8 +56,9 @@ struct SidebarView: View {
             Label("Home", systemImage: "house").tag(SidebarItem.home)
             if model.config.todosEnabled { todosRow.tag(SidebarItem.todos) }
             if model.calendar.hasCalendars { upcoming }
-            if !model.jobs.list.isEmpty {
+            if !model.jobs.list.isEmpty || model.library.importingRecording != nil {
                 Section("Who’s who") {
+                    if let importing = model.library.importingRecording { importingRow(importing.title, importing.fraction) }
                     ForEach(model.jobs.list) { job in jobRow(job).tag(SidebarItem.job(job.id)) }
                 }
             }
@@ -179,7 +180,7 @@ struct SidebarView: View {
         case .job(let id): .job(id)
         case .meeting(let path, _) where parentOf(path).isEmpty: .meeting(path)
         case .meeting, .folder: .folder(model.folder)
-        case .new: nil
+        case .new, .person: nil
         }
     }
 
@@ -353,6 +354,19 @@ struct SidebarView: View {
             }
         }
         .contextMenu { Button("Discard…") { model.jobs.discard(job.rec) } }
+    }
+
+    /// A file being imported as a recording. Nothing to open yet: once it's whole, its recording's
+    /// row takes this one's place.
+    private func importingRow(_ title: String, _ fraction: Double) -> some View {
+        HStack(spacing: 9) {
+            ProgressView().controlSize(.mini).frame(width: 14)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(title).lineLimit(1)
+                Text("Importing · \(Int(fraction * 100))%").font(.caption).foregroundStyle(.secondary)
+            }
+        }
+        .accessibilityElement(children: .combine)
     }
 
     private func jobStatus(_ job: Jobs.Job) -> String {

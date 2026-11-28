@@ -76,6 +76,42 @@ extension MeetingView {
         model.jobs.regenerate(part, path, template: template)
     }
 
+    /// Change Summary…: what was asked goes to the model once edits to the summary are saved, as it's
+    /// given the summary as it stands. A failed save must not have its text written over.
+    func changeSummary(_ request: String) {
+        flush()
+        guard !model.edits.isWaiting(in: path) else { return }
+        model.jobs.changeSummary(path, request: request)
+    }
+
+    /// The summary being changed as asked, or why it couldn't be. The summary that's there stays meanwhile.
+    @ViewBuilder var changeNotice: some View {
+        if model.jobs.summarising.contains(path) {
+            Notice(tone: .blue) {
+                Text("Changing the summary…").fontWeight(.semibold)
+                Text("Your summary stays until the changed one is ready.")
+            }.padding(.bottom, 16)
+        } else if let error = model.jobs.summaryErrors[path] {
+            Notice(tone: .red) {
+                ModelError(raw: error, prefix: "Couldn’t change the summary. ")
+                Text("Your summary was kept as it is.")
+                HStack(spacing: 10) {
+                    Button("Try again") { changeSummary(model.jobs.changing[path] ?? "") }
+                        .disabled((files?[.summary] ?? "").trimmed.isEmpty)
+                    SettingsPaneLink(pane: .models, title: "Open Settings").buttonStyle(.link)
+                    // Put aside: nothing was changed, so there's nothing else to clear up.
+                    Button("Dismiss") {
+                        model.jobs.summaryErrors.removeValue(forKey: path)
+                        model.jobs.changing.removeValue(forKey: path)
+                        model.jobs.regenerating.removeValue(forKey: path)
+                    }
+                    .buttonStyle(.link)
+                }
+                .padding(.top, 6)
+            }.padding(.bottom, 16)
+        }
+    }
+
     /// A meeting without its summary: it's being written now (after a save), or the model couldn't
     /// be reached and it can be written when it can.
     @ViewBuilder private var summaryLater: some View {
@@ -102,5 +138,46 @@ extension MeetingView {
                 .padding(.top, 6)
             }
         }
+    }
+}
+
+/// Change Summary…: what should be different about the summary, for the model to change and leave
+/// the rest. Nothing is asked after it: the old summary stays until the changed one is ready, and
+/// Undo puts it back.
+struct ChangeSummarySheet: View {
+    let change: (String) -> Void
+    @Environment(\.dismiss) private var dismiss
+    @ViewState private var request = ""
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text("Change summary").font(.headline)
+            VStack(alignment: .leading, spacing: 6) {
+                Text("What should change?")
+                // Plain, with a border of its own: the rounded style draws one line whatever space is reserved.
+                TextField("", text: $request, prompt: Text("Shorter, or add the numbers we agreed"), axis: .vertical)
+                    .textFieldStyle(.plain)
+                    .lineLimit(2, reservesSpace: true)
+                    .padding(.horizontal, 7)
+                    .padding(.vertical, 5)
+                    .background(RoundedRectangle(cornerRadius: 6).strokeBorder(Color.line))
+                    .accessibilityLabel("What should change?")
+            }
+            Text("Oatcake’s model makes that change and leaves the rest of the summary as it is. It reads the transcript and your notes, so it can add something that was said. Edit › Undo puts the old summary back.")
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            HStack {
+                Spacer()
+                Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
+                Button("Change") {
+                    change(request.trimmed)
+                    dismiss()
+                }
+                .keyboardShortcut(.defaultAction)
+                .disabled(request.trimmed.isEmpty)
+            }
+        }
+        .padding(20)
+        .frame(width: 460)
     }
 }

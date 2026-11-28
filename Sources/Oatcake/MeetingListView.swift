@@ -7,7 +7,6 @@ struct MeetingListView: View {
     /// The meetings selected with ⌘- or ⇧-click. One selected meeting is the open one, so this only
     /// matters when there are several.
     @ViewState private var picked: Set<String> = []
-    @AppStorage(TextScale.key) private var textScale = 1.0
 
     var body: some View {
         let folder = model.library.tree?.find(model.folder) ?? model.library.tree
@@ -43,7 +42,11 @@ struct MeetingListView: View {
                     picked = paths
                     if paths.count == 1, let p = paths.first { model.selectMeeting(p) }
                 })) {
-                    ForEach(rows) { row($0, everything: everything, folder: folder?.path ?? "").tag($0.path) }
+                    ForEach(rows) { m in
+                        MeetingListRow(meeting: m, everything: everything, folder: folder?.path ?? "")
+                            .draggable(MeetingItem(m.path, in: model.library.meetings.root))
+                            .tag(m.path)
+                    }
                 }
                 .listStyle(.plain)
                 // Right-clicking a selected meeting acts on every selected one; any other, on just that one.
@@ -93,12 +96,25 @@ struct MeetingListView: View {
         let several = picked.intersection(listed)
         return several.count > 1 ? several : Set([selectedPath].compactMap { $0 })
     }
+}
 
-    private func row(_ m: TreeNode, everything: Bool, folder: String) -> some View {
+/// A meeting as the meeting list writes it: its day and time, its title (and its folder, among every
+/// folder's meetings) and the first line of its summary. A person's page lists their meetings the same way.
+struct MeetingListRow: View {
+    @Environment(AppModel.self) private var model
+    @AppStorage(TextScale.key) private var textScale = 1.0
+    let meeting: TreeNode
+    /// Listed among every folder's meetings, so each says which folder it's in.
+    let everything: Bool
+    /// The folder the list is of, whose name a title needn't repeat.
+    var folder = ""
+
+    var body: some View {
+        let m = meeting
         let date = meetingDate(m)
         let title = meetingTitle(m)
         let calendars = model.calendar.labels(for: m.calendarIDs)
-        return VStack(alignment: .leading, spacing: 3) {
+        VStack(alignment: .leading, spacing: 3) {
             HStack(alignment: .firstTextBaseline, spacing: 5) {
                 Text(date.map { shortDay($0) } ?? m.name).fontWeight(.semibold).lineLimit(1)
                 if let date {
@@ -130,6 +146,5 @@ struct MeetingListView: View {
         }
         .font(.scaled(.body, textScale))
         .padding(.vertical, 4)
-        .draggable(MeetingItem(m.path, in: model.library.meetings.root))
     }
 }

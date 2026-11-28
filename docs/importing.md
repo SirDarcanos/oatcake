@@ -1,4 +1,39 @@
-# Importing from Granola and Quill
+# Importing
+
+An audio or video file recorded anywhere else, and the meetings you have in Granola or Quill.
+
+## An audio or video file
+
+A recording made somewhere else (a voice memo, a call recorded in another app, a video of a
+meeting) becomes a meeting like one Oatcake recorded. Open Settings › Storage › Import a recording ›
+**Import…**, or File › **Import Recording…**, and pick the file: anything macOS can play, such as
+`.m4a`, `.mp3`, `.wav`, `.aiff`, `.flac`, `.mp4` or `.mov`. Of a video, only the sound is used. One
+file at a time, each up to 8 hours long.
+
+Oatcake reads the file and makes its own copy of the sound (about 115 MB an hour, in its own data
+folder, until the meeting is saved). The file you picked isn't changed or moved. While the copy is
+made, the sidebar shows the file under Who's who as **Importing**, and Settings shows how far it
+has got. From there it's [processed](how-it-works.md#2-process) like a call that has just ended:
+transcribed, split into voices, and then it waits in [Who's who](how-it-works.md#3-review-whos-who),
+or is saved by itself when [After a call](settings.md#general) says so. Nothing leaves the Mac: it's
+the same speech models, given a file instead of a call.
+
+A file is one track, so nobody in it is taken to be you. Every voice gets a card in Who's who, your
+own included, and the card with your name has nothing in it and says so. Name your voice like
+the others, or choose **Merge With** and your name on its card to have its lines saved as yours
+(**Undo** on your card puts it back). You're listed among the meeting's participants only once one
+of its voices is yours.
+
+The meeting's title starts as the file's name without its extension, and its date is when the
+file was created (or last changed, when that isn't known). It's saved into the folder the meeting
+list is showing when you import; the title and the folder can be changed in Who's who. With
+**Keep call audio after saving** on, the sound is kept in the meeting as `audio.m4a`, as a call's is.
+
+Oatcake says why, and imports nothing, when a file has no sound in it, can't be read, is longer
+than 8 hours, or needs more room than the disk has free. Quit while a file is being imported and
+the part-made copy is cleared away the next time Oatcake opens: import the file again. **Discard…**
+deletes Oatcake's copy and transcript, never the file. The import is in
+`Sources/OatcakeCore/ImportRecording.swift`.
 
 ## Granola
 

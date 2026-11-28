@@ -97,7 +97,9 @@ public func saveMeeting(_ config: Config, _ rec: Recording, decisions: [String: 
     }
     let paragraphs = mergeRuns(named)
     var participants: [String] = []
-    for name in [myName] + paragraphs.map(\.speaker) where name != "Several people" && !participants.contains(name) {
+    // You recorded a call, so you were on it. A file that was imported may be of anyone: you're in it
+    // when one of its voices was named, or merged, as you.
+    for name in (rec.imported == true ? [] : [myName]) + paragraphs.map(\.speaker) where name != "Several people" && !participants.contains(name) {
         participants.append(name)
     }
     let transcript = paragraphs.map { "**[\(clock($0.start))] \($0.speaker):** \($0.text)" }.joined(separator: "\n\n") + "\n"
@@ -164,7 +166,7 @@ public func saveMeeting(_ config: Config, _ rec: Recording, decisions: [String: 
         if !renames.isEmpty || !gone.isEmpty {
             let meetings = Meetings(root: config.meetingsRoot)
             let files = try meetings.read(outRel)
-            for (file, text) in [(MeetingFile.summary, files.summary), (.todo, files.todo), (.draft, files.draft)] where !text.isEmpty {
+            for (file, text) in [(MeetingFile.summary, files.summary), (.todo, files.todo), (.draft, files.draft), (.chapters, files.chapters)] where !text.isEmpty {
                 let renamed = renamePeople(file == .todo ? withoutTodos(of: gone, in: text) : text, renames)
                 if renamed != text { try meetings.write(outRel, file, renamed) }
             }
@@ -247,6 +249,9 @@ public struct SummaryDraft: Sendable, Equatable {
     /// Why there are no to-dos, when it's because the model's reply couldn't be read rather than
     /// because nothing was agreed. nil otherwise.
     public var todoProblem: String?
+    /// The call's chapters, checked against its transcript. None for a short call, when they weren't
+    /// asked for (Regenerate to-dos), or when the model's reply for them couldn't be read.
+    public var chapters: [Chapter] = []
     public init(summary: String, todo: String, todoProblem: String? = nil) {
         self.summary = summary
         self.todo = todo
@@ -282,6 +287,7 @@ public func writeSummary(_ draft: SummaryDraft, config: Config, meeting rel: Str
             return existing.isEmpty ? draft.todo : existing + "\n" + draft.todo
         }
     }
+    writeChapters(draft.chapters, meetings: meetings, meeting: rel)
 }
 
 /// What Regenerate writes again: a meeting's summary, or its to-dos.
@@ -304,11 +310,12 @@ public func writeRegenerated(_ part: SummaryPart, _ draft: SummaryDraft, config:
     let now = try meetings.read(rel)
     switch part {
     case .summary:
-        guard now.summary == previous else { throw OatcakeError("The summary was changed while it was being regenerated.") }
+        guard now.summary == previous else { throw OatcakeError("The summary was changed while a new one was being written.") }
         guard !draft.summary.trimmed.isEmpty else { throw OatcakeError("The model returned an empty summary.") }
         try meetings.write(rel, .summary, draft.summary)
         // The summary is written by now: a meeting.json that can't be read only means the choice isn't kept.
         if case .picked(let name) = template { try? meetings.setSummaryTemplate(rel, config.summaryTemplate(named: name)?.name) }
+        writeChapters(draft.chapters, meetings: meetings, meeting: rel)
     case .todos:
         guard now.todo == previous else { throw OatcakeError("The to-dos were changed while they were being regenerated.") }
         if let problem = draft.todoProblem { throw OatcakeError(problem) }
@@ -429,6 +436,10 @@ private func summarise(_ config: Config, title: String, participants: [String], 
     var summaries: [String] = []
     var todos: [String] = []
     var todosUnread = false
+    // The call's chapters are asked for alongside its summary, as a third task after the same
+    // transcript (Chapters.swift). A call done in parts shares the meeting's chapters between them.
+    var topics: [ChapterTopic] = []
+    let topicsTask = only != .todos && hasRoomForChapters(parseTranscript(transcript)) ? chaptersTask(atMost: max(1, maxChapters / parts.count)) : nil
     for (i, part) in parts.enumerated() {
         let which = parts.count > 1 ? ", part \(i + 1) of \(parts.count)" : ""
         let prompt = "\(head)\n\nTranscript ([mm:ss] is the time into the call)\(which):\n\(part)\n\n"
@@ -440,6 +451,9 @@ private func summarise(_ config: Config, title: String, participants: [String], 
             }
             if only != .summary {
                 items = todoLines(try await model.complete([system, ChatMessage("user", prompt + todosTask)], schema: todosSchema, think: reasoning.todos, maxTokens: room))
+            }
+            if let topicsTask {
+                topics += await askForChapters(model, [system, ChatMessage("user", prompt + topicsTask)], think: reasoning.todos, room: room)
             }
             return (summary, items)
         }
@@ -460,8 +474,10 @@ private func summarise(_ config: Config, title: String, participants: [String], 
     let neutral = todos.isEmpty ? [] : theyThem(todos.joined(separator: "\n"), names: participants).components(separatedBy: "\n")
     var seen = Set<String>()
     let unique = neutral.filter { seen.insert($0.lowercased()).inserted }
-    return SummaryDraft(summary: summary.trimmed + "\n", todo: unique.isEmpty ? "" : unique.joined(separator: "\n") + "\n",
-                        todoProblem: todosUnread ? todosUnreadMessage : nil)
+    var draft = SummaryDraft(summary: summary.trimmed + "\n", todo: unique.isEmpty ? "" : unique.joined(separator: "\n") + "\n",
+                             todoProblem: todosUnread ? todosUnreadMessage : nil)
+    draft.chapters = chapters(topics, in: transcript)
+    return draft
 }
 
 /// A transcript in pieces of at most `tokens` tokens each, cut between speakers' turns. One piece

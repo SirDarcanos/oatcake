@@ -83,7 +83,7 @@ microphone and system-audio permissions too.
   tracks lined up, restarting a capture, stopping by itself), where tests can reach them
 - `Sources/OatcakeCore/` — recordings, speech pipeline, voiceprints, the language model and its
   download, summaries and templates, meeting folders, renaming speakers, calendar and its private
-  address, Granola and Quill imports, Ask, updates, the MCP server
+  address, imports (an audio or video file, Granola, Quill), Ask, updates, the MCP server
 - `Sources/Oatcake/` — the app (SwiftUI); `--analyse` runs the analysis helper, `--live` the live
   transcript's, `--menu-bar` the menu bar item's and `--mcp` the MCP server other apps start
 - `Tests/OatcakeCoreTests/` — tests, a file for each area, including the calendar against

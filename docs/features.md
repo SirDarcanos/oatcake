@@ -15,6 +15,9 @@ Everything Oatcake does today, with a link to where each is described. Planned w
 - The open to-dos from the latest earlier meeting in the same folder on the record screen, to tick
   off.
   [Record](how-it-works.md#1-record)
+- A brief before a call, written when you ask for it on the record screen: what was agreed last
+  time and what's still open, from the summaries and to-dos of the earlier meetings in the same
+  folder, with links to them. [Record](how-it-works.md#1-record)
 - Live transcript beside your notes, transcribed on the Mac as the call goes.
   [Live transcript](how-it-works.md#live-transcript)
 - Voices named in the live transcript: people Oatcake knows by voice, and anyone you name by
@@ -37,6 +40,9 @@ Everything Oatcake does today, with a link to where each is described. Planned w
   [The menu bar](how-it-works.md#the-menu-bar)
 - A recording carries on if Oatcake crashes, and is picked up if it opens again within ten minutes.
   [Security](security.md)
+- An audio or video file recorded somewhere else (a voice memo, a call from another app) imported
+  as a recording: transcribed, split into voices and named in Who's who like a call, with nobody
+  in it taken to be you. [Importing](importing.md#an-audio-or-video-file)
 
 ## Calendar
 
@@ -95,6 +101,9 @@ Everything Oatcake does today, with a link to where each is described. Planned w
   [Regenerate and summary templates](how-it-works.md#regenerate-and-summary-templates)
 - Regenerate the summary or the to-dos alone. [Regenerate and summary
   templates](how-it-works.md#regenerate-and-summary-templates)
+- Ask for one change to a summary ("shorter", "add the numbers we agreed"): the model makes it
+  from the transcript and your notes and leaves the rest as it is, and ⌘Z puts the old summary
+  back. [Change a summary by asking](how-it-works.md#change-a-summary-by-asking)
 - A draft for sharing: the summary and to-dos written again for other people, with its own
   instructions and an editable draft of its own. [Draft for sharing](how-it-works.md#draft-for-sharing)
 - **Write summary** to try again when one couldn't be written. [Save](how-it-works.md#4-save)
@@ -119,6 +128,9 @@ Everything Oatcake does today, with a link to where each is described. Planned w
 - A window laid out as Mail's: the sidebar, a folder's meetings and the meeting, or the sidebar
   and one screen for Home, To-dos, recording and Who's who. It narrows to about half a laptop's
   screen, the sidebar making way for the meeting. [The window](how-it-works.md#the-window)
+- A page for each person: the meetings they were in and the to-dos they own, a click away from
+  their name in a meeting, on a to-do or in Settings › People. It's made from the Meetings folder
+  alone; nothing about anyone is looked up. [The window](how-it-works.md#the-window)
 - Each meeting a folder of Markdown (`summary.md`, `todo.md`, `transcript.md`, `notes.md`) and
   `meeting.json` in a Meetings folder you choose, kept in step with Finder.
   [Save](how-it-works.md#4-save)
@@ -127,6 +139,9 @@ Everything Oatcake does today, with a link to where each is described. Planned w
   summary arriving, another app): yours is kept beside it. Quitting asks first when work is under
   way or something you typed couldn't be saved.
   [Reading and editing](how-it-works.md#reading-and-editing)
+- Chapters for a call of ten minutes or more: its topics with the time each starts, listed above
+  the transcript to jump to, marked along the player's slider, and kept as `chapters.md`.
+  [Save](how-it-works.md#4-save), [Reading and editing](how-it-works.md#reading-and-editing)
 - Play and pause a saved call recording, and jump to a time from the slider or the transcript.
   [Listening to the recording](how-it-works.md#listening-to-the-recording)
 - **Copy** and **Share**, formatted for documents and mail and as Markdown.
@@ -149,6 +164,10 @@ Everything Oatcake does today, with a link to where each is described. Planned w
 - Ask across your saved meetings from Home, or start with the meeting you have open. Answers link to the
   meetings and times they draw on. [Ask](how-it-works.md#5-ask)
 - Follow-ups in the same conversation as you move between Home and meetings. [Ask](how-it-works.md#5-ask)
+- Choose what Ask looks through: all meetings, one folder and the folders inside it, or one
+  person's meetings. [Ask](how-it-works.md#5-ask)
+- Saved questions: keep the ones you ask often under a name, and ask one from the Ask field.
+  [Summaries](settings.md#summaries)
 
 ## Accessibility
 
@@ -171,7 +190,7 @@ nothing listens on the network.
 ## Getting started and staying up to date
 
 - Install with one Terminal line, or by hand. [Install](install.md)
-- Import from Granola's export and Quill's backup. [Importing](importing.md)
+- Import from Granola's export and Quill's backup. [Importing](importing.md#granola)
 - Updates from signed releases, checked daily and installed when you choose.
   [Updates](updates.md)
 - Moving from the Electron version (0.3 and earlier) in place.

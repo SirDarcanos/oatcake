@@ -109,6 +109,9 @@ private struct FileItems: View {
         Button("New Folder") { model.wantsNewFolder = true; model.showWindow() }.keyboardShortcut("n", modifiers: [.command, .shift])
         Button("Refresh Calendars") { model.calendar.refresh(force: true) }.keyboardShortcut("r").disabled(!model.calendar.hasCalendars)
         Divider()
+        // An audio or video file made elsewhere, as Settings › Storage offers too.
+        Button("Import Recording…") { model.showWindow(); model.importRecording() }.disabled(model.library.isImporting)
+        Divider()
         // As in Finder. A menu command, because a key handler on the list didn't answer to ⌘⌫.
         Button("Move to Trash") { trash?() }.keyboardShortcut(.delete, modifiers: .command).disabled(trash == nil)
     }
@@ -155,8 +158,15 @@ private struct FindItems: View {
         Button("Search Meetings") { model.searchMeetings() }.keyboardShortcut("f", modifiers: [.command, .option])
         // Ask's field is on Home and under a meeting, once there's a meeting to ask about.
         let asking = model.selection == .home || open != nil
+        let nothingToAsk = !asking || (model.library.tree?.allMeetings.isEmpty ?? true)
         Button("Ask About Your Meetings") { model.showWindow(); model.askRequest += 1 }.keyboardShortcut("l")
-            .disabled(!asking || (model.library.tree?.allMeetings.isEmpty ?? true))
+            .disabled(nothingToAsk)
+        // The same questions as the menu on Ask's field (Settings › Summaries).
+        let saved = model.config.askQuestionChoices
+        Menu("Ask a Saved Question") {
+            ForEach(saved, id: \.self) { question in Button(question.name) { model.askSaved(question) } }
+        }
+        .disabled(nothingToAsk || saved.isEmpty || model.ask.running != nil)
     }
 }
 
@@ -164,7 +174,7 @@ private struct GoItems: View {
     let model: AppModel
 
     var body: some View {
-        // After following a link: a to-do's, a citation in Ask, a search result.
+        // After following a link: a to-do's, a citation in Ask, a search result, a person's name.
         Button("Back") { model.goBack() }.keyboardShortcut("[").disabled(!model.canGoBack)
         Button("Forward") { model.goForward() }.keyboardShortcut("]").disabled(!model.canGoForward)
         Divider()
@@ -385,11 +395,11 @@ struct ContentView: View {
     var body: some View {
         @Bindable var model = model
         // Laid out as Mail is: folders, the meetings in the one chosen, and the meeting. Home, To-dos,
-        // a recording and Who's who have nothing to do with the meeting list, so they sit beside the
-        // sidebar alone. A three-column split view can't hide only its middle column, so the window
-        // has a three-column one while the list shows and a two-column one otherwise. (The list and the
-        // meeting split inside a two-column one's right-hand pane would share out every change in the
-        // window's width, and couldn't be told the list's width.)
+        // a recording, Who's who and a person's page have nothing to do with the meeting list, so they
+        // sit beside the sidebar alone. A three-column split view can't hide only its middle column, so
+        // the window has a three-column one while the list shows and a two-column one otherwise. (The
+        // list and the meeting split inside a two-column one's right-hand pane would share out every
+        // change in the window's width, and couldn't be told the list's width.)
         //
         // Both split views save their columns' frames under the one name, so each would find the
         // other's there. A split view with another number of columns was seen to discard them, but
@@ -544,6 +554,9 @@ struct DetailView: View {
                 }
             case .todos:
                 if model.config.todosEnabled { TodosView().navigationTitle("To-dos") } else { blank }
+            case .person(let name):
+                // Made again for another person: what one page was showing (a to-do just ticked) isn't the next one's.
+                PersonView(name: name).id(personKey(name))
             case .new(let event):
                 // Made again only for another event: choosing the same one again keeps what's been typed.
                 NewRecordingView(event: event).id(event?.id)

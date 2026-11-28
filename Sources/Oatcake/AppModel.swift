@@ -19,6 +19,8 @@ enum Selection: Equatable {
     case new(CalendarEvent?)
     case live
     case job(String)
+    /// A person's page, by their name: the meetings they were in and the to-dos they own.
+    case person(String)
 }
 
 struct Jump: Equatable {
@@ -115,17 +117,22 @@ final class AppModel {
             // The window's split view is about to be made again with the other number of columns: what
             // the one before saved mustn't be what the new one opens on (see ContentView).
             if Self.listShown(oldValue) != listShown { forgetSavedColumns() }
-            // Kept for the next launch: Home, To-dos or a meeting. The other screens don't last.
+            // Kept for the next launch: Home, To-dos or a meeting. The other screens don't last, and a
+            // person's page gives way to Home.
             let screen: String?
             switch selection {
             case .meeting(let path, _):
                 lastMeeting = path
                 screen = "meeting"
-            case .home: screen = "home"
+            case .home, .person: screen = "home"
             case .todos: screen = "todos"
             default: screen = nil
             }
             if let screen { UserDefaults.standard.set(screen, forKey: "lastScreen") }
+            switch selection {
+            case .new, .live: recordACallLeft = nil
+            default: break
+            }
         }
     }
     /// A folder or All meetings chosen, or a meeting open: the meeting list is beside it.
@@ -143,6 +150,9 @@ final class AppModel {
     /// The meeting last open, kept while another screen shows: a recording discarded or cancelled comes back to it.
     private(set) var lastMeeting: String? { didSet { UserDefaults.standard.set(lastMeeting, forKey: "lastMeeting") } }
     private var history = History<Place>()
+    /// Record a call as it was when a link in it was followed (its brief links to the meetings it's
+    /// written from): Back returns to it, until it has, or another recording is begun.
+    private var recordACallLeft: Place?
     /// The first read of the Meetings folder has put back where Oatcake was when it last closed.
     private var placeRestored = false
     /// The question on screen. One asked while it's up waits its turn: put in its place, the alert's
@@ -157,6 +167,7 @@ final class AppModel {
     var toastIsError = false
     let updater = Updater()
     let ask = AskChat()
+    let briefs = CallBriefs()
     /// Photos from Gravatar for the people Oatcake recognises, for Avatar: empty unless Settings › People has them on.
     let photos = PersonPhotos()
     /// Turning off "Let other apps read my meetings" couldn't be saved, so apps can still read them.
@@ -221,6 +232,9 @@ final class AppModel {
         recording.summaryTemplateForEvent = { [unowned self] title in
             suggestedSummaryTemplate(for: title, in: self.library.tree ?? self.library.meetings.tree(), config: self.config)
         }
+        // The call's brief was for before it. It isn't carried into the call, and one still being
+        // written would keep the language model busy as the call starts.
+        recording.began = { [unowned self] event in self.briefs.forget(event) }
         recording.ended = { [unowned self] rec in self.jobs.progress[rec.id] = JobProgress() }
     }
 
@@ -261,6 +275,8 @@ final class AppModel {
         // A language model left running by a copy of Oatcake that didn't get to stop it.
         ModelServer.stopLeftover()
         jobs.tidySavedRecordings()
+        // What's left of a file that was being imported when Oatcake last quit.
+        Recordings.clearUnfinishedImports()
 
         recording.resumeRecordings()
         library.watchMeetings()
@@ -405,7 +421,10 @@ final class AppModel {
     /// list. Back (⌘[) returns to where you were.
     func openMeeting(_ path: String, jump: Jump? = nil) {
         guard library.tree?.find(path)?.kind == .meeting else { return }
-        if let here { history.leave(here) }
+        if let here {
+            history.leave(here)
+            if case .new = here.selection { recordACallLeft = here }
+        }
         folder = parentOf(path)
         selection = .meeting(path, jump: jump)
     }
@@ -425,8 +444,11 @@ final class AppModel {
         case .folder: library.tree?.find(place.folder)?.kind == .folder
         case .live: recording.live != nil
         case .job(let id): jobs.pending.contains { $0.id == id } || jobs.unchecked.contains { $0.id == id }
-        // A New recording gone back to would be a new one.
-        case .new: false
+        // Someone whose meetings have all gone since still has a page, which says so.
+        case .person: true
+        // A New recording gone back to would be a new one, so only the one a link was just followed
+        // from is: what's kept for its call (prep notes, a brief) is there again.
+        case .new: place == recordACallLeft && recording.live == nil
         }
     }
 
@@ -484,6 +506,15 @@ final class AppModel {
         return meetingShowing
     }
 
+    /// Edit › Ask a Saved Question: asked about the open meeting, or from Home, as choosing it on
+    /// Ask's field would.
+    func askSaved(_ question: SavedQuestion) {
+        guard ask.running == nil else { return }
+        showWindow()
+        let meeting: String? = if case .meeting(let path, _) = selection { path } else { nil }
+        ask.send(question.question.trimmed, meeting: meeting, config: config, downloads: downloads, meetings: library.meetings)
+    }
+
     /// Asks the open meeting to do something chosen from a menu outside it.
     func request(_ command: MeetingCommand) {
         showWindow()
@@ -506,6 +537,7 @@ final class AppModel {
         lastMeeting = lastMeeting.map(remap)
         jobs.moved(remap)
         edits.moved(remap)
+        if case .folder(let asked) = ask.scope { ask.scope = .folder(remap(asked)) }
         if case .meeting(let p, let jump) = selection { selection = .meeting(remap(p), jump: jump) }
         refresh()
     }
@@ -521,6 +553,13 @@ final class AppModel {
                 selection = rowAfterRemoving(gone, from: listed).map { .meeting($0) } ?? .folder
             }
         }
+    }
+
+    /// File › Import Recording… and Settings › Storage: an audio or video file becomes a recording.
+    /// Its meeting goes into the folder that's showing, as a new recording's does, unless Who's who
+    /// is given another.
+    func importRecording() {
+        Task { await library.importRecording(into: folder) }
     }
 
     /// The sentence that says a call is being recorded goes on the clipboard, to paste into the call's
@@ -715,6 +754,16 @@ final class AppModel {
         leave(for: recording.live != nil ? .live : .new(event))
     }
 
+    /// Follows a person's name or avatar (in a meeting, on a to-do, in Settings › People) to their
+    /// page, in the main window, which comes forward. Back (⌘[) returns to where you were. The page
+    /// is kept by their name without a note in brackets after it, so "Jane Doe (Acme)" and "Jane Doe"
+    /// are one place to go back to, as they're one page.
+    func openPerson(_ name: String) {
+        guard !name.trimmed.isEmpty else { return }
+        showWindow()
+        leave(for: .person(plainName(name)))
+    }
+
     /// To another screen, which Back (and New recording's Cancel) comes back from.
     private func leave(for screen: Selection) {
         if screen != selection, let here { history.leave(here) }
@@ -757,9 +806,17 @@ final class AppModel {
             doing.append("answering a question")
             after.append("You can ask it again the next time you open Oatcake.")
         }
+        if briefs.isWriting {
+            doing.append("writing a brief for a call")
+            after.append("A brief that isn’t finished can be written again on Record a call.")
+        }
         if let importing = library.importing {
             doing.append("importing from \(importing)")
             after.append("Importing again carries on with the meetings that didn’t come in.")
+        }
+        if let importing = library.importingRecording {
+            doing.append("importing “\(importing.title)”")
+            after.append("A file that isn’t fully imported is left out. Import it again the next time you open Oatcake.")
         }
         // Typed, and kept nowhere that outlasts Oatcake.
         var lost: [String] = []
@@ -789,7 +846,9 @@ final class AppModel {
         if !jobs.summarising.isEmpty { return "Oatcake is writing a summary. Try again in a moment." }
         if !jobs.drafting.isEmpty { return "Oatcake is writing a draft for sharing. Try again in a moment." }
         if ask.running != nil { return "Oatcake is answering a question. Try again in a moment." }
+        if briefs.isWriting { return "Oatcake is writing a brief for a call. Try again in a moment." }
         if library.importing != nil { return "Oatcake is importing meetings. Install the update when it’s done." }
+        if library.importingRecording != nil { return "Oatcake is importing a recording. Install the update when it’s done." }
         return nil
     }
 

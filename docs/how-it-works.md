@@ -58,8 +58,9 @@ your own, on your Mac or your network, instead.
 
 With a folder or **All meetings** chosen, or a meeting open, the window is laid out as Mail's is,
 in three columns: the sidebar, the meetings in that folder, and the meeting itself. The other
-screens (Home, To-dos, Record a call, a call being recorded, Who's who) have the rest of the window
-to themselves beside the sidebar, with their own name as the window's title. One toolbar runs
+screens (Home, To-dos, Record a call, a call being recorded, Who's who, a person's page) have the
+rest of the window to themselves beside the sidebar, with their own name as the window's title.
+One toolbar runs
 across the top: over the meeting list, the folder's name, how many meetings it has, and the search
 button; over the screen on the right, its own controls, what it is at the left and what can be
 done at the right. What doesn't fit goes in the toolbar's » menu. The window can be as narrow as
@@ -80,8 +81,22 @@ Mac's region writes them ("Thu 29 Oct" or "Thu, Oct 29"), on its 12- or 24-hour 
 at the bottom of the window says what just happened; one that says something went wrong stays
 until you click it.
 
+Each person has a page: their avatar and name, how many meetings they were in and how many of
+their to-dos are open, then **Meetings**, newest first, and **To-dos**, the open ones before the
+done. Click a meeting to open it, and tick a to-do as on the To-dos page (⌘Z ticks it back). Click
+someone's name or avatar under a meeting's title, a to-do's owner on Home or the To-dos page, or
+**Show meetings** in Settings › People to see their page; ⌘[ goes back to where you were. The page
+is made from what the Meetings folder already says (each meeting's people in `meeting.json`, each
+to-do's owner): nothing about anyone is looked up anywhere. Names match whatever their capitals,
+and a note in brackets after one is set aside, as it is under a meeting's title ("Jane Doe (Acme)"
+is Jane Doe). Otherwise "John" and "John Smith" are two people until one is put right, with
+[Rename People](#rename-people) in a meeting. Your own page also has the to-dos under your first
+name alone, as **Mine** has on the To-dos page. A label that isn't one person ("Voice 2") has no
+page.
+
 Oatcake opens where it was when it was last closed: Home, To-dos or the meeting that was open (on
-the tab last chosen), with the folder that was listed; or on a recording that was still going. Home
+the tab last chosen), with the folder that was listed; or on a recording that was still going.
+Closed on a person's page, it opens on Home. Home
 shows upcoming calls, the same rows as the sidebar's Upcoming (click one for Record a call,
 right-click to ignore it), with **Join the call** beside the one on now or next. The
 sidebar's **Record a call** button is beside it, or **Return to the call** during a call. When to-dos are enabled, Home
@@ -96,10 +111,11 @@ type, newest first, with the words marked; one found by its text shows the line 
 marked, and Escape or a click outside closes search. Search keeps its words and results: open it
 again and ↓ goes on to the next. ⌘F finds words on the tab you're reading, marked wherever they are;
 on the transcript, ⌘G and ⇧⌘G step through the lines with every word. After following a link (a
-to-do's, a citation in Ask, a search result), ⌘[ goes back to where you were and ⌘] forward again.
+to-do's, a citation in Ask or in a brief, a search result, a person's name), ⌘[ goes back to where you
+were and ⌘] forward again.
 
-The window's commands are in the menus: File (New Folder, Refresh Calendars, Move to Trash), Edit (Find, Search
-Meetings, Ask About Your Meetings), View (the meeting's tabs, the To-dos page's Open, Done and All,
+The window's commands are in the menus: File (New Folder, Refresh Calendars, Import Recording…, Move to Trash), Edit (Find, Search
+Meetings, Ask About Your Meetings, Ask a Saved Question), View (the meeting's tabs, the To-dos page's Open, Done and All,
 and Bigger Text, Smaller Text and Actual Size for what you read and type), Go (Back, Forward,
 Home, To-dos, All Meetings), Meeting (everything in the open meeting's **⋯** menu), Recording
 (Record a Call…, Stop Recording…, Join Call, Show Live Notes, Copy Recording Notice) and Help, which opens these pages. [Keyboard shortcuts](keyboard-shortcuts.md)
@@ -113,7 +129,8 @@ bottom of the window fade rather than slide in, and a transcript or Ask jumps to
 scrolling smoothly to it. With **Increase contrast**, the edges of fields and cards are darker, and
 notices and times get an edge of their own. An error's symbol is an octagon, not the warning's
 triangle, so the two differ in more than colour. VoiceOver reads out each note at the bottom of
-the window (an error's note goes when you press it) and says when an answer in Ask is ready, and
+the window (an error's note goes when you press it) and says when an answer in Ask or a brief on
+Record a call is ready, and
 the menu bar item says the time until the next call, or how long a call has been recorded.
 
 By default, closing the window keeps Oatcake running in the background, checking for calls and
@@ -133,6 +150,19 @@ from the latest earlier meeting in that folder
 that has any (ticking one updates its `todo.md`), and takes prep notes, which open the call's
 notes: type them one at a time or paste a list, which becomes a note per line. They're kept for
 that call until it's recorded (for about 30 days), so you can write them ahead and come back.
+
+When that folder has earlier meetings with a summary, the screen has a **Brief** section too.
+**Write a brief** asks the model on your Mac what was agreed last time and what's still open, in a
+few points each, every point linked to the meeting it comes from. The model gets the summaries and
+to-dos (not the transcripts or your notes) of the latest three meetings that have a summary, looked
+for among the folder's latest eight. A calendar call that goes at the top level, or in a folder
+with no meetings yet, gets the latest meetings with its title instead. A brief is only written
+when you ask for one, and **Write it again** replaces it. It's one piece of text to select and
+copy, and web links in it are shown as text. A link to a meeting opens it, and ⌘[ comes back to
+Record a call. Coming back to the call's screen, the brief, the folder it was written for and your
+prep notes are there; a title you had typed isn't. The brief is kept until the call is recorded,
+however that's started, or you quit Oatcake. It's never saved, and isn't carried into the call's
+notes. Choosing another folder clears it.
 
 If you've set up [summary templates](settings.md#summaries), choose one on **Record a call**.
 For a calendar event, Oatcake suggests the template from the latest saved meeting with the same
@@ -171,7 +201,7 @@ isn't counted), says so the same two ways, and keeps and processes whatever was 
 recorder that's stopped part-way still leaves where each track starts, so the two stay lined up;
 when it couldn't, Who's who says your lines may be out of step with the call's. Stop asks
 first (Return stops), and so does quitting Oatcake while a call is being recorded, analysed or summarised, a draft
-for sharing or an answer is being written, or meetings are being imported. Quitting also asks when
+for sharing or an answer is being written, or meetings or a recording are being imported. Quitting also asks when
 it would lose something you've typed: notes for a call that couldn't be recorded, edits that
 couldn't be saved, or names in Who's who. A question asked while another is on screen waits for
 that one to be answered.
@@ -260,6 +290,10 @@ recording in the sidebar. Once it's transcribed, it's **Ready to check**. A reco
 (it's analysed again) and **Discard…**. A recording whose recorder went without being able to
 finish it (the disk was full) still waits here, rather than being hidden until Oatcake reopens.
 
+An audio or video file [imported as a recording](importing.md#an-audio-or-video-file) goes through
+the same steps. All of its sound is the call audio and its microphone track is empty, so every
+voice in it is told apart, yours included.
+
 ## 3. Review (Who's who)
 
 Change the title or the folder it's saved in if you want to. One card per voice: play its clips
@@ -272,6 +306,10 @@ call (people talking in the background, say): its lines then stay out of the tra
 summary and the to-dos. **Put Back** undoes leaving one out, and **Undo** a merge. Unnamed voices
 are saved as "Voice 1", "Voice 2"… The transcript beside it updates as you name voices. Confirmed
 voices with 30+ seconds of speech are saved, so they're recognised next time.
+
+A recording imported from a file has no microphone track, so the card with your name has nothing
+in it and says so: your own voice is one of the other cards, to name like the rest or to merge
+into you. **Undo** on your card puts a voice merged into you back on a card of its own.
 
 When the call came from a calendar event and you confirm a voice under the name the invite has for
 someone (picked from the invite or typed; capitals and spaces around it don't matter), that
@@ -310,8 +348,9 @@ The meeting is a folder in the folder you picked: `2026-11-05 1400 Weekly sync/`
 `summary.md`, `todo.md` (action items, as `- [ ] Task — Owner — due Fri, Oct 30 — [12:34]`),
 `transcript.md`, `notes.md` (your own notes, untouched; prep notes have no time) and
 `meeting.json` (title, times, participants), plus `draft.md` once you've written a
-[draft for sharing](#draft-for-sharing). A long turn in the transcript is broken at a pause
-about every half minute, each part with its own time.
+[draft for sharing](#draft-for-sharing) and `chapters.md` (the call's topics and the time each
+starts, as `- [12:34] Pricing`) for a call of ten minutes or more. A long turn in the transcript
+is broken at a pause about every half minute, each part with its own time.
 
 Saving doesn't involve the summary model: the meeting is written straight away with its transcript
 and notes, and its summary and to-dos are written in the background and appear in the meeting when
@@ -319,6 +358,13 @@ they're ready. Your notes steer what the summary focuses on but aren't copied in
 summary can't be written (the model's download was interrupted, a server of your own that's down),
 the meeting says why in plain words (the raw message is behind Details) and shows **Write summary**
 to try again later.
+
+With the summary, the model is asked for the call's chapters: its main topics, twelve at most,
+each with the time it starts. A time is kept only as the time of a line in the transcript, and a
+topic without one is dropped. They're kept in `chapters.md`, so they're read without the model from
+then on, and can be changed there as Markdown. A call under ten minutes has none, and neither has
+a transcript without times (some imports). If the model's reply for them can't be read, the
+meeting has no chapters; its summary and to-dos are written all the same.
 
 Summaries, to-dos, drafts for sharing and Ask's answers call everyone they/them. The model only
 has a name to go on, and guessed wrong: a man with a name it read as a woman's was "she", and
@@ -339,13 +385,18 @@ arrives, or it's edited in another app), Oatcake doesn't save over it: it shows 
 now and keeps what you typed beside it, as `summary (your version).md` and so on, and says so.
 Everything else that can be done to the meeting is in
 the **⋯** menu at the right of the toolbar, and the same commands are in the Meeting menu and the
-meeting's right-click menu in the list. Those for one tab (**Regenerate Summary**, **Draft for
-Sharing…**) are greyed out on a tab they don't apply to, and in the right-click menu of a meeting
-that isn't open. Copy is named for the tab you're on (**Copy Summary**, **Copy Transcript**,
+meeting's right-click menu in the list. Those for one tab (**Regenerate Summary**, **Change
+Summary…**, **Draft for Sharing…**) are greyed out on a tab they don't apply to, and in the
+right-click menu of a meeting that isn't open. Copy is named for the tab you're on (**Copy Summary**, **Copy Transcript**,
 **Copy My Notes**, **Copy Draft**) and puts that tab (the summary with its
 to-dos, the transcript, your notes or the draft) on the clipboard under the meeting's title and date,
 formatted for Google Docs, Pages or mail and as Markdown for anything that only takes plain text,
 and **Share** sends the same text with Mail, Messages or another app.
+
+A meeting with chapters lists them above its transcript, under **Chapters**: each topic with the
+time it starts. Click one to go to that line of the transcript; with saved audio, the player goes
+to that moment too. A meeting without chapters shows no list. Search, Ask and the
+[MCP server](settings.md#other-apps-local-mcp-server) don't read chapters, and Copy and Share leave them out.
 
 ### Listening to the recording
 
@@ -353,7 +404,9 @@ If a meeting has saved audio, a player sits below its title, with the recording'
 slider or click a time in the rendered transcript to jump to that point in the recording, before or
 after pressing play. Space plays and pauses while no text field has the keyboard, and ⌥← and ⌥→ go
 back and on 15 seconds. If playback is paused, it
-stays paused at the new time. Playback stops when you leave the meeting. For calls recorded in
+stays paused at the new time. In a meeting with chapters, a small mark under the slider shows where
+each one starts; rest the pointer on a mark for its title, and click the chapter in the list above
+the transcript to go there. Playback stops when you leave the meeting. For calls recorded in
 Oatcake, turn on [Keep call audio after saving](settings.md#storage) to make audio available for
 future meetings.
 
@@ -365,7 +418,26 @@ tab and confirm. With [summary templates](settings.md#summaries) set up, Regener
 lists them: the meeting's summary is written with the one you pick, and the meeting keeps it for
 any summary written of it later. Only that part is asked for and replaced, edits and ticks
 included; the rest of the meeting stays as it is. The old one stays until the new one is ready,
-and stays if it fails or is changed somewhere else meanwhile.
+and stays if it fails or is changed somewhere else meanwhile. Regenerate Summary asks for the
+meeting's chapters again too: the new ones take the place of those in `chapters.md`, and if none
+come back, the ones there stay.
+
+### Change a summary by asking
+
+For one change rather than a whole new summary, choose **Change Summary…** from the **⋯** menu on
+the Summary tab, say what should change ("shorter", "add the numbers we agreed") and press
+**Change**. It's there whenever Regenerate Summary is. The model is given the summary as it
+stands, with your edits, and the transcript and your notes, so it can add something that was
+said. It's told to make that change and leave the rest as it is, with the same headings and
+style, and not to list to-dos, which stay as they are. It follows the summary's reasoning switch
+and your jargon, but not your summary instructions or a template: the summary keeps the shape it
+has. A call too long for the model to read whole beside its summary is given as
+[Ask](#5-ask) gives one, the parts of the transcript nearest what you asked for, and Oatcake says
+so when the change arrives.
+
+The summary that's there stays until the changed one is ready, and stays if the request fails or
+the summary is edited meanwhile; the meeting says why, with **Try again**. Edit › Undo (⌘Z) puts
+the old summary back, and Redo the changed one, unless the summary has been edited since.
 
 ### Draft for sharing
 
@@ -389,6 +461,7 @@ a to-do's time (on the line under it, after its owner and due date) jumps to tha
 transcript. **To-dos** at the top of the sidebar gathers every meeting's to-dos (open and overdue
 counts beside it): Open / Done / All, grouped by due date, folder or owner, and everyone's, yours
 ("Mine" is your name from Settings) or one person's. It keeps those choices while Oatcake is open.
+Click a to-do's owner, there or on Home, for [that person's page](#the-window).
 Ticking one there updates that meeting's `todo.md`, and under Open it leaves the list a moment
 later, once its tick and line have been seen (⌘Z brings it back, and it's under Done too). Add a to-do under a meeting's Summary and it goes in that
 meeting's `todo.md`; add one on the To-dos page and it goes in the Meetings folder's own
@@ -449,3 +522,21 @@ not made clickable. Follow-ups continue the same conversation as you move betwee
 Choose **New chat** to start over. **Stop** ends an answer early, and Esc or **Hide** puts the
 chat away. The first question about a call takes longest, while the model reads it; follow-ups
 about the same call are quicker.
+
+**What Ask looks through.** The pop-up beside the Ask field says which other meetings a question
+may draw on: **All meetings** to start with, one folder (**Folder: Clients**) or one person
+(**Person: Jane Doe**). A folder takes in the folders inside it. A person's meetings are the ones
+that list them as a participant, whatever the capitals. The meeting you have open is read first
+whichever you choose; from Home, only the folder's or the person's meetings are searched. The
+folder offered is the open meeting's, or from Home the one the meeting list last showed. The
+people offered are the others in the open meeting, or from Home the twelve people in the most
+meetings. The choice lasts for the conversation, as you move between meetings, and **New chat**
+puts it back to **All meetings**. If nothing is saved in the folder or with the person, a
+question from Home is told so without the model being asked; one about an open meeting is
+answered from that meeting alone.
+
+**Saved questions.** A question you ask often can be kept under a name in
+[Settings › Summaries](settings.md#summaries). Pick one from the bookmark button on the Ask field
+at any time, from **Edit › Ask a Saved Question**, or from a new chat, where yours are listed by
+name above Oatcake's own suggestions. Picking one asks it straight away, about the meeting that's
+open or from Home. **Edit Saved Questions…** in the bookmark's menu opens Settings on them.
