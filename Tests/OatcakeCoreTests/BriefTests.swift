@@ -1,0 +1,149 @@
+import AVFoundation
+import CryptoKit
+import Foundation
+import Network
+@testable import OatcakeCore
+import Testing
+
+@Suite struct BriefTests {
+    /// When the brief is asked for, and where: a link to a meeting writes its date for the region.
+    let november = gregorian.date(from: DateComponents(year: 2026, month: 11, day: 20, hour: 12))!
+    let american = Locale(identifier: "en_US")
+
+    private func sync(_ day: String) -> String { "Team/2026-\(day) 1000 Weekly sync" }
+    private func meta(_ title: String, _ day: String, participants: String = "") -> String {
+        #"{"title":"\#(title)","startedAt":"2026-\#(day)T10:00:00.000Z"\#(participants.isEmpty ? "" : #","participants":[\#(participants)]"#)}"#
+    }
+
+    /// A call's earlier meetings are the ones in its folder, newest first, and a brief is written
+    /// from the latest three of them that have a summary.
+    @Test func whichMeetings() throws {
+        let meetings = TestMeetings()
+        defer { meetings.remove() }
+        for day in ["10-19", "10-26", "11-02", "11-09"] {
+            try meetings.write(sync(day), .summary, "## Offsite\n- Planned on \(day).\n", meta: meta("Weekly sync", day))
+        }
+        // The latest hasn't been summarised yet, and a folder inside this one is another series.
+        try meetings.write(sync("11-16"), .transcript, "**[00:00] Jane Doe:** Morning.\n", meta: meta("Weekly sync", "11-16"))
+        try meetings.write("Team/Hiring/2026-11-17 1000 Interviews", .summary, "- Two offers made.\n", meta: meta("Interviews", "11-17"))
+        try meetings.write("2026-11-10 1400 Budget review", .summary, "- Budget agreed.\n", meta: meta("Budget review", "11-10"))
+        try meetings.write("Design/2026-11-03 1400 Budget review", .summary, "- Budget drafted.\n", meta: meta("Budget: review!", "11-03"))
+        try FileManager.default.createDirectory(at: meetings.root.appendingPathComponent("Empty"), withIntermediateDirectories: true)
+        let lib = Meetings(root: meetings.root)
+        let tree = lib.tree()
+
+        let team = earlierMeetings(in: tree, folder: "Team").map(\.path)
+        #expect(team == ["11-16", "11-09", "11-02", "10-26", "10-19"].map(sync))
+        #expect(briefSources(lib, earlier: team) == ["11-09", "11-02", "10-26"].map(sync))
+        // A folder's own meetings come before the ones that share a calendar event's title.
+        #expect(earlierMeetings(in: tree, folder: "Team", eventTitle: "Budget review").map(\.path) == team)
+
+        // The top level isn't a series, and a folder can be empty: there, a calendar event's earlier
+        // meetings are the ones with its title, wherever they are.
+        let budget = ["2026-11-10 1400 Budget review", "Design/2026-11-03 1400 Budget review"]
+        #expect(earlierMeetings(in: tree, folder: "").isEmpty && earlierMeetings(in: tree, folder: "Empty").isEmpty)
+        #expect(earlierMeetings(in: tree, folder: "", eventTitle: "Budget review").map(\.path) == budget)
+        #expect(earlierMeetings(in: tree, folder: "Empty", eventTitle: "budget-review").map(\.path) == budget)
+        #expect(earlierMeetings(in: tree, folder: "", eventTitle: "Standup").isEmpty && earlierMeetings(in: tree, folder: "", eventTitle: "!?").isEmpty)
+        #expect(earlierMeetings(in: tree, folder: "Gone", eventTitle: nil).isEmpty)
+
+        // No further back than the latest eight: a summary older than that isn't a brief for the next call.
+        for day in 10...17 { try meetings.write("Old/2026-09-\(day) 1000 Standup", .transcript, "**[00:00] John Doe:** Hello.\n") }
+        try meetings.write("Old/2026-09-09 1000 Standup", .summary, "- Agreed long ago.\n")
+        let old = earlierMeetings(in: lib.tree(), folder: "Old").map(\.path)
+        #expect(old.count == 9 && old.last == "Old/2026-09-09 1000 Standup" && briefSources(lib, earlier: old).isEmpty)
+    }
+
+    /// The model is given each meeting's summary and to-dos under its tag and date, newest first, and
+    /// nothing else of the meeting. Its tags come back as links, and its "she" as "they".
+    @Test func brief() async throws {
+        let meetings = TestMeetings()
+        defer { meetings.remove() }
+        let latest = sync("11-09"), before = sync("11-02")
+        try meetings.write(latest, .summary, "## Offsite\n- The offsite is in March.\n", meta: meta("Weekly sync", "11-09", participants: #""John Doe","Jane Doe""#))
+        try meetings.write(latest, .todo, "- [x] Book the café — Jane Doe — [12:34]\n- [ ] Send the deck — John Doe — due Fri, Nov 13 — [14:02]\n")
+        try meetings.write(latest, .transcript, "**[12:34] Jane Doe:** I will book the café, not the zebra house.\n")
+        try meetings.write(latest, .notes, "- [03:00] Ask about the giraffe.\n")
+        try meetings.write(before, .summary, "# Weekly sync\n- **Date:** 2 Nov\n\n## Budget\n- The budget wasn't settled.\n", meta: meta("Weekly sync", "11-02"))
+        try meetings.write(before, .transcript, "**[03:10] Jane Doe:** The zebra budget is five thousand.\n")
+        // Not summarised yet: passed over, and given no tag.
+        try meetings.write(sync("11-16"), .transcript, "**[00:00] Jane Doe:** Zebra.\n", meta: meta("Weekly sync", "11-16"))
+
+        let server = try await StandIn.model { _ in
+            "## Agreed last time\n- Jane Doe said she would hold the offsite in March [M1].\n\n## Still open\n- John Doe owes the deck [M1], and the budget isn't settled [M2].\n- Nothing from [M3].\n"
+        }
+        var config = server.config
+        config.outputDir = meetings.root.path
+        config.jargon = ["Oatcake"]
+        config.llm.own.reasoningControl = .llamaCpp
+        let lib = Meetings(root: meetings.root)
+        let earlier = earlierMeetings(in: lib.tree(), folder: "Team").map(\.path)
+        let brief = try await callBrief(config, from: earlier, now: november, locale: american)
+        let first = "[Weekly sync · Nov 9](Team/2026-11-09%201000%20Weekly%20sync)", second = "[Weekly sync · Nov 2](Team/2026-11-02%201000%20Weekly%20sync)"
+        #expect(brief == "## Agreed last time\n- Jane Doe said they would hold the offsite in March \(first).\n\n## Still open\n- John Doe owes the deck \(first), and the budget isn't settled \(second).\n- Nothing from [M3].")
+
+        try #require(server.requests.count == 1)
+        let request = server.requests[0], asked = request.messages
+        #expect(asked.system.contains("## Agreed last time") && asked.system.contains("## Still open") && asked.system.contains("[M1]"))
+        #expect(asked.system.contains("to-dos that aren't done") && asked.system.contains("exactly as written here") && asked.system.contains("Oatcake"))
+        #expect(asked.user.hasPrefix("[M1] Weekly sync · Mon, Nov 9, 2026\nParticipants: John Doe, Jane Doe\n\nSummary:\n## Offsite\n- The offsite is in March."))
+        #expect(asked.user.contains("To-dos ([ ] = still open, [x] = done):\n- [x] Book the café — Jane Doe\n- [ ] Send the deck — John Doe — due Fri, Nov 13\n\n[M2] Weekly sync · Mon, Nov 2, 2026\n\nSummary:\n## Budget\n- The budget wasn't settled."))
+        #expect(asked.user.hasSuffix("Today is Fri, Nov 20, 2026.\nWrite the brief."))
+        // No transcript, none of your own notes, and no to-do's time in the call.
+        #expect(!asked.user.contains("[M3]") && !asked.user.lowercased().contains("zebra") && !asked.user.contains("giraffe") && !asked.user.contains("12:34"))
+        // Ask's reasoning switch is the one it goes by.
+        #expect((request.json["chat_template_kwargs"] as? [String: Any])?["enable_thinking"] as? Bool == true)
+        config.llm.reasoning.ask = false
+        _ = try await callBrief(config, from: earlier, meetings: lib)
+        #expect((server.requests.last?.json["chat_template_kwargs"] as? [String: Any])?["enable_thinking"] as? Bool == false)
+    }
+
+    /// To-dos turned off: the brief isn't given them, or asked about them.
+    @Test func briefWithoutTodos() async throws {
+        let meetings = TestMeetings()
+        defer { meetings.remove() }
+        try meetings.write(sync("11-09"), .summary, "- The offsite is in March.\n", meta: meta("Weekly sync", "11-09"))
+        try meetings.write(sync("11-09"), .todo, "- [ ] Send the deck — John Doe\n")
+        let server = try await StandIn.model { _ in "```markdown\n## Agreed last time\n- The offsite is in March [M1].\n```" }
+        var config = server.config
+        config.outputDir = meetings.root.path
+        config.todosEnabled = false
+        let brief = try await callBrief(config, from: [sync("11-09")], now: november, locale: american)
+        // A code fence around the reply is dropped.
+        #expect(brief == "## Agreed last time\n- The offsite is in March [Weekly sync · Nov 9](Team/2026-11-09%201000%20Weekly%20sync).")
+        let asked = try #require(server.requests.first).messages
+        #expect(asked.user.contains("- The offsite is in March.") && !asked.user.contains("To-dos") && !asked.user.contains("Send the deck"))
+        #expect(!asked.system.lowercased().contains("to-do"))
+    }
+
+    /// With no earlier meeting, or none with a summary, the model isn't asked.
+    @Test func nothingToWriteABriefFrom() async throws {
+        let meetings = TestMeetings()
+        defer { meetings.remove() }
+        try meetings.write(sync("11-09"), .transcript, "**[00:00] Jane Doe:** Morning.\n", meta: meta("Weekly sync", "11-09"))
+        let server = try await StandIn.model { _ in "## Agreed last time\n- Nothing noted." }
+        var config = server.config
+        config.outputDir = meetings.root.path
+        for earlier in [[], [sync("11-09")], ["Team/2026-11-02 1000 Gone"], ["../outside"]] {
+            await #expect(throws: OatcakeError(noBriefSourcesMessage)) { try await callBrief(config, from: earlier) }
+        }
+        #expect(server.requests.isEmpty)
+    }
+
+    /// Long summaries are cut to an equal share of the room, so three of them still fit the model.
+    @Test func briefStaysInTheModelsRoom() async throws {
+        let meetings = TestMeetings()
+        defer { meetings.remove() }
+        let days = ["11-09", "11-02", "10-26"]
+        for day in days {
+            try meetings.write(sync(day), .summary, (0..<2_000).map { "- Point \($0) of \(day) was agreed.\n" }.joined(), meta: meta("Weekly sync", day))
+        }
+        let server = try await StandIn.model { _ in "## Agreed last time\n- Point 0 [M1]." }
+        var config = server.config
+        config.outputDir = meetings.root.path
+        _ = try await callBrief(config, from: days.map(sync))
+        let asked = try #require(server.requests.first).messages.user
+        #expect(days.allSatisfy { asked.contains("- Point 0 of \($0) was agreed.") } && asked.contains("[M3] Weekly sync"))
+        #expect(LocalModels.tokens(in: asked) <= 6_100)
+    }
+}

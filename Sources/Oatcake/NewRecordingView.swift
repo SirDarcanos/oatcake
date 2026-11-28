@@ -26,6 +26,9 @@ struct NewRecordingView: View {
     @ViewState private var devices: [InputDevice]?
     @ViewState private var previous: (path: String, date: Date?, todo: String)?
     @ViewState private var ticked = Set<Int>()
+    /// The earlier meetings a brief would be written from, newest first: none, and there's no Brief section.
+    @ViewState private var briefSources: [String] = []
+    @AppStorage(TextScale.key) private var textScale = 1.0
     @ViewState private var ready = false
     private enum Field { case title, prep }
     @FocusState private var focus: Field?
@@ -39,6 +42,7 @@ struct NewRecordingView: View {
                 }
                 form
                 if model.config.todosEnabled, !openTodos.isEmpty { previousTodos }
+                if !briefSources.isEmpty || brief != nil { briefSection }
                 prepNotes
                 if !error.isEmpty { Notice(tone: .red) { Text(error) } }
                 VStack(alignment: .leading, spacing: 10) {
@@ -87,11 +91,19 @@ struct NewRecordingView: View {
         .task {
             if !ready {
                 setUp()
+                forgetBriefForAnotherFolder()
                 focus = .title
             }
             await refreshDevices()
         }
         .task(id: candidateKey) { await loadPrevious() }
+        .task(id: briefKey) { await loadBriefSources() }
+        .onChange(of: folder) { if ready { forgetBriefForAnotherFolder() } }
+        // VoiceOver hears nothing of a brief arriving unless it's told.
+        .onChange(of: brief?.writing) { was, writing in
+            guard was == true, writing == false, let brief else { return }
+            announce(brief.error.map { "Couldn’t write the brief. \(explainModelError($0))" } ?? "Brief ready")
+        }
         // A point typed but not entered is kept too. Not once the call is being recorded, from here
         // or from a reminder: its prep notes have gone into the call, and saving them again would
         // bring them back for the next time.
@@ -287,6 +299,99 @@ struct NewRecordingView: View {
         }
     }
 
+    // MARK: Brief
+
+    /// This call's brief, when it was written for the folder that's chosen.
+    private var brief: CallBrief? { model.briefs[event?.id].flatMap { $0.folder == folder ? $0 : nil } }
+
+    /// A brief is written from the chosen folder's meetings, so one written for another folder isn't
+    /// this call's any more: it goes, and one still being written is stopped.
+    private func forgetBriefForAnotherFolder() {
+        if let kept = model.briefs[event?.id], kept.folder != folder { model.briefs.forget(event?.id) }
+    }
+
+    /// Looked for again when the folder changes, and when anything in the Meetings folder does: a
+    /// summary may have been written since.
+    private var briefKey: String { "\(folder)\n\(model.library.diskVersion)" }
+
+    /// The call's earlier meetings, newest first: the chosen folder's, or for a calendar call that
+    /// has none there, the ones with its title.
+    private func earlier(in tree: TreeNode) -> [String] {
+        earlierMeetings(in: tree, folder: folder == newFolder || folder == topLevel ? "" : folder, eventTitle: event?.title).map(\.path)
+    }
+
+    /// Which earlier meetings have a summary is read from their files, off the main thread.
+    private func loadBriefSources() async {
+        guard let tree = model.library.tree else { return }
+        let meetings = model.library.meetings, earlier = earlier(in: tree)
+        let found = await Task.detached { OatcakeCore.briefSources(meetings, earlier: earlier) }.value
+        // Another folder was chosen meanwhile: its own read is on its way.
+        if !Task.isCancelled { briefSources = found }
+    }
+
+    /// From the meetings as they are when it's asked for, not as they were when the section was drawn.
+    private func writeBrief() {
+        guard let tree = model.library.tree else { return }
+        model.briefs.write(for: event?.id, folder: folder, earlier: earlier(in: tree), config: model.config,
+                           downloads: model.downloads, meetings: model.library.meetings)
+    }
+
+    /// "From the last 3 meetings’ summaries and to-dos": what the model is given, said before it's asked.
+    private var briefFrom: String {
+        let todos = model.config.todosEnabled ? " and to-dos" : ""
+        return briefSources.count == 1 ? "From the last meeting’s summary\(todos)" : "From the last \(briefSources.count) meetings’ summaries\(todos)"
+    }
+
+    private var briefSection: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                SectionLabel(text: "Brief")
+                Spacer()
+                if !briefSources.isEmpty { Text(briefFrom).font(.caption).foregroundStyle(.secondary) }
+            }
+            if let brief, brief.writing {
+                Notice(tone: .blue) {
+                    Text("Writing the brief…").fontWeight(.semibold)
+                    if let status = model.downloads.modelDownloadStatus {
+                        Text("\(status). The brief is written as soon as it’s here.")
+                    } else if brief.text != nil {
+                        Text("The brief that’s here stays until the new one is ready.")
+                    }
+                }
+            } else if let error = brief?.error {
+                Notice(tone: .red) {
+                    ModelError(raw: error, prefix: "Couldn’t write the brief. ")
+                    if brief?.text != nil { Text("The brief that was here was kept.") }
+                    HStack(spacing: 10) {
+                        Button("Try again") { writeBrief() }.disabled(briefSources.isEmpty)
+                        // What stopped it is usually put right in Settings: the model, or its download.
+                        SettingsPaneLink(pane: .models, title: "Open Settings").buttonStyle(.link)
+                    }
+                    .padding(.top, 6)
+                }
+            }
+            if let text = brief?.text {
+                // One piece of text, so the whole brief (or any stretch of it) can be selected and copied.
+                SelectableMarkdown(markdown: answerMarkdown(text), fontSize: 13 * TextScale.clamped(textScale), label: "Brief")
+                    .environment(\.openURL, OpenURLAction { url in
+                        // The model's own links go nowhere: only a meeting in the Meetings folder is opened.
+                        guard let rel = meetingPath(from: url) else { return .discarded }
+                        model.openMeeting(rel, jump: meetingStamp(from: url).map { Jump(tab: .transcript, stamp: $0) })
+                        return .handled
+                    })
+                if brief?.writing == false, brief?.error == nil {
+                    HStack(spacing: 10) {
+                        Button("Write it again") { writeBrief() }.disabled(briefSources.isEmpty)
+                        Text("Kept until the call, or until you quit Oatcake. It isn’t carried into the call’s notes.")
+                            .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+            } else if brief == nil {
+                Button("Write a brief") { writeBrief() }
+            }
+        }
+    }
+
     // MARK: Prep notes
 
     private var prepNotes: some View {
@@ -358,6 +463,9 @@ struct NewRecordingView: View {
                                                     attendees: event.map { others($0).map(attendeeName) } ?? [],
                                                     summaryTemplate: model.config.summaryTemplate(named: summaryTemplate)?.name,
                                                     calendarIDs: event.map { model.calendar.sourceIDs(for: $0) } ?? []))
+            // The brief was for before the call. It isn't carried into it, and one still being written
+            // would keep the language model busy as the call starts.
+            model.briefs.forget(event?.id)
         } catch {
             self.error = error.localizedDescription
             starting = false

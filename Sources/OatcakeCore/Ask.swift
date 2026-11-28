@@ -46,7 +46,7 @@ struct AskRoute: Decodable, Equatable {
 }
 
 /// The most that a search of the other meetings adds, in tokens, and how many meetings it's spread over.
-private let otherMeetingsTokens = 6_000
+let otherMeetingsTokens = 6_000
 private let otherMeetingsCount = 5
 
 /**
@@ -116,20 +116,20 @@ public func isCancellation(_ error: Error) -> Bool {
 // MARK: - What the model is given
 
 /// "Thu, Oct 29, 2026": a date the model can't misread.
-private func longDate(_ date: Date) -> String {
+func longDate(_ date: Date) -> String {
     let formatter = DateFormatter()
     formatter.locale = Locale(identifier: "en_US_POSIX")
     formatter.dateFormat = "EEE, MMM d, yyyy"
     return formatter.string(from: date)
 }
 
-private func heading(_ tag: Int, _ rel: String, _ meta: MeetingMeta, note: String = "") -> String {
+func heading(_ tag: Int, _ rel: String, _ meta: MeetingMeta, note: String = "") -> String {
     var lines = ["[M\(tag)] \(titleOfMeeting(rel, meta))\(parseISO(meta.startedAt).map { " · \(longDate($0))" } ?? "")\(note)"]
     if let people = meta.participants, !people.isEmpty { lines.append("Participants: \(people.joined(separator: ", "))") }
     return lines.joined(separator: "\n")
 }
 
-private func section(_ title: String, _ body: String) -> String? {
+func section(_ title: String, _ body: String) -> String? {
     body.trimmed.isEmpty ? nil : "\(title):\n\(body.trimmed)"
 }
 

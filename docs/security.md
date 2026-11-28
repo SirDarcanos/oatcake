@@ -9,8 +9,9 @@
   it. The MCP server follows no links at all. The Meetings folder itself is only changed through
   the folder picker. The app itself never records: the recorder app captures audio on its own.
 - Summaries and answers are drawn as Markdown with any HTML shown as text. Links in Ask's answers
-  to anything but a meeting are shown as text, not made clickable. A web link in a summary or a
-  draft for sharing is a link: clicking it opens your browser (only `http` and `https` addresses).
+  and in a brief to anything but a meeting are shown as text, not made clickable. A web link in a
+  summary or a draft for sharing is a link: clicking it opens your browser (only `http` and `https`
+  addresses).
 - Speech models are fetched from pinned commits (see [Speech models](models.md#speech-models)).
 - The language model and the program that runs it are fixed builds. The model's file is checked
   against its SHA-256 when it's downloaded, and again before the model is started whenever the

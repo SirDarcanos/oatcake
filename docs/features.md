@@ -15,6 +15,9 @@ Everything Oatcake does today, with a link to where each is described. Planned w
 - The open to-dos from the latest earlier meeting in the same folder on the record screen, to tick
   off.
   [Record](how-it-works.md#1-record)
+- A brief before a call, written when you ask for it on the record screen: what was agreed last
+  time and what's still open, from the summaries and to-dos of the earlier meetings in the same
+  folder, with links to them. [Record](how-it-works.md#1-record)
 - Live transcript beside your notes, transcribed on the Mac as the call goes.
   [Live transcript](how-it-works.md#live-transcript)
 - Voices named in the live transcript: people Oatcake knows by voice, and anyone you name by

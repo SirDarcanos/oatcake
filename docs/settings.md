@@ -35,7 +35,7 @@ Settings, with **Open notification settings**.
   recording this call so I can take notes. Tell me if you'd rather I didn't."
 - **Collect to-dos** (on to start with). Turned off, no to-dos are asked for when a summary is
   written, and the To-dos page, the sidebar's counts, each meeting's checklist, Regenerate to-dos
-  and the to-do settings are hidden; Copy, Share, search, Ask and
+  and the to-do settings are hidden; Copy, Share, search, Ask, a brief on Record a call and
   [other apps](#other-apps-local-mcp-server) leave to-dos out. Each meeting's
   `todo.md` is left as it is, so turning it back on brings them back. The summary still doesn't
   list action items (Summary instructions say so), so with this off they aren't kept anywhere
@@ -186,8 +186,8 @@ without the switch.
 **Leave it to the server**, the default, sends nothing about reasoning.
 
 - **Jargon:** names, products and acronyms, separated by commas. The model is told to spell them
-  as written, in summaries, to-dos, drafts, name suggestions and Ask's answers. Transcripts keep
-  what the speech model heard.
+  as written, in summaries, to-dos, drafts, name suggestions, briefs and Ask's answers.
+  Transcripts keep what the speech model heard.
 - **Summary:** what the model is told to write once it has read the transcript. Change the
   headings, the level of detail or the language to suit you. To-dos are collected separately and
   aren't affected. With Qwen3, reasoning starts on: decisions went to the right person more
@@ -216,7 +216,7 @@ without the switch.
   measured for drafts).
 - **Reasoning for name suggestions and Ask:** with Qwen3 both start on: names were made up less
   often, and answers kept to the question. With Qwen3.5 4B and reasoning off, voices are left for
-  you to name rather than given a suggested name.
+  you to name rather than given a suggested name. A brief on Record a call goes by Ask's switch.
 
 ## Storage
 
