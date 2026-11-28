@@ -95,7 +95,7 @@ again and ↓ goes on to the next. ⌘F finds words on the tab you're reading, m
 on the transcript, ⌘G and ⇧⌘G step through the lines with every word. After following a link (a
 to-do's, a citation in Ask, a search result), ⌘[ goes back to where you were and ⌘] forward again.
 
-Everything is in the menus: File (New Folder, Refresh Calendars, Move to Trash), Edit (Find, Search
+The window's commands are in the menus: File (New Folder, Refresh Calendars, Move to Trash), Edit (Find, Search
 Meetings, Ask About Your Meetings), View (the meeting's tabs, the To-dos page's Open, Done and All,
 and Bigger Text, Smaller Text and Actual Size for what you read and type), Go (Back, Forward,
 Home, To-dos, All Meetings), Meeting (everything in the open meeting's **⋯** menu), Recording
@@ -127,13 +127,16 @@ event); leave the title blank to use the folder's name. The screen shows the eve
 and its **Join the call** button, the open to-dos from the latest earlier meeting in that folder
 that has any (ticking one updates its `todo.md`), and takes prep notes, which open the call's
 notes: type them one at a time or paste a list, which becomes a note per line. They're kept for
-that call until it's recorded (for up to 30 days), so you can write them ahead and come back.
+that call until it's recorded (for about 30 days), so you can write them ahead and come back.
 
 If you've set up [summary templates](settings.md#summaries), choose one on **Record a call**.
 For a calendar event, Oatcake suggests the template from the latest saved meeting with the same
 title, or **Default** if there isn't a matching template. You can change the choice for this
 recording. Oatcake keeps it with the saved meeting and uses it for the first summary, whether
 that's written automatically or later. Selecting a template doesn't turn on automatic summaries.
+A recording started from a reminder's button or a call notice doesn't pass through **Record a
+call**, so it has no template: its summary follows the summary instructions, and
+[Regenerate Summary](#regenerate-and-summary-templates) can write it again with one.
 
 Your microphone is recorded as you; everything the Mac plays (Zoom, Meet, Slack, anything) is
 recorded as the other people. During the call, write one point per line: each is stamped with the
@@ -195,10 +198,12 @@ or only the naming of voices, which saves about 180 MB of memory during a call.
 
 ### Calls are noticed
 
-When a calling app or a browser starts using your microphone and nothing is being recorded, a
-notification offers **Start recording** (under the calendar event happening now, if there is
-one: of two that overlap, the one that started last, so a call inside a day-long block is the
-call). When a recording has had a calling app on the microphone, and that app has let go and the
+When a calling app or a browser has been using your microphone for a few seconds and nothing is
+being recorded, a notification offers **Start recording** (under the calendar event happening
+now, or starting in the next ten minutes, if there is one: of two that overlap, the one that
+started last, so a call inside a day-long block is the call). The calling apps are Zoom, Microsoft
+Teams, Slack, FaceTime, Discord, WhatsApp, Webex, Skype, Signal, Telegram and Tuple; the browsers
+are Chrome, Chromium, Safari, Firefox, Arc, Dia, Edge, Brave, Vivaldi and Opera. When a recording has had a calling app on the microphone, and that app has let go and the
 call audio has been quiet for 15 seconds, a notification says the call seems to have ended; 30
 seconds later the recording stops and starts processing, unless you choose **Keep recording** (on
 the notification or the call's screen) or the call comes back. Music still playing, or a call
@@ -214,7 +219,7 @@ background** is on or calendar details are shown. **Show my next call in the men
 › Calendars › Reminders adds the time until your next call and lists up to six calls today and
 tomorrow (click one to open its Record a call screen). The menu offers **Record a Call…** when not
 recording, then
-**Settings** in its own section, then **Open Oatcake** and **Quit Oatcake**. The menu bar item is
+**Settings…** in its own section, then **Open Oatcake** and **Quit Oatcake**. The menu bar item is
 drawn by a third helper, `Oatcake
 --menu-bar`, a menu-bar-only app: macOS doesn't show a Dock app's menu bar menu while another app
 is in full screen.
@@ -237,7 +242,8 @@ the lines it said most of); known voices are recognised from saved voiceprints; 
 suggested from the conversation by the summary model, quoting the words that gave it away (not when
 **After a call** is set to save the transcript only: see
 [Saving without Who's who](#saving-without-whos-who)). The recording waits under
-Who's who, transcribing, with its step (1–5), and the Dock icon's badge counts the recordings waiting there.
+Who's who, transcribing, with its step (1–5), and the Dock icon's badge counts the recordings
+ready to check and any that failed.
 When one is ready for Who's who and Oatcake isn't in front, a notification says so. A
 failure shows the reason, with **Try again** and **Discard…** (and says when trying again won't help); **Discard…** is in the toolbar while
 it's being transcribed and on Who's who as well, and in the menu you get by Control-clicking the
@@ -252,9 +258,9 @@ Change the title or the folder it's saved in if you want to. One card per voice:
 confirm or type the name, or pick one of the people on the call's calendar invite (each is offered
 until they've been given a voice) (with where the suggestion came from: named by you during the
 call, recognised from before, or guessed from the conversation), merge it into another
-voice or into you, say **Several people share this voice** ("Several people"), or **Leave out of this meeting** when it isn't part of the
+voice or into you (**Merge With**), say **Several People Share This Voice** ("Several people"), or **Leave Out of This Meeting** when it isn't part of the
 call (people talking in the background, say): its lines then stay out of the transcript, the
-summary and the to-dos. **Put back** undoes leaving one out, and **Undo** a merge. Unnamed voices
+summary and the to-dos. **Put Back** undoes leaving one out, and **Undo** a merge. Unnamed voices
 are saved as "Voice 1", "Voice 2"… The transcript beside it updates as you name voices. Confirmed
 voices with 30+ seconds of speech are saved, so they're recognised next time.
 
@@ -315,10 +321,11 @@ arrives, or it's edited in another app), Oatcake doesn't save over it: it shows 
 now and keeps what you typed beside it, as `summary (your version).md` and so on, and says so.
 Everything else that can be done to the meeting is in
 the **⋯** menu at the right of the toolbar, and the same commands are in the Meeting menu and the
-meeting's right-click menu in the list. Those for the tab you're on (**Copy**, **Regenerate
-Summary**…) are greyed out on a tab they don't apply to, and in the right-click menu of a meeting
-that isn't open. **Copy** puts the tab you're on (the summary with its
-to-dos, the transcript, or your notes) on the clipboard under the meeting's title and date,
+meeting's right-click menu in the list. Those for one tab (**Regenerate Summary**, **Draft for
+Sharing…**) are greyed out on a tab they don't apply to, and in the right-click menu of a meeting
+that isn't open. Copy is named for the tab you're on (**Copy Summary**, **Copy Transcript**,
+**Copy My Notes**, **Copy Draft**) and puts that tab (the summary with its
+to-dos, the transcript, your notes or the draft) on the clipboard under the meeting's title and date,
 formatted for Google Docs, Pages or mail and as Markdown for anything that only takes plain text,
 and **Share** sends the same text with Mail, Messages or another app.
 
@@ -349,8 +356,8 @@ summary and
 to-dos again for other people to read, following your
 [draft for sharing instructions](settings.md#summaries), plus anything you ask for that draft alone
 ("shorter, and leave out the budget"). It's given the summary and to-dos as they are, with your
-edits, and nothing else: not the transcript and not your notes, so it can't bring back anything
-you took out of the summary. The draft goes in the meeting's `draft.md` and opens in a **Draft** tab
+edits, the meeting's title, its people and your jargon, and nothing else: not the transcript and
+not your notes, so it can't bring back anything you took out of the summary. The draft goes in the meeting's `draft.md` and opens in a **Draft** tab
 (⌘4), which only meetings with a draft have; edit it there, then **Copy** or
 **Share** it. Asking again replaces the draft, edits included, and says so first; the old draft
 stays until the new one is ready, and stays if it fails or is edited meanwhile. Renaming speakers
@@ -379,7 +386,8 @@ or **Delete** it. If you keep your tasks somewhere else, turn off
 Organise meetings by dragging them onto folders, or with **Move To** in a meeting's menus, which
 lists every folder; ⌘-click or ⇧-click selects several, and they all move. Right-click a meeting for
 the same commands as its **⋯** menu, among them **Rename…**, **Move To**, **Show in Finder** and
-**Move to Trash**; right-click several for **Move To**, **Show in Finder** or **Move to Trash**, which asks first for several.
+**Move to Trash**; right-click several for **Move 3 Meetings To**, **Show in Finder** or **Move 3
+Meetings to Trash…** (with however many are selected), which asks first.
 ⌘⌫ (File › Move to Trash) moves the meetings selected in the list to the Trash (asking first for
 several) and opens the next one, as in Mail, and ⌘Z puts back what was just moved. Renaming a meeting changes its title (in
 `meeting.json`) and its folder's name, which keeps its date. Dragged out of Oatcake, a meeting is
@@ -403,7 +411,8 @@ speakers one name makes them one, which the sheet says before you choose Rename,
 undone; "Several people" stays as it is. The fingerprint saved from that
 call goes with the name, so the next call isn't recognised as the wrong person too. It stays only
 when the new name is the old one spelt out ("John" → "John Smith") and the voice clearly matches
-their other calls (Settings › People renames a person everywhere). A meeting saved without checking
+their other calls (Settings › People renames a person for the calls that follow; meetings already
+saved keep the name they have). A meeting saved without checking
 who's who has **Check who's who…** instead.
 
 ## 5. Ask

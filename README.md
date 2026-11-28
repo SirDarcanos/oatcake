@@ -63,7 +63,7 @@ recording's permissions and the model downloads, and what to tell the people on 
 - [Updates](docs/updates.md): how Oatcake checks for and installs a new release.
 - [Security](docs/security.md): what stays on your Mac, and what's checked.
 - [Moving from the Electron version](docs/moving-from-electron.md) (0.3 and earlier).
-- [What's next](docs/whats-next.md): what we'd like to add.
+- [What's next](https://github.com/a8cteam51/oatcake/issues?q=is%3Aissue%20state%3Aopen%20label%3Aenhancement): what we'd like to add, as issues.
 - [Development](docs/development.md): [building from source](docs/development.md#build-from-source),
   [trying a build](docs/development.md#trying-a-build) and the
   [code's layout](docs/development.md#layout).

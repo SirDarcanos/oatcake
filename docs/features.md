@@ -1,7 +1,7 @@
 # Features
 
-Everything Oatcake does today, with a link to where each is described. Planned work is in
-[What's next](whats-next.md).
+Everything Oatcake does today, with a link to where each is described. Planned work is in the
+[issues](https://github.com/a8cteam51/oatcake/issues?q=is%3Aissue%20state%3Aopen%20label%3Aenhancement).
 
 ## Recording
 
@@ -45,15 +45,15 @@ Everything Oatcake does today, with a link to where each is described. Planned w
   folder named like it or a new one for a recurring meeting. [Calendar settings](settings.md#calendars)
 - **Join the call** on Home opens a Meet, Zoom or Teams call without recording it.
   [Calendar settings](settings.md#calendars)
-- Reminders before each call (5 minutes before, or as many as you like at the times you choose),
+- Reminders before each call (5 minutes before, or several, from a minute to an hour before),
   whose button opens the call and starts recording.
   [Calendar settings](settings.md#calendars)
 - Your next call in the menu bar, with what's coming up in its menu.
   [The menu bar](how-it-works.md#the-menu-bar)
 - Events that aren't calls left out by their title ("Focus time", "Out of office"…) or by "Oatcake
   ignore" in the title. [Calendar settings](settings.md#calendars)
-- One event, one occurrence, or a series from then on ignored from the sidebar's Upcoming
-  right-click menu, and brought back from Settings. [Calendar settings](settings.md#calendars)
+- One event, one occurrence, or a series from then on ignored from Upcoming's right-click menu,
+  on Home or in the sidebar, and brought back from Settings. [Calendar settings](settings.md#calendars)
 - Private calendar addresses kept in a file only your account can read.
   [Security](security.md)
 
@@ -132,8 +132,8 @@ Everything Oatcake does today, with a link to where each is described. Planned w
   tab you're reading. [The window](how-it-works.md#the-window)
 - Bigger and smaller text, and dates and times written the way your Mac's region writes them.
   [The window](how-it-works.md#the-window)
-- Every command in the menu bar, with keys for what's done on every call, and Back and Forward
-  after following a link. [Keyboard shortcuts](keyboard-shortcuts.md)
+- The window's commands in the menu bar, with keys for what's done on every call, and Back and
+  Forward after following a link. [Keyboard shortcuts](keyboard-shortcuts.md)
 - Oatcake opens on the folder, meeting and tab it was on when it was last closed.
   [The window](how-it-works.md#the-window)
 - The call's audio kept with the meeting, if you choose. [Storage](settings.md#storage)
@@ -147,7 +147,7 @@ Everything Oatcake does today, with a link to where each is described. Planned w
 ## Accessibility
 
 - VoiceOver: headings, a name for every button and note line, the notes at the bottom of the
-  window and Ask's answers read out, and the menu bar item's countdown.
+  window read out, a word when an answer in Ask is ready, and the menu bar item's countdown.
   [The window](how-it-works.md#the-window)
 - Reduce motion and Increase contrast followed, errors told from warnings by their symbol as well
   as their colour, and Bigger Text for lists, to-dos and transcripts as well as what you read.

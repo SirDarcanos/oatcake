@@ -9,7 +9,8 @@
   it. The MCP server follows no links at all. The Meetings folder itself is only changed through
   the folder picker. The app itself never records: the recorder app captures audio on its own.
 - Summaries and answers are drawn as Markdown with any HTML shown as text. Links in Ask's answers
-  to anything but a meeting are shown as text, not made clickable.
+  to anything but a meeting are shown as text, not made clickable. A web link in a summary or a
+  draft for sharing is a link: clicking it opens your browser (only `http` and `https` addresses).
 - Speech models are fetched from pinned commits (see [Speech models](models.md#speech-models)).
 - The language model and the program that runs it are fixed builds. The model's file is checked
   against its SHA-256 when it's downloaded, and again before the model is started whenever the
@@ -34,7 +35,8 @@
   Oatcake, with no extra network requests. Call reminders show the title and time in Notification
   Center but don’t attach the invitation, attendee list or call link.
 - Calendars added from this Mac are read through macOS's own calendar store (EventKit). Oatcake
-  asks for access only when you choose **Add from this Mac…** in Settings › Calendars, reads only
+  asks for access only when you choose **Add from this Mac…** in Settings › Calendars (or **Allow
+  access…** there, when the permission for calendars you'd added has been reset), reads only
   the calendars you add (from a day ago to two weeks ahead), never changes them, and doesn't cache
   their events on disk as it does a feed's: `private.json` holds only each one's name, colour and
   identifier on this Mac. Nothing is fetched or sent for them over the network. Oatcake is signed

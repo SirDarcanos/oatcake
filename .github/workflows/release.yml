@@ -174,7 +174,7 @@ jobs:
 
             Or download the zip below, move Oatcake to your Applications folder and open it. Oatcake isn't notarised, so macOS blocks a copy downloaded with a browser until you click Open Anyway in System Settings › Privacy & Security; the install line avoids that.
 
-            Installed copies update themselves (Settings › Updates). The first recording asks for microphone and system-audio permission for "OatcakeRecorder".
+            Installed copies update themselves (Settings › Updates). The first recording asks for microphone and system-audio permission for Oatcake.
         # --notes goes above the generated list of changes. install.sh goes out with the release, so
         # the install line runs the installer that was approved with it, not whatever trunk holds.
         run: gh release create "$GITHUB_REF_NAME" "$ZIP" latest.json install.sh --repo "$GITHUB_REPOSITORY" --title "Oatcake $GITHUB_REF_NAME" --generate-notes --notes "$NOTES"
