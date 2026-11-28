@@ -10,6 +10,7 @@ enum MeetingCommand: Equatable {
     case find, findNext, findPrevious
     case draftForSharing
     case regenerate(SummaryPart, SummaryTemplateChoice)
+    case changeSummary
     case renameSpeakers
     case copy
 }
@@ -88,6 +89,9 @@ struct MeetingMenuItems: View {
             .disabled(!canDraft || summarising || model.jobs.drafting.contains(path))
             .help(todos ? "Write this meeting’s summary and to-dos again for other people to read"
                   : "Write this meeting’s summary again for other people to read")
+        Button { perform(.changeSummary) } label: { Label("Change Summary…", systemImage: "wand.and.stars") }
+            .disabled(!canRegenerate || summarising)
+            .help("Ask for one change to the summary, such as making it shorter or adding something that was said")
         if templates.isEmpty {
             Button { perform(.regenerate(.summary, .meetings)) } label: { Label("Regenerate Summary", systemImage: "sparkles") }
                 .disabled(!canRegenerate || summarising)

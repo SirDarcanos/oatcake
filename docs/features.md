@@ -91,6 +91,9 @@ Everything Oatcake does today, with a link to where each is described. Planned w
   [Regenerate and summary templates](how-it-works.md#regenerate-and-summary-templates)
 - Regenerate the summary or the to-dos alone. [Regenerate and summary
   templates](how-it-works.md#regenerate-and-summary-templates)
+- Ask for one change to a summary ("shorter", "add the numbers we agreed"): the model makes it
+  from the transcript and your notes and leaves the rest as it is, and ⌘Z puts the old summary
+  back. [Change a summary by asking](how-it-works.md#change-a-summary-by-asking)
 - A draft for sharing: the summary and to-dos written again for other people, with its own
   instructions and an editable draft of its own. [Draft for sharing](how-it-works.md#draft-for-sharing)
 - **Write summary** to try again when one couldn't be written. [Save](how-it-works.md#4-save)
