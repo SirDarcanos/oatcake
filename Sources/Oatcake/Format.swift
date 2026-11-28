@@ -16,11 +16,6 @@ func sameAsFolder(_ title: String, _ folder: String) -> Bool {
 /// The path above a title, without its last part when that only repeats the title.
 func pathAbove(_ folder: String, _ title: String) -> String { folderPath(sameAsFolder(title, folder) ? parentOf(folder) : folder) }
 
-/// Is this owner you? "John" counts for "John Smith".
-func isMe(_ owner: String?, _ myName: String) -> Bool {
-    guard let owner = owner?.trimmed.lowercased(), !owner.isEmpty, !myName.isEmpty else { return false }
-    return [myName.lowercased(), (myName.split(separator: " ").first.map(String.init) ?? myName).lowercased()].contains(owner)
-}
 /// An owner as shown: "You" for you.
 func ownerLabel(_ owner: String, _ myName: String) -> String { isMe(owner, myName) ? "You" : owner }
 
@@ -75,6 +70,13 @@ func otherAttendees(_ event: CalendarEvent, myName: String) -> [CalendarEvent.At
 
 /// Labels that aren't a person: their avatars are grey.
 private let notAPerson = #"^(Voice \d+|Several people|Microphone|System audio|Call audio|Unknown)$"#
+
+/// A name that stands for one person. A label like "Voice 2" or "Call audio" is someone different
+/// in each meeting, so it has no page of its own.
+func isAPerson(_ name: String) -> Bool {
+    !name.trimmed.isEmpty && name.range(of: notAPerson, options: .regularExpression) == nil
+}
+
 private let hues = SwatchColour.allCases.map(\.hue)
 private let colorsKey = "personColors"
 /// Colours you chose, by full name: apart from the first-name colours above, which a one-word name

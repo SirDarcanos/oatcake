@@ -21,6 +21,7 @@ private struct ColorChoice: View {
 
 /// Settings › People: the voices Oatcake recognises, to rename or forget.
 struct PeopleSection: View {
+    @Environment(AppModel.self) private var model
     @ViewState private var voices: [KnownVoice] = []
     @ViewState private var renaming: KnownVoice?
     @ViewState private var forgetting: KnownVoice?
@@ -46,6 +47,10 @@ struct PeopleSection: View {
                             .popover(isPresented: Binding(get: { coloring == voice.name }, set: { if !$0 { coloring = nil } }), arrowEdge: .bottom) {
                                 ColorChoice(name: voice.name) { coloring = nil }
                             }
+                        // Their page, in the main window, which comes forward.
+                        Button("Show meetings") { model.openPerson(voice.name) }
+                            .help("Show the meetings \(voice.name) was in\(model.config.todosEnabled ? " and the to-dos they own" : ""), in Oatcake’s main window")
+                            .accessibilityLabel("Show \(voice.name)’s meetings")
                         Button("Rename…") {
                             draft = voice.name
                             renaming = voice
@@ -72,7 +77,7 @@ struct PeopleSection: View {
         } header: {
             Text("People")
         } footer: {
-            Text("Oatcake recognises these voices on calls. Click someone’s avatar to choose their colour. Renaming changes the name it uses from now on; meetings already saved keep the name they were saved with. Merge Into makes two people one, under the name you pick.")
+            Text("Oatcake recognises these voices on calls. Click someone’s avatar to choose their colour. Show meetings opens their page in the main window: the meetings saved with that name\(model.config.todosEnabled ? " and the to-dos they own" : ""). Renaming changes the name it uses from now on; meetings already saved keep the name they were saved with. Merge Into makes two people one, under the name you pick.")
                 .settingsHint()
         }
         .onAppear(perform: load)

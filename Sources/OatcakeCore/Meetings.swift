@@ -19,6 +19,8 @@ public struct TreeNode: Identifiable, Equatable, Hashable, Sendable {
     public var endedAt: Date?
     /// Imported from a Granola export.
     public var granola = false
+    /// Who was in it, as meeting.json names them. Read with the tree, so a person's page needn't open every meeting.
+    public var participants: [String] = []
     /// The summary's first line of prose.
     public var preview = ""
     public var id: String { path }
@@ -127,7 +129,8 @@ public final class Meetings: @unchecked Sendable {
         let meta = tryJSON(MeetingMeta.self, file)
         let node = TreeNode(name: "", path: "", kind: .meeting, title: meta?.title, summaryTemplate: meta?.template,
                             calendarIDs: meta?.calendarIDs, startedAt: parseISO(meta?.startedAt),
-                            endedAt: parseISO(meta?.endedAt), granola: meta?.source == "granola")
+                            endedAt: parseISO(meta?.endedAt), granola: meta?.source == "granola",
+                            participants: meta?.participants ?? [])
         lock.withLock { metas[file.path] = (modified, node) }
         return node
     }

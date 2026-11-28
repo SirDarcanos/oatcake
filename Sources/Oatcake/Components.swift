@@ -95,6 +95,39 @@ struct Avatar: View {
     }
 }
 
+/**
+ * Someone as they're shown in a meeting's header or on a to-do, where clicking them opens their page:
+ * the meetings they were in and the to-dos they own. `name` is whose page; the label is how they're
+ * shown here (their avatar and "You", say). A label that isn't one person ("Voice 2") is only shown.
+ */
+struct PersonLink<Label: View>: View {
+    @Environment(AppModel.self) private var model
+    let name: String
+    /// In a rounded box of its own, where it stands in a line of people.
+    var boxed = false
+    @ViewBuilder var label: Label
+
+    var body: some View {
+        // At least 24 points to click, with what's shown no bigger. A row aligned on its top lines
+        // up the label's own top, so the room around it doesn't push it below the text beside it.
+        let shown = HStack(spacing: 5) { label }
+            .padding(.leading, boxed ? 2 : 0)
+            .padding(.trailing, boxed ? 9 : 0)
+            .alignmentGuide(.top) { $0[.top] }
+            .frame(minHeight: 24)
+        if isAPerson(name) {
+            let what = model.config.todosEnabled ? "meetings and to-dos" : "meetings"
+            Button { model.openPerson(name) } label: {
+                shown.background { if boxed { Capsule().fill(Color.fill) } }.contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .help(personKey(name) == personKey(model.config.myName) ? "Show your \(what)" : "Show \(name)’s \(what)")
+        } else {
+            shown
+        }
+    }
+}
+
 /// A time like 12:34 in a small rounded box; tappable when it jumps somewhere.
 struct Chip: View {
     enum Style { case normal, prep, outline, pending }
