@@ -74,6 +74,21 @@ import Testing
         #expect(!FileManager.default.fileExists(atPath: m.root.appendingPathComponent("voiceprints.json").path))
     }
 
+    /// The summary's copy of your notes keeps your words, as notes.md does: only what's outside its
+    /// "Your notes" section says the new name.
+    @Test func leavesYourNotesInTheSummaryAsTheyAre() throws {
+        let (m, meetings) = try meeting(#"{"title": "Weekly", "participants": ["Tester", "Jane", "John"]}"#)
+        defer { m.remove() }
+        let rel = "Team/2026-11-19 1000 Weekly"
+        try meetings.write(rel, .notes, "- Jane to send the budget\n")
+        try meetings.write(rel, .summary, "## Budget\n- Jane and John looked at the budget.\n\n## Your notes\n\n- Jane to send the budget\n")
+        try meetings.renameSpeakers(rel, ["Jane": "Jane Doe"], me: "Tester", voiceprints: m.root.appendingPathComponent("voiceprints.json"))
+        let files = try meetings.read(rel)
+        #expect(files.transcript.contains("**[00:09] Jane Doe:** Hi."))
+        #expect(files.summary == "## Budget\n- Jane Doe and John looked at the budget.\n\n## Your notes\n\n- Jane to send the budget\n")
+        #expect(files.notes == "- Jane to send the budget\n")
+    }
+
     /// A name given to someone already in the meeting makes them one speaker. "Several people" isn't renamed.
     @Test func mergesIntoAnotherSpeaker() throws {
         let (m, meetings) = try meeting()

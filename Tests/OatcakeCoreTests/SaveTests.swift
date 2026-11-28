@@ -78,23 +78,25 @@ import Testing
         let draft = SummaryDraft(summary: "## New summary\nA decision.\n", todo: "- [ ] Generated task\n")
         try writeRegenerated(.summary, draft, config: config, meeting: rel, previous: old)
         var after = try Meetings(root: meetings.root).read(rel)
-        #expect(after.summary == draft.summary)
+        // The new summary, with your notes as they are under their own heading at its end.
+        let written = "## New summary\nA decision.\n\n## Your notes\n\n- My notes\n"
+        #expect(after.summary == written)
         #expect(after.transcript == before.transcript && after.notes == before.notes && after.todo == before.todo && after.meta == before.meta)
         try writeRegenerated(.todos, draft, config: config, meeting: rel, previous: before.todo)
         after = try Meetings(root: meetings.root).read(rel)
-        #expect(after.todo == draft.todo && after.summary == draft.summary && after.notes == before.notes)
+        #expect(after.todo == draft.todo && after.summary == written && after.notes == before.notes)
         // Changed in another editor while the model was writing: what's there now stays.
         #expect(throws: (any Error).self) { try writeRegenerated(.summary, draft, config: config, meeting: rel, previous: old) }
         #expect(throws: (any Error).self) { try writeRegenerated(.todos, draft, config: config, meeting: rel, previous: before.todo) }
         // An empty summary, or to-dos that couldn't be read from the model's reply: the old ones stay.
         #expect(throws: (any Error).self) {
-            try writeRegenerated(.summary, SummaryDraft(summary: " \n", todo: ""), config: config, meeting: rel, previous: draft.summary)
+            try writeRegenerated(.summary, SummaryDraft(summary: " \n", todo: ""), config: config, meeting: rel, previous: written)
         }
         #expect(throws: (any Error).self) {
             try writeRegenerated(.todos, SummaryDraft(summary: "", todo: "", todoProblem: todosUnreadMessage), config: config, meeting: rel, previous: draft.todo)
         }
         after = try Meetings(root: meetings.root).read(rel)
-        #expect(after.summary == draft.summary && after.todo == draft.todo)
+        #expect(after.summary == written && after.todo == draft.todo)
         // A call the model now finds no to-dos in: the list is emptied.
         try writeRegenerated(.todos, SummaryDraft(summary: "", todo: ""), config: config, meeting: rel, previous: draft.todo)
         #expect(try Meetings(root: meetings.root).read(rel).todo == "")
@@ -372,7 +374,7 @@ import Testing
         #expect(fm.fileExists(atPath: recDir.appendingPathComponent("analysis.json").path))
 
         // Meanwhile: summarised, retitled (so moved), and its notes and to-dos edited.
-        try meetings.write(saved, .summary, "## Budget\n- Voice 2 and Voice 3 agreed it. Jane and Voice 30 weren't there.\n")
+        try meetings.write(saved, .summary, "## Budget\n- Voice 2 and Voice 3 agreed it. Jane and Voice 30 weren't there.\n\n## Your notes\n\n- Voice 2 sounded unsure\n")
         try meetings.write(saved, .todo, "- [ ] Send the figures — Voice 3\n")
         let moved = try meetings.retitle(saved, to: "Budget planning")
         try meetings.write(moved, .notes, "- My own edit\n")
@@ -385,8 +387,9 @@ import Testing
         #expect(updated == moved)
         let files = try meetings.read(moved)
         #expect(files.transcript.contains("**[00:20] Jane Smith:** Agreed.\n\n**[00:30] Jane Doe:** Me too."))
-        // Each number was one voice, so it's swapped exactly; a "Jane" who was only talked about is left alone.
-        #expect(files.summary == "## Budget\n- Jane Smith and Jane Doe agreed it. Jane and Voice 30 weren't there.\n")
+        // Each number was one voice, so it's swapped exactly; a "Jane" who was only talked about is left
+        // alone, and so is the summary's copy of your notes, as notes.md is.
+        #expect(files.summary == "## Budget\n- Jane Smith and Jane Doe agreed it. Jane and Voice 30 weren't there.\n\n## Your notes\n\n- Voice 2 sounded unsure\n")
         #expect(files.todo == "- [ ] Send the figures — Jane Doe\n")
         #expect(files.notes == "- My own edit\n")
         #expect(files.meta.title == "Budget planning" && files.meta.participants == ["John Doe", "Jane Doe", "Jane Smith"])

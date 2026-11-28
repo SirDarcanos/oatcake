@@ -5,7 +5,8 @@ import Testing
 @Suite struct SharingTests {
     /// A draft for sharing is written from the summary and to-dos as they are, with the draft for
     /// sharing instructions and anything asked for this draft alone. The transcript and your notes
-    /// aren't sent: a draft mustn't bring back what was taken out of the summary.
+    /// aren't sent: a draft mustn't bring back what was taken out of the summary. Nor is the
+    /// summary's own "Your notes" section, or its times in the call.
     @Test func draftFromSummaryAndTodos() async throws {
         let meetings = TestMeetings()
         defer { meetings.remove() }
@@ -13,7 +14,7 @@ import Testing
         try meetings.write(rel, .transcript, "**[00:00] John Doe:** The budget is off the record.\n",
                            meta: #"{"title":"Weekly sync","participants":["John Doe","Jane Doe"]}"#)
         try meetings.write(rel, .notes, "- [00:03] Private aside\n")
-        try meetings.write(rel, .summary, "## Deck\n- Jane Doe will send the deck on Friday.\n")
+        try meetings.write(rel, .summary, "## Deck\n- Jane Doe will send the deck on Friday. [00:04]\n\n## Your notes\n\n- [00:03] Private aside\n")
         try meetings.write(rel, .todo, "- [ ] Send the deck — draft two — Jane Doe — due Friday — [00:04]\n- [x] Book a room — John Doe\n")
         let server = try await StandIn.model { _ in "```markdown\n## Decided\n- The deck goes out on Friday.\n```" }
         var config = server.config
@@ -24,11 +25,11 @@ import Testing
         #expect(draft == "## Decided\n- The deck goes out on Friday.\n")
         let sent = try #require(server.requests.first).messages
         #expect(sent.user.hasPrefix("Meeting: Weekly sync\nParticipants: John Doe, Jane Doe\n") && sent.user.contains("WooCommerce"))
-        #expect(sent.user.contains("Summary:\n## Deck\n- Jane Doe will send the deck on Friday.\n"))
+        #expect(sent.user.contains("Summary:\n## Deck\n- Jane Doe will send the deck on Friday.\n\nTo-dos:"))
         // To-dos as people read them: no times in the call, and the done one says so.
         #expect(sent.user.contains("To-dos:\n- Send the deck — draft two — Jane Doe — due Friday\n- Book a room — John Doe — done\n"))
         #expect(sent.user.hasSuffix(defaultSharingInstructions + "\n\nFor this draft only: Keep it to three bullets."))
-        #expect(!sent.user.contains("off the record") && !sent.user.contains("Private aside") && !sent.user.contains("[00:04]"))
+        #expect(!sent.user.contains("off the record") && !sent.user.contains("Private aside") && !sent.user.contains("[00:04]") && !sent.user.contains("Your notes"))
         // A server of your own keeps its own sampling.
         #expect(server.requests[0].leavesSampling)
         // Nothing is written until the app puts it in place.

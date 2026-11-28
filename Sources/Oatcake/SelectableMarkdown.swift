@@ -4,6 +4,7 @@
 // inside one view at a time. VoiceOver finds the headings with its rotor.
 
 import AppKit
+import OatcakeCore
 import SwiftUI
 
 struct SelectableMarkdown: NSViewRepresentable {
@@ -15,6 +16,9 @@ struct SelectableMarkdown: NSViewRepresentable {
     var label = "Answer"
     /// Escape, while the text has the keyboard. Nil: it goes where it would have gone (Find's Done).
     var onEscape: (() -> Void)?
+    /// A click on a web link, with the link's text: a summary's and a draft's are checked against
+    /// where they go before the browser is opened. Nil: a web link goes the way every other link does.
+    var onWebLink: ((_ text: String, _ url: URL) -> Void)?
 
     func makeCoordinator() -> Coordinator { Coordinator() }
 
@@ -43,6 +47,7 @@ struct SelectableMarkdown: NSViewRepresentable {
 
     func updateNSView(_ view: NSTextView, context: Context) {
         context.coordinator.open = context.environment.openURL
+        context.coordinator.webLink = onWebLink
         (view as? AnswerTextView)?.onEscape = onEscape
         view.setAccessibilityLabel(label)
         let shown = Coordinator.Shown(markdown: markdown, size: fontSize, marks: marks)
@@ -66,10 +71,19 @@ struct SelectableMarkdown: NSViewRepresentable {
         }
         var shown: Shown?
         var open: OpenURLAction?
+        var webLink: ((String, URL) -> Void)?
 
-        /// Links go the way the rest of the window's do: to a meeting, or nowhere.
+        /// Links go the way the rest of the window's do: to a meeting, or nowhere. A web link goes
+        /// with the whole of its text, where that's asked for, so the two can be compared.
         func textView(_ textView: NSTextView, clickedOnLink link: Any, at charIndex: Int) -> Bool {
-            if let url = link as? URL ?? (link as? String).flatMap(URL.init(string:)) { open?(url) }
+            guard let url = link as? URL ?? (link as? String).flatMap(URL.init(string:)) else { return true }
+            if let webLink, ["http", "https"].contains(url.scheme?.lowercased() ?? ""), let storage = textView.textStorage, charIndex < storage.length {
+                var whole = NSRange(location: charIndex, length: 1)
+                _ = storage.attribute(.link, at: charIndex, longestEffectiveRange: &whole, in: NSRange(location: 0, length: storage.length))
+                webLink(storage.attributedSubstring(from: whole).string, url)
+            } else {
+                open?(url)
+            }
             return true
         }
     }
@@ -351,6 +365,8 @@ private func inlineText(_ text: AttributedString, font: NSFont, color: NSColor =
         if intent.contains(.strikethrough) { attributes[.strikethroughStyle] = NSUnderlineStyle.single.rawValue }
         if let link = run.link {
             attributes[.link] = link
+            // Resting the pointer on a web link shows where it goes, in full.
+            if let hint = linkHint(link) { attributes[.toolTip] = hint }
             // A link to a moment in a transcript looks like the time chips elsewhere: tinted behind, digits even.
             // Only Oatcake's own links: a web page's #section isn't a moment.
             if link.fragment?.isEmpty == false, !["http", "https"].contains(link.scheme?.lowercased() ?? "") {

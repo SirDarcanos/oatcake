@@ -38,7 +38,7 @@ struct MCPTests {
             try fm.createDirectory(at: meeting, withIntermediateDirectories: true)
             try fm.createDirectory(at: outside, withIntermediateDirectories: true)
             try write("meeting.json", #"{"title":"Launch review","startedAt":"2026-11-20T14:00:00Z"}"#, in: meeting)
-            try write("summary.md", "Launch approved", in: meeting)
+            try write("summary.md", "Launch approved\n\n## Your notes\n\nBudget approved\n", in: meeting)
             try (Data("Jane Doe: Schedule the launch".utf8) + Data([255])).write(to: meeting.appendingPathComponent("transcript.md"))
             try write("notes.md", "Budget approved", in: meeting)
             try write("todo.md", "- [ ] Send agenda\n- [x] Close review", in: meeting)
@@ -148,6 +148,8 @@ struct MCPTests {
         let read = try text(lines[7])
         #expect(["Launch approved", "Schedule the launch", "Budget approved", "Send agenda"].allSatisfy { read.contains($0) })
         #expect(!read.contains("PRIVATE DRAFT"))
+        // Your notes are given once, as the notes: the summary comes without its copy of them.
+        #expect(read.components(separatedBy: "Budget approved").count == 2 && !read.contains("Your notes"))
         let structured = try #require(try result(lines[8])["structuredContent"] as? [String: Any])
         let items = try #require(structured["todos"] as? [[String: Any]])
         #expect(items.count == 3)
