@@ -505,6 +505,15 @@ public func latestMeeting(titled title: String, in tree: TreeNode) -> TreeNode? 
         .max { ($0.startedAt ?? .distantPast, $0.name) < ($1.startedAt ?? .distantPast, $1.name) }
 }
 
+/// The summary template a call with this title starts with: the one its latest saved meeting was
+/// written with, while that's still a template. nil is the summary instructions. Asked wherever a
+/// calendar call's recording starts (Record a call, a reminder's button, the "On a call?" notice),
+/// so a weekly call gets the same summary however it was started.
+public func suggestedSummaryTemplate(for title: String, in tree: TreeNode?, config: Config) -> String? {
+    guard let tree, let earlier = latestMeeting(titled: title, in: tree) else { return nil }
+    return config.summaryTemplate(named: earlier.summaryTemplate)?.name
+}
+
 /// A meeting's folder name: "2026-11-05 1400 Weekly sync", in local time.
 public func meetingFolderName(title: String, startedAt: Date) -> String {
     let c = gregorian.dateComponents([.year, .month, .day, .hour, .minute], from: startedAt)
@@ -539,17 +548,21 @@ func withoutFolderDate(_ name: String) -> String {
     name.replacingOccurrences(of: folderDate, with: "", options: .regularExpression)
 }
 
-/// "Team 51 – Leads sync · Oct 29" for the folder "…/2026-10-29 1630 Team 51 – Leads sync": what a
-/// link to a meeting reads as. nil for a folder that isn't named like a meeting.
-public func meetingLinkText(_ rel: String) -> String? {
+/// "Team 51 – Leads sync · 29 Oct" for the folder "…/2026-10-29 1630 Team 51 – Leads sync": what a
+/// link to a meeting reads as, its date written as the Mac's region writes one (and with its year
+/// when that isn't this one). nil for a folder that isn't named like a meeting.
+public func meetingLinkText(_ rel: String, now: Date = Date(), locale: Locale = .autoupdatingCurrent) -> String? {
     let name = rel.split(separator: "/").last.map(String.init) ?? rel
-    let regex = try! NSRegularExpression(pattern: #"^\d{4}-(\d\d)-(\d\d)(?: \d{4})? (.+)$"#)
+    let regex = try! NSRegularExpression(pattern: #"^(\d{4})-(\d\d)-(\d\d)(?: \d{4})? (.+)$"#)
     guard let m = regex.firstMatch(in: name, range: NSRange(name.startIndex..., in: name)),
-          let month = Range(m.range(at: 1), in: name).flatMap({ Int(name[$0]) }),
-          let day = Range(m.range(at: 2), in: name).flatMap({ Int(name[$0]) }),
-          let title = Range(m.range(at: 3), in: name).map({ String(name[$0]) }), (1...12).contains(month) else { return nil }
-    let months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
-    return "\(title.replacingOccurrences(of: "]", with: "\\]")) · \(months[month - 1]) \(day)"
+          let year = Range(m.range(at: 1), in: name).flatMap({ Int(name[$0]) }),
+          let month = Range(m.range(at: 2), in: name).flatMap({ Int(name[$0]) }),
+          let day = Range(m.range(at: 3), in: name).flatMap({ Int(name[$0]) }),
+          let title = Range(m.range(at: 4), in: name).map({ String(name[$0]) }) else { return nil }
+    // Midday, so the day is the folder's whatever the clocks did that night.
+    let parts = DateComponents(calendar: gregorian, year: year, month: month, day: day, hour: 12)
+    guard parts.isValidDate, let date = parts.date else { return nil }
+    return "\(title.replacingOccurrences(of: "]", with: "\\]")) · \(compactDate(date, now: now, locale: locale))"
 }
 
 /// Letters and digits only (any script), for matching names that differ only in punctuation.

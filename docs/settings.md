@@ -32,7 +32,8 @@ Settings, with **Open notification settings**.
   start with): see [Calls are noticed](how-it-works.md#calls-are-noticed).
 - **Collect to-dos** (on to start with). Turned off, no to-dos are asked for when a summary is
   written, and the To-dos page, the sidebar's counts, each meeting's checklist, Regenerate to-dos
-  and the to-do settings are hidden; Copy, Share, search and Ask leave to-dos out. Each meeting's
+  and the to-do settings are hidden; Copy, Share, search, Ask and
+  [other apps](#other-apps-local-mcp-server) leave to-dos out. Each meeting's
   `todo.md` is left as it is, so turning it back on brings them back. The summary still doesn't
   list action items (Summary instructions say so), so with this off they aren't kept anywhere
   unless you change those instructions.
@@ -232,8 +233,8 @@ Turn on **Let other apps read my meetings** to let an app that supports the Mode
 saved meetings' summaries, transcripts, notes and to-dos, and list open and completed to-dos. It's
 off to start with, and it only reads: drafts for sharing, recordings and settings aren't offered.
 The app sees four tools: `browse_meetings`, `search_meetings`, `read_meeting` and `list_todos`.
-To-dos are offered whether or not [Collect to-dos](#general) is on, since each meeting's `todo.md`
-is still there.
+With [Collect to-dos](#general) off, to-dos are left out of what it reads and finds, and
+`list_todos` says they're turned off.
 
 While it's on, Settings shows what to add to the app's MCP settings: a server named `oatcake`
 whose command is Oatcake's own program (`/Applications/Oatcake.app/Contents/MacOS/Oatcake` for an

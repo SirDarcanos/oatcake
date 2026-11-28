@@ -114,7 +114,7 @@ struct NewRecordingView: View {
         }
         let tree = model.library.tree
         let earlier = tree.flatMap { latestMeeting(titled: event.title, in: $0) }
-        summaryTemplate = model.config.summaryTemplate(named: earlier?.summaryTemplate)?.name
+        summaryTemplate = suggestedSummaryTemplate(for: event.title, in: tree, config: model.config)
         if let tree, let match = matchingFolder(event.title, in: tree) {
             folder = match
         } else if let earlier {

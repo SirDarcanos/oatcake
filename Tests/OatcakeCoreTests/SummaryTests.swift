@@ -172,12 +172,19 @@ import Testing
         #expect(try store.read(first).summary.isEmpty)
         #expect(try store.read(first).meta.template == "Weekly update")
         #expect(latestMeeting(titled: "Weekly Sync!", in: store.tree())?.summaryTemplate == "Weekly update")
+        // What a recording of the next "Weekly sync" starts with, whichever way it's started: the
+        // last one's template, unless that has gone from Settings since, or nothing has been read.
+        #expect(suggestedSummaryTemplate(for: "Weekly Sync!", in: store.tree(), config: config) == "Weekly update")
+        #expect(suggestedSummaryTemplate(for: "Weekly Sync!", in: store.tree(), config: with(config) { $0.summaryTemplates = [] }) == nil)
+        #expect(suggestedSummaryTemplate(for: "Another call", in: store.tree(), config: config) == nil)
+        #expect(suggestedSummaryTemplate(for: "Weekly sync", in: nil, config: config) == nil)
         try await writeSummary(config, meeting: first)
         #expect(server.requests.last?.messages.user.hasSuffix("List decisions first.") == true)
 
         let second = try saveCall("second", started: "2026-11-17T14:00:00Z", template: nil)
         let latest = try #require(latestMeeting(titled: "Weekly Sync!", in: store.tree()))
         #expect(latest.path == second && latest.summaryTemplate == nil)
+        #expect(suggestedSummaryTemplate(for: "Weekly sync", in: store.tree(), config: config) == nil)
         try await writeSummary(config, meeting: second)
         #expect(server.requests.last?.messages.user.hasSuffix("Use the standard format.") == true)
     }
