@@ -63,6 +63,8 @@ struct MeetingView: View {
     @ViewState private var rows: [Row] = []
     /// The speakers Rename speakers… offers: only in a transcript Oatcake wrote.
     @ViewState var speakers: [MeetingSpeaker] = []
+    /// The call's topics and where each starts (chapters.md): none in a meeting that has no chapters.
+    @ViewState var chapters: [Chapter] = []
     @ViewState private var renamingSpeakers = false
     @ViewState private var askingForDraft = false
     /// The transcript's Markdown has been typed in since it was last parsed.
@@ -191,6 +193,7 @@ struct MeetingView: View {
                 } else {
                     (transcriptLines, speakers, rows) = transcript
                 }
+                chapters = parseChapters(m.chapters)
                 meta = m.meta
                 loadError = ""
                 if let stamp = jump?.stamp, !arrived {
@@ -408,7 +411,7 @@ struct MeetingView: View {
                         viewSwitch.padding(.top, 5)
                     }
                     Text(metaLine).foregroundStyle(.secondary).padding(.top, 8)
-                    RecordingPlayerView(url: recordingAudio, playback: playback) { model.library.reveal(path) }
+                    RecordingPlayerView(url: recordingAudio, playback: playback, chapters: chapters) { model.library.reveal(path) }
                     if granola {
                         Notice(tone: .grey) { Text(granolaNotice(files)) }.padding(.top, 14)
                     }

@@ -379,11 +379,11 @@ final class Jobs {
         let summaryText: String
         switch template {
         case .picked(let name?) where config.summaryTemplate(named: name) != nil:
-            summaryText = "It’s written again with the “\(name)” template and replaces this summary, including any edits. The meeting keeps the template for summaries written of it later. Your transcript, notes and to-dos are kept."
+            summaryText = "It’s written again with the “\(name)” template and replaces this summary and any chapters the meeting has, including any edits. The meeting keeps the template for summaries written of it later. Your transcript, notes and to-dos are kept."
         case .picked:
-            summaryText = "It’s written again with your summary instructions in Settings and replaces this summary, including any edits. Your transcript, notes and to-dos are kept."
+            summaryText = "It’s written again with your summary instructions in Settings and replaces this summary and any chapters the meeting has, including any edits. Your transcript, notes and to-dos are kept."
         case .meetings:
-            summaryText = "It’s written again with your current instructions in Settings and replaces this summary, including any edits. Your transcript, notes and to-dos are kept."
+            summaryText = "It’s written again with your current instructions in Settings and replaces this summary and any chapters the meeting has, including any edits. Your transcript, notes and to-dos are kept."
         }
         let confirmation = part == .summary
             ? Confirmation(title: "Regenerate this summary?", text: summaryText,

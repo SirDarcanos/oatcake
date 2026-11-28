@@ -123,6 +123,9 @@ Everything Oatcake does today, with a link to where each is described. Planned w
   summary arriving, another app): yours is kept beside it. Quitting asks first when work is under
   way or something you typed couldn't be saved.
   [Reading and editing](how-it-works.md#reading-and-editing)
+- Chapters for a call of ten minutes or more: its topics with the time each starts, listed above
+  the transcript to jump to, marked along the player's slider, and kept as `chapters.md`.
+  [Save](how-it-works.md#4-save), [Reading and editing](how-it-works.md#reading-and-editing)
 - Play and pause a saved call recording, and jump to a time from the slider or the transcript.
   [Listening to the recording](how-it-works.md#listening-to-the-recording)
 - **Copy** and **Share**, formatted for documents and mail and as Markdown.
