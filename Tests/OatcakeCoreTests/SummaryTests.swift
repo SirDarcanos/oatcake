@@ -141,6 +141,135 @@ import Testing
         #expect(try store.read(rel).meta.template == nil)
     }
 
+    /// Change Summary…: the model is given the transcript, your notes, the summary as it stands and
+    /// what was asked, and what it sends back takes the summary's place and nothing else's.
+    @Test func changeSummaryByAsking() async throws {
+        let meetings = TestMeetings()
+        defer { meetings.remove() }
+        let rel = "Team/2026-11-09 1000 Weekly sync"
+        let edited = "## Launch\n- Jane Doe ships on Friday (confirmed by mail).\n"
+        try meetings.write(rel, .transcript, "**[00:00] John Doe:** Morning. Jane, what did we agree for the launch?\n\n**[00:04] Jane Doe:** A budget of 4,000 pounds, and I ship on Friday.\n",
+                           meta: #"{"title":"Weekly sync","startedAt":"2026-11-09T10:00:00.000Z","participants":["John Doe","Jane Doe"]}"#)
+        try meetings.write(rel, .notes, "- [00:03] Launch budget\n")
+        try meetings.write(rel, .summary, edited)
+        try meetings.write(rel, .todo, "- [x] Book a room — John Doe\n")
+        try meetings.write(rel, .draft, "## For the team\n- Friday.\n")
+        // Everything in the meeting's folder but its summary, a file Oatcake doesn't write among them.
+        let folder = meetings.root.appendingPathComponent(rel)
+        try "Kept beside the meeting.\n".write(to: folder.appendingPathComponent("chapters.md"), atomically: true, encoding: .utf8)
+        func others() throws -> [String: String] {
+            let names = try FileManager.default.contentsOfDirectory(atPath: folder.path).filter { $0 != MeetingFile.summary.rawValue }
+            return Dictionary(uniqueKeysWithValues: try names.map { ($0, try String(contentsOf: folder.appendingPathComponent($0), encoding: .utf8)) })
+        }
+        let before = try others()
+        #expect(before.count == 6)
+        let server = try await StandIn.model { _ in
+            "Here is the summary with the budget added.\n\n## Launch\n- Jane Doe ships on Friday (confirmed by mail).\n- The budget is 4,000 pounds, as she said.\n"
+        }
+        var config = server.config
+        config.outputDir = meetings.root.path
+        config.jargon = ["WooCommerce"]
+        config.llm.own.reasoningControl = .ollama
+        let store = Meetings(root: meetings.root)
+
+        let change = try await changeSummary(config, meeting: rel, request: "  Add the numbers we agreed.  ")
+        // Cleaned up as a written summary is: from its first heading, and everyone they/them.
+        let changed = "## Launch\n- Jane Doe ships on Friday (confirmed by mail).\n- The budget is 4,000 pounds, as they said.\n"
+        #expect(change == SummaryChange(summary: changed, wholeTranscript: true))
+        let sent = try #require(server.requests.first).messages.user
+        #expect(sent.hasPrefix("Meeting: Weekly sync\nParticipants: John Doe, Jane Doe\n") && sent.contains("WooCommerce"))
+        #expect(sent.contains("John Doe's own notes ([mm:ss] is the time into the call):\n- [00:03] Launch budget\n\n"))
+        #expect(sent.contains("Transcript ([mm:ss] is the time into the call):\n**[00:00] John Doe:** Morning.") && sent.contains("A budget of 4,000 pounds, and I ship on Friday.\n\n"))
+        #expect(sent.hasSuffix("The summary as it stands:\n\(edited.trimmed)\n\n\(changeTask)\n\nThe change asked for: Add the numbers we agreed."))
+        #expect(changeTask.contains("only that change") && changeTask.contains("same '## ' headings") && changeTask.contains("Do not list action items"))
+        // The summary's reasoning switch.
+        #expect(server.requests[0].json["reasoning_effort"] as? String == "medium")
+        // Nothing is written until the app puts it in place, as Regenerate does: the summary, and only that.
+        #expect(try store.read(rel).summary == edited)
+        try writeRegenerated(.summary, change.draft, config: config, meeting: rel, previous: edited)
+        #expect(try store.read(rel).summary == changed)
+        #expect(try others() == before)
+
+        // Edited while the model was at it: the summary as it was edited stays.
+        try store.write(rel, .summary, "## Launch\n- Typed meanwhile.\n")
+        #expect(throws: OatcakeError("The summary was changed while a new one was being written.")) {
+            try writeRegenerated(.summary, change.draft, config: config, meeting: rel, previous: changed)
+        }
+        #expect(try store.read(rel).summary == "## Launch\n- Typed meanwhile.\n")
+
+        // A summary that opens with words of your own keeps them: nothing before its first heading is
+        // taken off, only a code fence around the lot.
+        let opening = "Written up for the board.\n\n## Launch\n- Friday.\n"
+        try store.write(rel, .summary, opening)
+        let fenced = try await StandIn.model { _ in "```markdown\nWritten up for the board.\n\n## Launch\n- Friday, for 4,000 pounds.\n```" }
+        config.llm = fenced.config.llm
+        config.llm.own.reasoningControl = .ollama
+        config.llm.reasoning.summary = false
+        let kept = try await changeSummary(config, meeting: rel, request: "Add the budget")
+        #expect(kept.summary == "Written up for the board.\n\n## Launch\n- Friday, for 4,000 pounds.\n")
+        #expect(fenced.requests[0].json["reasoning_effort"] as? String == "none")
+    }
+
+    /// Nothing asked for, or no summary to change: refused before the model is asked. A request that
+    /// fails, or a reply with nothing in it, leaves the summary as it was.
+    @Test func changeSummaryRefusedOrFailed() async throws {
+        let meetings = TestMeetings()
+        defer { meetings.remove() }
+        let rel = "Team/2026-11-09 1000 Weekly sync"
+        try meetings.write(rel, .transcript, "**[00:00] John Doe:** We agreed to ship on Friday.\n")
+        let store = Meetings(root: meetings.root)
+        let server = try await StandIn { _ in StandIn.Response(status: 500, body: Data(#"{"error":{"message":"out of memory"}}"#.utf8)) }
+        var config = server.config
+        config.outputDir = meetings.root.path
+
+        await #expect(throws: OatcakeError("This meeting has no summary to change.")) {
+            try await changeSummary(config, meeting: rel, request: "Shorter")
+        }
+        try meetings.write(rel, .summary, "## Shipping\n- Friday.\n")
+        await #expect(throws: OatcakeError(noChangeAskedMessage)) {
+            try await changeSummary(config, meeting: rel, request: " \n ")
+        }
+        #expect(server.requests.isEmpty)
+
+        await #expect(throws: (any Error).self) { try await changeSummary(config, meeting: rel, request: "Shorter") }
+        #expect(server.requests.count == 1)
+        // Nothing in it once it's cleaned up.
+        let blank = try await StandIn.model { _ in "```\n\n```" }
+        config.llm = blank.config.llm
+        await #expect(throws: OatcakeError("The model returned an empty summary.")) {
+            try await changeSummary(config, meeting: rel, request: "Shorter")
+        }
+        #expect(blank.requests.count == 1)
+        #expect(try store.read(rel).summary == "## Shipping\n- Friday.\n")
+    }
+
+    /// A call too long for the model to take in beside its summary is given as Ask gives one: the
+    /// parts of the transcript nearest what was asked, and the change says so.
+    @Test func changeSummaryOfLongCall() async throws {
+        let meetings = TestMeetings()
+        defer { meetings.remove() }
+        let rel = "2026-11-09 1000 Planning"
+        let line = "**[00:00] Jane Doe:** " + String(repeating: "We went through the plan for the quarter in detail. ", count: 12)
+        var turns = Array(repeating: line, count: 200)
+        turns[150] = "**[50:00] John Doe:** The zebra budget is 4,000 pounds."
+        try meetings.write(rel, .transcript, turns.joined(separator: "\n\n") + "\n", meta: #"{"title":"Planning","participants":["John Doe","Jane Doe"]}"#)
+        try meetings.write(rel, .summary, "## Plan\n- Agreed.\n")
+        let server = try await StandIn.model { _ in "## Plan\n- Agreed, with a zebra budget of 4,000 pounds.\n" }
+        var config = server.config
+        config.outputDir = meetings.root.path
+
+        // No window set for a server of your own: 32,768 tokens, which this call is longer than.
+        let change = try await changeSummary(config, meeting: rel, request: "Add the zebra budget")
+        #expect(change == SummaryChange(summary: "## Plan\n- Agreed, with a zebra budget of 4,000 pounds.\n", wholeTranscript: false))
+        let sent = try #require(server.requests.first).messages.user
+        #expect(sent.contains("these are the parts nearest the request):\n") && sent.contains("The zebra budget is 4,000 pounds."))
+        #expect(LocalModels.tokens(in: sent) + replyTokens < 32_768)
+        // With room for all of it, it's given whole.
+        config.llm.own.context = 131_072
+        #expect(try await changeSummary(config, meeting: rel, request: "Add the zebra budget").wholeTranscript)
+        #expect(server.requests[1].messages.user.contains("Transcript ([mm:ss] is the time into the call):\n"))
+    }
+
     @Test func recordingTemplateSurvivesReloadAndIsUsedForTheFirstSummary() async throws {
         let meetings = TestMeetings()
         defer { meetings.remove() }

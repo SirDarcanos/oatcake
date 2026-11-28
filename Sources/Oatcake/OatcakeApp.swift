@@ -158,8 +158,15 @@ private struct FindItems: View {
         Button("Search Meetings") { model.searchMeetings() }.keyboardShortcut("f", modifiers: [.command, .option])
         // Ask's field is on Home and under a meeting, once there's a meeting to ask about.
         let asking = model.selection == .home || open != nil
+        let nothingToAsk = !asking || (model.library.tree?.allMeetings.isEmpty ?? true)
         Button("Ask About Your Meetings") { model.showWindow(); model.askRequest += 1 }.keyboardShortcut("l")
-            .disabled(!asking || (model.library.tree?.allMeetings.isEmpty ?? true))
+            .disabled(nothingToAsk)
+        // The same questions as the menu on Ask's field (Settings › Summaries).
+        let saved = model.config.askQuestionChoices
+        Menu("Ask a Saved Question") {
+            ForEach(saved, id: \.self) { question in Button(question.name) { model.askSaved(question) } }
+        }
+        .disabled(nothingToAsk || saved.isEmpty || model.ask.running != nil)
     }
 }
 

@@ -12,7 +12,53 @@ extension MeetingView {
         var text: String
     }
 
-    func transcript(_ rows: [Row], current: Int?) -> some View {
+    @ViewBuilder func transcript(_ rows: [Row], current: Int?) -> some View {
+        chapterList(rows)
+        paragraphs(rows, current: current)
+    }
+
+    /// The call's chapters above its transcript: each topic with the time it starts, going there when
+    /// it's clicked. Nothing for a meeting without chapters, or for a transcript that has lost its
+    /// times since they were written (there's nowhere for one to go).
+    @ViewBuilder private func chapterList(_ rows: [Row]) -> some View {
+        if !chapters.isEmpty, rows.contains(where: { $0.at != nil }) {
+            VStack(alignment: .leading, spacing: 0) {
+                SectionLabel(text: "Chapters").padding(.horizontal, 10).padding(.bottom, 4)
+                // Each is known by its place in the list as text, not as a number: a jump finds the
+                // transcript's rows below by number, and a chapter mustn't answer to a row's.
+                ForEach(Array(zip(chapters.indices.map { "chapter \($0)" }, chapters)), id: \.0) { _, chapter in
+                    Button { goTo(chapter) } label: {
+                        HStack(alignment: .firstTextBaseline, spacing: 8) {
+                            Text(chapter.title).font(.system(size: 14 * scale)).multilineTextAlignment(.leading)
+                            Chip(text: chapter.stamp)
+                        }
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 4)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .help(inRecording(chapter) ? "Jump to this chapter in the transcript and the recording" : "Jump to this chapter in the transcript")
+                    .accessibilityLabel("\(chapter.title), \(chapter.stamp)")
+                }
+            }
+            .padding(.bottom, 18)
+        }
+    }
+
+    /// A chapter's line in the transcript, as a click on a time goes to one; with saved audio, the
+    /// player goes to that moment too, playing or paused as it was.
+    private func goTo(_ chapter: Chapter) {
+        jumpTo(chapter.stamp)
+        if inRecording(chapter) { playback.seek(to: chapter.at) }
+    }
+
+    /// Whether the meeting has saved audio that runs as far as this chapter.
+    private func inRecording(_ chapter: Chapter) -> Bool {
+        recordingAudio != nil && chapter.at < playback.duration
+    }
+
+    private func paragraphs(_ rows: [Row], current: Int?) -> some View {
         LazyVStack(alignment: .leading, spacing: 2) {
             ForEach(Array(rows.enumerated()), id: \.offset) { i, row in
                 // A long turn is several paragraphs: the ones after the first show only their time.

@@ -3,7 +3,8 @@
 // every question is answered from the words that were said. The model is first asked whether the
 // question reaches beyond that meeting. If it does, or if asked from Home, Oatcake searches for
 // the names and topics the model gives and adds what it finds: summaries, to-dos and the transcript
-// lines that match. The model never opens a file or runs anything: it only sees the text it's handed.
+// lines that match. The other meetings can be narrowed to one folder's or one person's (AskScope).
+// The model never opens a file or runs anything: it only sees the text it's handed.
 
 import Foundation
 
@@ -15,6 +16,82 @@ public struct AskExchange: Sendable, Equatable {
         self.question = question
         self.answer = answer
     }
+}
+
+/// Which of the other meetings Ask may draw on. The meeting that's open is read whichever this is.
+public enum AskScope: Equatable, Hashable, Sendable {
+    /// Every saved meeting.
+    case everything
+    /// The meetings in one folder (its path inside the Meetings folder) and in the folders inside it.
+    case folder(String)
+    /// The meetings one person took part in, going by the participants each meeting.json lists.
+    case person(String)
+
+    /// What Ask's pop-up calls it.
+    public var label: String {
+        switch self {
+        case .everything: "All meetings"
+        case .folder(let path): "Folder: \(folderName(path))"
+        case .person(let name): "Person: \(name.trimmed)"
+        }
+    }
+
+    /// Those of `meetings` it takes in.
+    func narrowed(_ meetings: [TreeNode]) -> [TreeNode] {
+        switch self {
+        case .everything: return meetings
+        // "" is the Meetings folder itself.
+        case .folder(let path): return path.isEmpty ? meetings : meetings.filter { $0.path.hasPrefix(path + "/") }
+        case .person(let name):
+            let wanted = personKey(name)
+            return wanted.isEmpty ? [] : meetings.filter { $0.participants?.contains { personKey($0) == wanted } ?? false }
+        }
+    }
+
+    /// Said in place of an answer, from Home, when it takes in no meeting at all: there's nothing to
+    /// give the model.
+    var nothingToRead: String {
+        switch self {
+        case .everything: "There are no saved meetings to search yet."
+        case .folder(let path): "There are no saved meetings in the “\(folderName(path))” folder. Choose All meetings to look through everything."
+        case .person(let name): "There are no saved meetings that \(name.trimmed) took part in. Choose All meetings to look through everything."
+        }
+    }
+
+    /// Said in place of an answer, from Home, when none of its meetings has the words searched for.
+    var nothingFound: String {
+        switch self {
+        case .everything: "I couldn’t find a saved meeting that matches. Try adding a name, meeting title or topic."
+        case .folder(let path):
+            "I couldn’t find a meeting in the “\(folderName(path))” folder that matches. Try adding a name, meeting title or topic, or choose All meetings to look through everything."
+        case .person(let name):
+            "I couldn’t find a meeting that \(name.trimmed) took part in that matches. Try adding a meeting title or topic, or choose All meetings to look through everything."
+        }
+    }
+}
+
+private func folderName(_ path: String) -> String { (path as NSString).lastPathComponent }
+
+/// A name as it's compared: capitals and the space around it don't make another person.
+private func personKey(_ name: String) -> String { name.trimmed.lowercased() }
+
+/**
+ * The people Ask's pop-up offers: those who took part in the most of `meetings`, the most first and
+ * A–Z among equals, `limit` at most. For one meeting, that's its participants. A name is written as
+ * it's first met. `me` is left out: nearly every meeting is yours.
+ */
+public func askPeople(_ meetings: [TreeNode], besides me: String, limit: Int = 12) -> [String] {
+    var people: [String: (name: String, meetings: Int)] = [:]
+    for meeting in meetings {
+        // Once for a meeting, however often its meeting.json lists them.
+        var seen: Set<String> = [personKey(me), ""]
+        for name in meeting.participants ?? [] where seen.insert(personKey(name)).inserted {
+            people[personKey(name), default: (name.trimmed, 0)].meetings += 1
+        }
+    }
+    return people.values
+        .sorted { $0.meetings != $1.meetings ? $0.meetings > $1.meetings : $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+        .prefix(limit).map(\.name)
 }
 
 private func askSystem(_ config: Config) -> String {
@@ -46,22 +123,26 @@ struct AskRoute: Decodable, Equatable {
 }
 
 /// The most that a search of the other meetings adds, in tokens, and how many meetings it's spread over.
-private let otherMeetingsTokens = 6_000
+let otherMeetingsTokens = 6_000
 private let otherMeetingsCount = 5
 
 /**
  * Answers from the open meeting and, when needed, other meetings. Without an open meeting, searches
- * the library. `history` is what has been asked and answered so far. `meetings` is the app's own,
- * so what it keeps for search is there for each question. The Markdown answer links to the meetings
- * it cites (see citationLinks).
+ * the library. `scope` narrows the other meetings to one folder's or one person's: the open meeting
+ * is read all the same. `history` is what has been asked and answered so far. `meetings` is the
+ * app's own, so what it keeps for search is there for each question. The Markdown answer links to
+ * the meetings it cites (see citationLinks).
  */
 public func ask(_ config: Config, meeting rel: String?, question: String, history: [AskExchange] = [], meetings: Meetings? = nil,
-                now: Date = Date(), locale: Locale = .autoupdatingCurrent,
+                scope: AskScope = .everything, now: Date = Date(), locale: Locale = .autoupdatingCurrent,
                 onStep: @escaping @Sendable (String) -> Void = { _ in }) async throws -> String {
     let meetings = meetings ?? Meetings(root: config.meetingsRoot)
     let files = try rel.map { try meetings.read($0) }
-    let others = meetings.tree().allMeetings.filter { $0.path != rel }
-    if rel == nil, others.isEmpty { return "There are no saved meetings to search yet." }
+    let saved = meetings.tree().allMeetings.filter { $0.path != rel }
+    if rel == nil, saved.isEmpty { return AskScope.everything.nothingToRead }
+    // With a meeting open and nothing else in the scope, the question is answered from that meeting alone.
+    let others = scope.narrowed(saved)
+    if rel == nil, others.isEmpty { return scope.nothingToRead }
     let system = ChatMessage("system", askSystem(config))
     let think = config.llm.reasoning.ask
     // Last, after the meetings: the model keeps its reading of them for the next question.
@@ -97,9 +178,7 @@ public func ask(_ config: Config, meeting rel: String?, question: String, histor
                 found = otherMeetings(meetings, others: others, besides: nil, phrases: questionWords(question), tokens: extra, todos: config.todosEnabled)
             }
         }
-        if rel == nil, found.isEmpty {
-            return "I couldn’t find a saved meeting that matches. Try adding a name, meeting title or topic."
-        }
+        if rel == nil, found.isEmpty { return scope.nothingFound }
         onStep("Writing the answer")
         let prompt = ([open] + found.map(\.text) + [tail]).filter { !$0.isEmpty }.joined(separator: "\n\n")
         let answer = try await model.complete([system, ChatMessage("user", prompt)], think: think, maxTokens: room)
@@ -116,20 +195,20 @@ public func isCancellation(_ error: Error) -> Bool {
 // MARK: - What the model is given
 
 /// "Thu, Oct 29, 2026": a date the model can't misread.
-private func longDate(_ date: Date) -> String {
+func longDate(_ date: Date) -> String {
     let formatter = DateFormatter()
     formatter.locale = Locale(identifier: "en_US_POSIX")
     formatter.dateFormat = "EEE, MMM d, yyyy"
     return formatter.string(from: date)
 }
 
-private func heading(_ tag: Int, _ rel: String, _ meta: MeetingMeta, note: String = "") -> String {
+func heading(_ tag: Int, _ rel: String, _ meta: MeetingMeta, note: String = "") -> String {
     var lines = ["[M\(tag)] \(titleOfMeeting(rel, meta))\(parseISO(meta.startedAt).map { " · \(longDate($0))" } ?? "")\(note)"]
     if let people = meta.participants, !people.isEmpty { lines.append("Participants: \(people.joined(separator: ", "))") }
     return lines.joined(separator: "\n")
 }
 
-private func section(_ title: String, _ body: String) -> String? {
+func section(_ title: String, _ body: String) -> String? {
     body.trimmed.isEmpty ? nil : "\(title):\n\(body.trimmed)"
 }
 

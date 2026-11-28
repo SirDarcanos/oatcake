@@ -17,6 +17,8 @@ public struct TreeNode: Identifiable, Equatable, Hashable, Sendable {
     public var calendarIDs: [UUID]?
     public var startedAt: Date?
     public var endedAt: Date?
+    /// Who took part, as meeting.json lists them: what Ask goes by when it looks through one person's meetings.
+    public var participants: [String]?
     /// Imported from a Granola export.
     public var granola = false
     /// The summary's first line of prose.
@@ -66,6 +68,8 @@ public struct MeetingFiles: Equatable, Sendable {
     public var todo: String
     /// The draft for sharing (Draft for Sharing…), in meetings it has been written for; "" elsewhere.
     public var draft: String
+    /// The call's chapters (chapters.md), in meetings they've been written for; "" elsewhere.
+    public var chapters: String
     public var meta: MeetingMeta
 }
 
@@ -82,6 +86,7 @@ public struct SearchHit: Equatable, Sendable {
 
 public enum MeetingFile: String, CaseIterable, Sendable {
     case summary = "summary.md", transcript = "transcript.md", notes = "notes.md", todo = "todo.md", draft = "draft.md"
+    case chapters = "chapters.md"
 }
 
 /// The most folded text search keeps between searches. A bigger library has the rest read again each time.
@@ -127,7 +132,7 @@ public final class Meetings: @unchecked Sendable {
         let meta = tryJSON(MeetingMeta.self, file)
         let node = TreeNode(name: "", path: "", kind: .meeting, title: meta?.title, summaryTemplate: meta?.template,
                             calendarIDs: meta?.calendarIDs, startedAt: parseISO(meta?.startedAt),
-                            endedAt: parseISO(meta?.endedAt), granola: meta?.source == "granola")
+                            endedAt: parseISO(meta?.endedAt), participants: meta?.participants, granola: meta?.source == "granola")
         lock.withLock { metas[file.path] = (modified, node) }
         return node
     }
@@ -177,7 +182,7 @@ public final class Meetings: @unchecked Sendable {
         // A file that's a link out of the Meetings folder reads as empty, as if it weren't there.
         let text = { (name: String) in fileInside(self.root, dir, name).map(readText) ?? "" }
         return MeetingFiles(summary: text("summary.md"), transcript: text("transcript.md"), notes: text("notes.md"),
-                            todo: text("todo.md"), draft: text(MeetingFile.draft.rawValue),
+                            todo: text("todo.md"), draft: text(MeetingFile.draft.rawValue), chapters: text(MeetingFile.chapters.rawValue),
                             meta: fileInside(root, dir, "meeting.json").flatMap { tryJSON(MeetingMeta.self, $0) } ?? MeetingMeta())
     }
 

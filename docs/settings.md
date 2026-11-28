@@ -35,7 +35,7 @@ Settings, with **Open notification settings**.
   recording this call so I can take notes. Tell me if you'd rather I didn't."
 - **Collect to-dos** (on to start with). Turned off, no to-dos are asked for when a summary is
   written, and the To-dos page, the sidebar's counts, each meeting's checklist, Regenerate to-dos
-  and the to-do settings are hidden; Copy, Share, search, Ask and
+  and the to-do settings are hidden; Copy, Share, search, Ask, a brief on Record a call and
   [other apps](#other-apps-local-mcp-server) leave to-dos out. Each meeting's
   `todo.md` is left as it is, so turning it back on brings them back. The summary still doesn't
   list action items (Summary instructions say so), so with this off they aren't kept anywhere
@@ -186,12 +186,13 @@ without the switch.
 **Leave it to the server**, the default, sends nothing about reasoning.
 
 - **Jargon:** names, products and acronyms, separated by commas. The model is told to spell them
-  as written, in summaries, to-dos, drafts, name suggestions and Ask's answers. Transcripts keep
-  what the speech model heard.
+  as written, in summaries, to-dos, drafts, name suggestions, briefs and Ask's answers.
+  Transcripts keep what the speech model heard.
 - **Summary:** what the model is told to write once it has read the transcript. Change the
   headings, the level of detail or the language to suit you. To-dos are collected separately and
   aren't affected. With Qwen3, reasoning starts on: decisions went to the right person more
-  reliably with it.
+  reliably with it. [Change Summary…](how-it-works.md#change-a-summary-by-asking) follows this
+  reasoning switch too, but not these instructions: it keeps the summary's own headings and style.
 - **Summary templates:** other summary instructions, each with a name, for the meetings that need a
   different summary (a one-to-one you lead, one with your own lead, a team meeting). **Add
   template** starts one as a copy of the summary instructions; change its name and instructions in
@@ -214,9 +215,16 @@ without the switch.
   own ask for an update for people who weren't there: decisions and next steps first, short
   bullet points, nothing the notes don't say. Reasoning starts as it does for summaries (not
   measured for drafts).
+- **Saved questions:** questions you ask often, each with a name, for [Ask](how-it-works.md#5-ask):
+  what you ask after every one-to-one, say. **Add question** starts an empty one called "New
+  question"; change its name and wording in place, or **Delete…** it. Names follow the summary
+  templates' rules: not blank, no two the same, and saved when you press Return, leave the field,
+  switch pane or close Settings. Ask offers the ones that have both a name and a question: from
+  the bookmark button on its field, from **Edit › Ask a Saved Question**, and in a new chat above
+  Oatcake's own suggestions.
 - **Reasoning for name suggestions and Ask:** with Qwen3 both start on: names were made up less
   often, and answers kept to the question. With Qwen3.5 4B and reasoning off, voices are left for
-  you to name rather than given a suggested name.
+  you to name rather than given a suggested name. A brief on Record a call goes by Ask's switch.
 
 ## Storage
 

@@ -17,7 +17,7 @@ describes the menus.
 | ⌘[ and ⌘] | Back and Forward, after following a to-do's link, a citation in Ask, a search result or a link in a summary | Go › Back, Go › Forward |
 | ⌘+, ⌘- and ⌘0 | Bigger text, smaller text and actual size | View |
 | ⌃⌘S | Hide or show the sidebar | View › Hide Sidebar |
-| ⌘Z | Put back what was just moved to the Trash, or untick the to-do just ticked | Edit › Undo |
+| ⌘Z | Put back what was just moved to the Trash, untick the to-do just ticked, or put back the summary from before a change you asked for | Edit › Undo |
 | ⌘, | Settings | Oatcake › Settings… |
 
 The sidebar’s Record a call button shows ⌘N, and so does Record a Call… in Oatcake’s menu in the
