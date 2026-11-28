@@ -16,6 +16,26 @@ import Testing
         #expect(ShellEnvironment.childEnvironment()["PATH"] == ProcessInfo.processInfo.environment["PATH"])
     }
 
+    /// A helper notices that its Oatcake has gone, from a background queue, and isn't stopped for
+    /// looking from there. While its parent is still its parent, nothing is said.
+    @Test func helperNoticesItsParentGoing() async {
+        let said = Locked(false)
+        let same = whenParentChanges(every: 0.05) { said.value = true }
+        await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+            let once = Locked(false)
+            // No process has this parent, so the first look finds it changed.
+            let gone = whenParentChanges(from: -1, every: 0.05) {
+                if !once.value {
+                    once.value = true
+                    continuation.resume()
+                }
+            }
+            DispatchQueue.global().asyncAfter(deadline: .now() + 30) { gone.cancel() }
+        }
+        same.cancel()
+        #expect(!said.value)
+    }
+
     /// The system's tools are run with their output read, their failures said, and a limit on how long they get.
     @Test func runsTools() throws {
         #expect(try runCapturing("/bin/echo", ["hello"]) == "hello\n")
