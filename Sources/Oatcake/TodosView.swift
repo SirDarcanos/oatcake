@@ -8,6 +8,14 @@ import SwiftUI
     static var owner = TodosView.Owner.everyone
 }
 
+/// How many of a person's to-dos are open in the list on their page, as that list has them just
+/// now: one ticked there counts at once, before the app has read its file back. nil while the list
+/// isn't on screen. Their page's own count follows it.
+struct OpenTodosListed: PreferenceKey {
+    static let defaultValue: Int? = nil
+    static func reduce(value: inout Int?, nextValue: () -> Int?) { value = nextValue() ?? value }
+}
+
 /// Every meeting's to-dos in one place. Ticking one updates that meeting's todo.md.
 struct TodosView: View {
     @Environment(AppModel.self) private var model
@@ -124,6 +132,8 @@ struct TodosView: View {
             // The page is theirs, so a row needn't name its owner.
             ForEach(open + done) { item in row(item, today: today, myName: myName, showOwner: false) }
         }
+        // One just ticked is still listed among the open ones for a moment, but it's done.
+        .preference(key: OpenTodosListed.self, value: theirs.filter { !$0.todo.done }.count)
     }
 
     private func fullPage(_ items: [TodoItem], today: Date, myName: String) -> some View {

@@ -7,6 +7,9 @@ import SwiftUI
 struct PersonView: View {
     @Environment(AppModel.self) private var model
     @AppStorage(TextScale.key) private var textScale = 1.0
+    /// How many open to-dos the list below has just now: a tick there shows in it before the app has
+    /// read the file back, and the count under the name goes with the list. nil until the list is on screen.
+    @ViewState private var openListed: Int?
     let name: String
 
     var body: some View {
@@ -19,7 +22,7 @@ struct PersonView: View {
                     Avatar(name: page.name, size: 44)
                     VStack(alignment: .leading, spacing: 4) {
                         PageTitle(text: page.name)
-                        if !page.isEmpty { Text(counts(page, todos: todos)).foregroundStyle(.secondary) }
+                        if !page.isEmpty { Text(counts(meetings: page.meetings.count, open: todos ? openListed ?? page.open.count : nil)).foregroundStyle(.secondary) }
                     }
                 }
                 if model.library.tree == nil {
@@ -49,6 +52,7 @@ struct PersonView: View {
             .frame(maxWidth: .infinity)
         }
         .navigationTitle(page.name)
+        .onPreferenceChange(OpenTodosListed.self) { [listed = $openListed] count in listed.wrappedValue = count }
     }
 
     private func heading(_ title: String) -> some View {
@@ -57,11 +61,10 @@ struct PersonView: View {
             .padding(.bottom, 8)
     }
 
-    /// "3 meetings · 1 open to-do", under their name.
-    private func counts(_ page: PersonPage, todos: Bool) -> String {
-        let meetings = page.meetings.count, open = page.open.count
-        return [meetings == 0 ? "No meetings" : "\(meetings) meeting\(meetings == 1 ? "" : "s")",
-                !todos ? nil : open == 0 ? "No open to-dos" : "\(open) open to-do\(open == 1 ? "" : "s")"]
+    /// "3 meetings · 1 open to-do", under their name. `open` is nil with to-dos turned off.
+    private func counts(meetings: Int, open: Int?) -> String {
+        [meetings == 0 ? "No meetings" : "\(meetings) meeting\(meetings == 1 ? "" : "s")",
+         open.map { $0 == 0 ? "No open to-dos" : "\($0) open to-do\($0 == 1 ? "" : "s")" }]
             .compactMap { $0 }.joined(separator: " · ")
     }
 
