@@ -56,9 +56,12 @@ import Testing
         let (m, meetings) = try meeting(#"{"title": "Weekly", "participants": ["Tester", "Jane", "John"]}"#)
         defer { m.remove() }
         let rel = "Team/2026-11-19 1000 Weekly"
+        // A chapter's title can name someone too.
+        try meetings.write(rel, .chapters, "- [00:09] Jane on the budget\n")
         try meetings.renameSpeakers(rel, ["Jane": "John", "John": "Jane", "Tester": "  "], me: "Tester",
                                     voiceprints: m.root.appendingPathComponent("voiceprints.json"))
         let files = try meetings.read(rel)
+        #expect(files.chapters == "- [00:09] John on the budget\n")
         #expect(files.transcript.contains("**[00:09] John:** Hi. John and I looked at the budget."))
         #expect(files.transcript.contains("**[00:31] Jane:** Jane will send it Friday."))
         #expect(files.transcript.contains("**[00:05] Tester:** Hi Jane, hi John."))
