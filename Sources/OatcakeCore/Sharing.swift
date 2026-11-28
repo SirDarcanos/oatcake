@@ -2,6 +2,8 @@
 // your instructions for that (Settings › Summaries) and anything asked for this draft alone. The
 // model is given the summary and to-dos as they are now, edits included, and nothing else: not the
 // transcript, and not your notes, so a draft can't bring back what you left out of the summary.
+// That goes for the summary's own "Your notes" section too, and the summary's times in the call
+// are left out as the to-dos' are.
 // It's kept in the meeting's draft.md, which only meetings it has been written for have.
 
 import Foundation
@@ -36,7 +38,8 @@ func sharingPrompt(_ config: Config, title: String, participants: [String], summ
 /// Asks the model for a meeting's draft for sharing. Nothing is written.
 public func draftForSharing(_ config: Config, meeting rel: String, request: String = "") async throws -> String {
     let files = try Meetings(root: config.meetingsRoot).read(rel)
-    let summary = forReading(files.summary)
+    // Your notes aren't for other people, and a time in the call means nothing to anyone who wasn't on it.
+    let summary = withoutTimes(withoutYourNotes(forReading(files.summary)))
     guard !summary.trimmed.isEmpty else { throw OatcakeError("This meeting has no summary to draft from.") }
     let prompt = sharingPrompt(config, title: titleOfMeeting(rel, files.meta), participants: files.meta.participants ?? [config.myName],
                                summary: summary, todo: files.todo, request: request)

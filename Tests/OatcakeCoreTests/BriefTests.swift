@@ -71,12 +71,14 @@ import Testing
     }
 
     /// The model is given each meeting's summary and to-dos under its tag and date, newest first, and
-    /// nothing else of the meeting. Its tags come back as links, and its "she" as "they".
+    /// nothing else of the meeting: not the summary's "Your notes" section, or its times in the call.
+    /// Its tags come back as links, and its "she" as "they".
     @Test func brief() async throws {
         let meetings = TestMeetings()
         defer { meetings.remove() }
         let latest = sync("11-09"), before = sync("11-02")
-        try meetings.write(latest, .summary, "## Offsite\n- The offsite is in March.\n", meta: meta("Weekly sync", "11-09", participants: #""John Doe","Jane Doe""#))
+        try meetings.write(latest, .summary, "## Offsite\n- The offsite is in March. [12:34]\n\n## Your notes\n\n- [03:00] Ask about the giraffe.\n",
+                           meta: meta("Weekly sync", "11-09", participants: #""John Doe","Jane Doe""#))
         try meetings.write(latest, .todo, "- [x] Book the café — Jane Doe — [12:34]\n- [ ] Send the deck — John Doe — due Fri, Nov 13 — [14:02]\n")
         try meetings.write(latest, .transcript, "**[12:34] Jane Doe:** I will book the café, not the zebra house.\n")
         try meetings.write(latest, .notes, "- [03:00] Ask about the giraffe.\n")
@@ -102,11 +104,12 @@ import Testing
         let request = server.requests[0], asked = request.messages
         #expect(asked.system.contains("## Agreed last time") && asked.system.contains("## Still open") && asked.system.contains("[M1]"))
         #expect(asked.system.contains("to-dos that aren't done") && asked.system.contains("exactly as written here") && asked.system.contains("Oatcake"))
-        #expect(asked.user.hasPrefix("[M1] Weekly sync · Mon, Nov 9, 2026\nParticipants: John Doe, Jane Doe\n\nSummary:\n## Offsite\n- The offsite is in March."))
+        #expect(asked.user.hasPrefix("[M1] Weekly sync · Mon, Nov 9, 2026\nParticipants: John Doe, Jane Doe\n\nSummary:\n## Offsite\n- The offsite is in March.\n\nTo-dos"))
         #expect(asked.user.contains("To-dos ([ ] = still open, [x] = done):\n- [x] Book the café — Jane Doe\n- [ ] Send the deck — John Doe — due Fri, Nov 13\n\n[M2] Weekly sync · Mon, Nov 2, 2026\n\nSummary:\n## Budget\n- The budget wasn't settled."))
         #expect(asked.user.hasSuffix("Today is Fri, Nov 20, 2026.\nWrite the brief."))
         // No transcript, none of your own notes, and no to-do's time in the call.
-        #expect(!asked.user.contains("[M3]") && !asked.user.lowercased().contains("zebra") && !asked.user.contains("giraffe") && !asked.user.contains("12:34"))
+        #expect(!asked.user.contains("[M3]") && !asked.user.lowercased().contains("zebra") && !asked.user.contains("giraffe") && !asked.user.contains("12:34")
+                && !asked.user.contains("Your notes"))
         // Ask's reasoning switch is the one it goes by.
         #expect((request.json["chat_template_kwargs"] as? [String: Any])?["enable_thinking"] as? Bool == true)
         config.llm.reasoning.ask = false

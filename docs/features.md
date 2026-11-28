@@ -93,6 +93,11 @@ Everything Oatcake does today, with a link to where each is described. Planned w
 - A summary and to-dos written by a language model on this Mac, steered by your notes, in the
   background after the meeting is saved. [Save](how-it-works.md#4-save),
   [Language model](models.md#language-model)
+- Each point in a summary with the time it rests on: click it to go to that line of the
+  transcript. A time that isn't a transcript line's is dropped. [Save](how-it-works.md#4-save)
+- Your own notes shown as yours: copied word for word to the end of the summary under **Your
+  notes**, apart from what the model wrote, and left out of what's copied, shared or drafted for
+  other people. [Save](how-it-works.md#4-save)
 - Your own summary instructions, to-do instructions and jargon. [Summaries](settings.md#summaries)
 - Reasoning on or off for each task, for Oatcake's own models and for a server of your own once
   you've said which switch it takes (Ollama or llama.cpp). [Summaries](settings.md#summaries)

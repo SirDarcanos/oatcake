@@ -85,7 +85,8 @@ extension Meetings {
         guard transcript as String != files.transcript else { return }
         try write(rel, .transcript, transcript as String)
         for (file, text) in [(MeetingFile.summary, files.summary), (.todo, files.todo), (.draft, files.draft), (.chapters, files.chapters)] where !text.isEmpty {
-            let renamed = renamePeople(text, changes)
+            // The summary's copy of your notes stays word for word, as notes.md does.
+            let renamed = file == .summary ? outsideYourNotes(text) { renamePeople($0, changes) } : renamePeople(text, changes)
             if renamed != text { try write(rel, file, renamed) }
         }
 

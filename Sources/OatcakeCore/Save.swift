@@ -167,7 +167,9 @@ public func saveMeeting(_ config: Config, _ rec: Recording, decisions: [String: 
             let meetings = Meetings(root: config.meetingsRoot)
             let files = try meetings.read(outRel)
             for (file, text) in [(MeetingFile.summary, files.summary), (.todo, files.todo), (.draft, files.draft), (.chapters, files.chapters)] where !text.isEmpty {
-                let renamed = renamePeople(file == .todo ? withoutTodos(of: gone, in: text) : text, renames)
+                // The summary's copy of your notes stays word for word, as notes.md does.
+                let renamed = file == .summary ? outsideYourNotes(text) { renamePeople($0, renames) }
+                    : renamePeople(file == .todo ? withoutTodos(of: gone, in: text) : text, renames)
                 if renamed != text { try meetings.write(outRel, file, renamed) }
             }
         }
@@ -252,6 +254,9 @@ public struct SummaryDraft: Sendable, Equatable {
     /// The call's chapters, checked against its transcript. None for a short call, when they weren't
     /// asked for (Regenerate to-dos), or when the model's reply for them couldn't be read.
     public var chapters: [Chapter] = []
+    /// Whether your notes go under their own heading at the end of the summary when it's written
+    /// (withYourNotes). Not after Change Summary…: its summary ends with the section it had already.
+    public var addsYourNotes = true
     public init(summary: String, todo: String, todoProblem: String? = nil) {
         self.summary = summary
         self.todo = todo
@@ -270,14 +275,18 @@ public func writeSummary(_ config: Config, meeting rel: String) async throws {
     try writeSummary(try await draftSummary(config, meeting: rel), config: config, meeting: rel)
 }
 
-/// Puts a summary and its to-dos into a meeting. To-dos already in todo.md are kept. The meeting is
-/// named here rather than when the model was asked, because it can be renamed or moved meanwhile.
+/// Puts a summary and its to-dos into a meeting, with your notes as they are now under their own
+/// heading at the summary's end. To-dos already in todo.md are kept. The meeting is named here
+/// rather than when the model was asked, because it can be renamed or moved meanwhile.
 public func writeSummary(_ draft: SummaryDraft, config: Config, meeting rel: String) throws {
     let meetings = Meetings(root: config.meetingsRoot)
+    let notes = draft.addsYourNotes ? try meetings.read(rel).notes : ""
     // Anything typed into the summary while the model was writing stays, with the model's below it.
     try meetings.update(rel, .summary) { now in
-        let typed = now.replacingOccurrences(of: #"\s*$"#, with: "", options: .regularExpression)
-        return typed.trimmed.isEmpty ? draft.summary : typed + "\n\n" + draft.summary
+        // Your notes go last: a section from a summary written here before gives way to this one's.
+        let typed = (draft.addsYourNotes ? withoutYourNotes(now) : now).replacingOccurrences(of: #"\s*$"#, with: "", options: .regularExpression)
+        let summary = typed.trimmed.isEmpty ? draft.summary : typed + "\n\n" + draft.summary
+        return draft.addsYourNotes ? withYourNotes(summary, notes: notes) : summary
     }
     if !draft.todo.isEmpty {
         // As the file is now: to-dos may have been added or ticked while the model was writing, or be
@@ -304,6 +313,7 @@ public enum SummaryTemplateChoice: Hashable, Sendable {
 /// Regenerate: puts a new draft of one part in place of the old one. `previous` is that part as it was
 /// when the model was asked. If it has changed since (edited somewhere else), nothing is written. A
 /// summary written with a template picked for it keeps that template for the meeting from then on.
+/// A new summary ends with your notes as they are now, whatever was done to that section before.
 public func writeRegenerated(_ part: SummaryPart, _ draft: SummaryDraft, config: Config, meeting rel: String, previous: String,
                              template: SummaryTemplateChoice = .meetings) throws {
     let meetings = Meetings(root: config.meetingsRoot)
@@ -312,7 +322,7 @@ public func writeRegenerated(_ part: SummaryPart, _ draft: SummaryDraft, config:
     case .summary:
         guard now.summary == previous else { throw OatcakeError("The summary was changed while a new one was being written.") }
         guard !draft.summary.trimmed.isEmpty else { throw OatcakeError("The model returned an empty summary.") }
-        try meetings.write(rel, .summary, draft.summary)
+        try meetings.write(rel, .summary, draft.addsYourNotes ? withYourNotes(draft.summary, notes: now.notes) : draft.summary)
         // The summary is written by now: a meeting.json that can't be read only means the choice isn't kept.
         if case .picked(let name) = template { try? meetings.setSummaryTemplate(rel, config.summaryTemplate(named: name)?.name) }
         writeChapters(draft.chapters, meetings: meetings, meeting: rel)
@@ -417,12 +427,13 @@ let todosSchema = #"{"type":"object","properties":{"todos":{"type":"array","item
  */
 private func summarise(_ config: Config, title: String, participants: [String], notes: [Note], transcript: String, only: SummaryPart?,
                        summaryTask: String) async throws -> SummaryDraft {
-    // The notes stay the note-taker's own (notes.md). Here they only tell the model what mattered.
+    // The notes stay the note-taker's own: Oatcake copies them in under "Your notes" when the summary
+    // is written (withYourNotes). Here they only tell the model what mattered.
     let notesBlock = notes.isEmpty ? "" : ([
         "\(config.myName) took these notes ([mm:ss] = time into the call; \"before the call\" = prep written",
-        "beforehand). They are kept separately, so don't copy them into the summary. Treat them as a signal",
-        "of what mattered most to the note-taker: cover those topics fully, with the details from the",
-        "transcript around each timestamp.",
+        "beforehand). They are added to the end of the summary as they are, so don't copy them into it or",
+        "write a section for them. Treat them as a signal of what mattered most to the note-taker: cover",
+        "those topics fully, with the details from the transcript around each timestamp.",
     ] + notes.map { "[\($0.at.map(clock) ?? "before the call")] \($0.text)" }).joined(separator: "\n")
     let head = ["Meeting: \(title)", "Participants: \(participants.joined(separator: ", "))", config.jargonLine, notesBlock]
         .filter { !$0.isEmpty }.joined(separator: "\n")
@@ -430,7 +441,10 @@ private func summarise(_ config: Config, title: String, participants: [String], 
     let todosTask = config.todosTask
     let reasoning = config.llm.reasoning
     let room = replyRoom(config.llm)
-    let overhead = LocalModels.tokens(in: head + summaryTask + todosTask) + room + 200
+    // Each point's time is asked for whatever the instructions are, and only of a transcript that has times.
+    let timed = !parseTranscript(transcript).isEmpty
+    let timedTask = timed ? summaryTask + "\n" + summaryTimesFormat : summaryTask
+    let overhead = LocalModels.tokens(in: head + timedTask + todosTask) + room + 200
     let parts = splitTranscript(transcript, tokens: max(2_000, largestContext(config.llm) - overhead))
 
     var summaries: [String] = []
@@ -447,7 +461,7 @@ private func summarise(_ config: Config, title: String, participants: [String], 
             // Regenerate asks only for the part being written again.
             var summary = "", items: [String]? = []
             if only != .todos {
-                summary = summaryBody(try await model.complete([system, ChatMessage("user", prompt + summaryTask)], think: reasoning.summary, maxTokens: room))
+                summary = summaryBody(try await model.complete([system, ChatMessage("user", prompt + timedTask)], think: reasoning.summary, maxTokens: room))
             }
             if only != .summary {
                 items = todoLines(try await model.complete([system, ChatMessage("user", prompt + todosTask)], schema: todosSchema, think: reasoning.todos, maxTokens: room))
@@ -463,14 +477,18 @@ private func summarise(_ config: Config, title: String, participants: [String], 
     }
     var summary = summaries.first ?? ""
     if summaries.count > 1, only != .todos {
+        // The parts' notes have their times: there's no transcript here to take others from.
+        let mergedTask = timed ? summaryTask + "\n" + mergeTimesFormat : summaryTask
         let joined = summaries.enumerated().map { "Notes on part \($0 + 1) of \(summaries.count):\n\($1)" }.joined(separator: "\n\n")
-        let prompt = "\(head)\n\nThe meeting was long, so notes were written on each part of it in turn. Here they are, in order.\n\n\(joined)\n\n\(mergeTask)\n\(summaryTask)"
+        let prompt = "\(head)\n\nThe meeting was long, so notes were written on each part of it in turn. Here they are, in order.\n\n\(joined)\n\n\(mergeTask)\n\(mergedTask)"
         summary = try await withModel(config.llm, tokens: LocalModels.tokens(in: prompt) + room) { model, _ in
             summaryBody(try await model.complete([system, ChatMessage("user", prompt)], think: reasoning.summary, maxTokens: room))
         }
     }
-    // Everyone is they/them: a he or she from the model is a guess from a name (theyThem).
-    summary = theyThem(summary, names: participants)
+    // Everyone is they/them: a he or she from the model is a guess from a name (theyThem). A time
+    // the model gave stays only if a line of the transcript starts at it, and "Your notes" is a
+    // heading for your own words, not the model's.
+    summary = checkedTimes(theyThem(withoutNotesSectionOfModels(summary), names: participants), in: transcript)
     let neutral = todos.isEmpty ? [] : theyThem(todos.joined(separator: "\n"), names: participants).components(separatedBy: "\n")
     var seen = Set<String>()
     let unique = neutral.filter { seen.insert($0.lowercased()).inserted }

@@ -28,7 +28,17 @@
 - What's said on a call ends up in front of the model, so its replies are treated as text from a
   stranger: a suggested name is only offered if it was said in the call, to-dos, chapters and
   Ask's first step are held to a fixed shape, a chapter's time is kept only as the time of a line
-  in the transcript, and links are handled as above.
+  in the transcript, a time on a point in a summary is kept only if a line of the transcript
+  starts at it (and dropped otherwise, never moved), and links are handled as above.
+- Your notes are copied into a summary by Oatcake itself, under **Your notes**, never by the
+  model, which isn't shown that section when it changes a summary and can't write one under that
+  heading. The section is left out of whatever takes a summary to other people (Copy Summary,
+  Share, a meeting's summary dragged into another app as text, a draft for sharing) and of a
+  brief. Ask, for the meeting that's open, and the MCP server are given your notes anyway, so they
+  get them once, as `notes.md`; the other meetings Ask finds come without their notes, as before.
+  The section is recognised by its heading and runs to the end of the summary, so text you add
+  below it is treated as your notes too, and a section whose heading you rename is part of the
+  summary again. A meeting's folder dragged out, or opened in another app, has all its files.
 - Updates are installed only from a `latest.json` signed with Oatcake's release key, only if the
   zip matches its checksum, and only if the new app carries the running app's code-signing
   identity (see [Updates](updates.md)).

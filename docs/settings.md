@@ -212,7 +212,9 @@ without the switch.
   Transcripts keep what the speech model heard.
 - **Summary:** what the model is told to write once it has read the transcript. Change the
   headings, the level of detail or the language to suit you. To-dos are collected separately and
-  aren't affected. With Qwen3, reasoning starts on: decisions went to the right person more
+  aren't affected. Whatever these say, each point is asked for with
+  [the time it rests on](how-it-works.md#4-save), and your notes are added at the end under
+  **Your notes**: the same goes for a template. With Qwen3, reasoning starts on: decisions went to the right person more
   reliably with it. [Change Summary…](how-it-works.md#change-a-summary-by-asking) follows this
   reasoning switch too, but not these instructions: it keeps the summary's own headings and style.
 - **Summary templates:** other summary instructions, each with a name, for the meetings that need a
@@ -269,6 +271,7 @@ Turn on **Let other apps read my meetings** to let an app that supports the Mode
 (MCP), such as Claude Code or Claude Desktop, browse and search the current Meetings folder, read
 saved meetings' summaries, transcripts, notes and to-dos, and list open and completed to-dos. It's
 off to start with, and it only reads: drafts for sharing, recordings and settings aren't offered.
+A summary is given without its **Your notes** section, since the notes are given as themselves.
 The app sees four tools: `browse_meetings`, `search_meetings`, `read_meeting` and `list_todos`.
 With [Collect to-dos](#general) off, to-dos are left out of what it reads and finds, and
 `list_todos` says they're turned off.
