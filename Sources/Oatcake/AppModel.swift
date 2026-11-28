@@ -212,6 +212,9 @@ final class AppModel {
         recording.folderForEvent = { [unowned self] title, recurring in
             try self.library.meetings.folderForEvent(title: title, recurring: recurring, in: self.library.tree)
         }
+        recording.summaryTemplateForEvent = { [unowned self] title in
+            suggestedSummaryTemplate(for: title, in: self.library.tree ?? self.library.meetings.tree(), config: self.config)
+        }
         recording.ended = { [unowned self] rec in self.jobs.progress[rec.id] = JobProgress() }
     }
 

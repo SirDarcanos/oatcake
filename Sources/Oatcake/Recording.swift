@@ -49,6 +49,8 @@ final class RecordingController {
     private let downloads: ModelDownloads
     /// The folder in the Meetings folder that an event's recording goes in (its title, and whether it recurs).
     var folderForEvent: @MainActor (_ title: String, _ recurring: Bool) throws -> String = { _, _ in "" }
+    /// The summary template an event's recording starts with, as Record a call would suggest it.
+    var summaryTemplateForEvent: @MainActor (_ title: String) -> String? = { _ in nil }
     /// The call is over and its recording is on its way to being processed.
     var ended: @MainActor (Recording) -> Void = { _ in }
     private var config: Config { app.config() }
@@ -185,10 +187,12 @@ final class RecordingController {
     // MARK: - Recording
 
     /// A recording started straight from a calendar event carries the event, any prep notes written
-    /// for it on New recording, and who else is invited.
+    /// for it on New recording, who else is invited, and the summary template that screen would
+    /// have suggested: nobody is shown it to choose, so it's the one its last meeting had.
     private func startOptions(_ event: CalendarEvent) -> Recordings.StartOptions {
         .init(eventId: event.id, prep: PrepNotes.load(event.id),
-              attendees: otherAttendees(event, myName: config.myName).map(attendeeName), calendarIDs: calendar.sourceIDs(for: event))
+              attendees: otherAttendees(event, myName: config.myName).map(attendeeName),
+              summaryTemplate: summaryTemplateForEvent(event.title), calendarIDs: calendar.sourceIDs(for: event))
     }
 
     /// The link to the call being recorded, when it was started from a calendar event that has one.

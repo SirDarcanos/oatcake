@@ -505,6 +505,15 @@ public func latestMeeting(titled title: String, in tree: TreeNode) -> TreeNode? 
         .max { ($0.startedAt ?? .distantPast, $0.name) < ($1.startedAt ?? .distantPast, $1.name) }
 }
 
+/// The summary template a call with this title starts with: the one its latest saved meeting was
+/// written with, while that's still a template. nil is the summary instructions. Asked wherever a
+/// calendar call's recording starts (Record a call, a reminder's button, the "On a call?" notice),
+/// so a weekly call gets the same summary however it was started.
+public func suggestedSummaryTemplate(for title: String, in tree: TreeNode?, config: Config) -> String? {
+    guard let tree, let earlier = latestMeeting(titled: title, in: tree) else { return nil }
+    return config.summaryTemplate(named: earlier.summaryTemplate)?.name
+}
+
 /// A meeting's folder name: "2026-11-05 1400 Weekly sync", in local time.
 public func meetingFolderName(title: String, startedAt: Date) -> String {
     let c = gregorian.dateComponents([.year, .month, .day, .hour, .minute], from: startedAt)

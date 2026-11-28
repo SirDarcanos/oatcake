@@ -135,8 +135,8 @@ title, or **Default** if there isn't a matching template. You can change the cho
 recording. Oatcake keeps it with the saved meeting and uses it for the first summary, whether
 that's written automatically or later. Selecting a template doesn't turn on automatic summaries.
 A recording started from a reminder's button or a call notice doesn't pass through **Record a
-call**, so it has no template: its summary follows the summary instructions, and
-[Regenerate Summary](#regenerate-and-summary-templates) can write it again with one.
+call**, so it takes the template Oatcake would have suggested there;
+[Regenerate Summary](#regenerate-and-summary-templates) can write the summary again with another.
 
 Your microphone is recorded as you; everything the Mac plays (Zoom, Meet, Slack, anything) is
 recorded as the other people. During the call, write one point per line: each is stamped with the
