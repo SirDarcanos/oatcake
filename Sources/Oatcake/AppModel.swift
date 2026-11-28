@@ -475,6 +475,15 @@ final class AppModel {
         return meetingShowing
     }
 
+    /// Edit › Ask a Saved Question: asked about the open meeting, or from Home, as choosing it on
+    /// Ask's field would.
+    func askSaved(_ question: SavedQuestion) {
+        guard ask.running == nil else { return }
+        showWindow()
+        let meeting: String? = if case .meeting(let path, _) = selection { path } else { nil }
+        ask.send(question.question.trimmed, meeting: meeting, config: config, downloads: downloads, meetings: library.meetings)
+    }
+
     /// Asks the open meeting to do something chosen from a menu outside it.
     func request(_ command: MeetingCommand) {
         showWindow()
@@ -497,6 +506,7 @@ final class AppModel {
         lastMeeting = lastMeeting.map(remap)
         jobs.moved(remap)
         edits.moved(remap)
+        if case .folder(let asked) = ask.scope { ask.scope = .folder(remap(asked)) }
         if case .meeting(let p, let jump) = selection { selection = .meeting(remap(p), jump: jump) }
         refresh()
     }

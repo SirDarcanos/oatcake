@@ -33,6 +33,23 @@ import Testing
         #expect(config.summaryTemplateChoices.map(\.name) == ["1:1"])
     }
 
+    /// Saved questions: none to start with, they read back, and Ask offers those with a name and a
+    /// question. A name in one of Settings' lists can't be blank or another's, and a new one starts
+    /// with a name that isn't taken.
+    @Test func savedQuestions() throws {
+        var config = Config.defaults()
+        #expect(config.askQuestions.isEmpty && config.askQuestionChoices.isEmpty)
+        config.askQuestions = [SavedQuestion(name: "After a 1:1", question: "What did we agree to do before next time?"),
+                               SavedQuestion(name: " ", question: "Unnamed?"), SavedQuestion(name: "Empty", question: " \n")]
+        #expect(config.askQuestionChoices.map(\.name) == ["After a 1:1"])
+        #expect(try JSONDecoder().decode(Config.self, from: Data(encodeJSON(config).utf8)).askQuestions == config.askQuestions)
+        #expect(try JSONDecoder().decode(Config.self, from: Data(#"{"myName":"John","askQuestions":"none"}"#.utf8)).askQuestions.isEmpty)
+        let names = ["After a 1:1", "New question"]
+        #expect(nameProblem(" \n", among: names) == .empty && nameProblem(" after a 1:1 ", among: names) == .taken && nameProblem("Weekly", among: names) == nil)
+        #expect(unusedName("New question", among: names) == "New question 2" && unusedName("New question", among: names + ["new question 2 "]) == "New question 3")
+        #expect(unusedName("New template", among: names) == "New template")
+    }
+
     /// A server of your own's context, as you've told Oatcake: none to start with (Qwen3's native
     /// window is planned for, as before), saved with the rest, read on its own, and never planned for
     /// below the minimum. Oatcake's own models are sized as before.
@@ -173,6 +190,7 @@ import Testing
         changed.todoInstructions = "Only my own action items."
         changed.summaryTemplates = [SummaryTemplate(name: "1:1", instructions: "Wins and blockers.")]
         changed.sharingInstructions = "Write it in French."
+        changed.askQuestions = [SavedQuestion(name: "After a 1:1", question: "What did we agree to do before next time?")]
         changed.recordingNotice = "This call is recorded for my notes."
         changed.ignoredEvents = ["Lunch"]
         changed.todosEnabled = false
