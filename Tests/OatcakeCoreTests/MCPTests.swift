@@ -175,6 +175,28 @@ struct MCPTests {
         #expect(try !failed(linked[0]) && !text(linked[0]).contains("PRIVATE EXTERNAL"))
     }
 
+    /// With Collect to-dos off, an app is shown no more of them than the window shows: they're left out
+    /// of what's read and searched, and the list says they're turned off. Back on, they're back.
+    @Test func followsCollectTodos() throws {
+        let library = try Library()
+        defer { library.remove() }
+        var current = library.config(approved: try MCPServer.RootIdentity.approve(library.root))
+        current.todosEnabled = false
+        let server = MCPServer(loadConfig: { current })
+        let requests = [call(1, "read_meeting", #"{"path":"Projects/Launch"}"#), call(2, "search_meetings", #"{"query":"agenda"}"#),
+                        call(3, "search_meetings", #"{"query":"budget"}"#), call(4, "list_todos")]
+        let off = try session(server, requests)
+        #expect(off.count == 4)
+        guard off.count == 4 else { return }
+        #expect(try text(off[0]).contains("Launch approved") && !text(off[0]).contains("Send agenda"))
+        #expect(try !text(off[1]).contains("Projects/Launch") && text(off[2]).contains("Projects/Launch"))
+        #expect(try failed(off[3]) && text(off[3]).contains("Collect to-dos") && !off[3].contains("Send agenda"))
+
+        current.todosEnabled = true
+        let on = try session(server, requests)
+        #expect(try text(on[0]).contains("Send agenda") && text(on[1]).contains("Projects/Launch") && !failed(on[3]))
+    }
+
     /// The settings are read for every call: off, unreadable, or not approved, nothing is read.
     @Test func offOrUnapprovedReadsNothing() throws {
         let library = try Library()

@@ -199,6 +199,8 @@ public final class MCPServer {
             return failure("Reading meetings is turned off in Oatcake’s Settings › Storage (“Let other apps read my meetings”).")
         }
         guard let approved = config.mcpApprovedRoot else { return failure(changed) }
+        // Said, not answered with an empty list: "no to-dos" would read as nothing left to do.
+        if name == "list_todos", !config.todosEnabled { return failure(MeetingMCP.todosOff) }
         let library: MeetingMCP
         if let open = self.library, open.serves(config.meetingsRoot, approved: approved) {
             library = open
@@ -208,7 +210,7 @@ public final class MCPServer {
             self.library = opened
             library = opened
         }
-        let result = library.rootStillSelected() ? library.call(name, args) : nil
+        let result = library.rootStillSelected() ? library.call(name, args, todos: config.todosEnabled) : nil
         beforeReply()
         // Checked again after reading: a folder swapped in meanwhile mustn't have been read from.
         guard library.rootStillSelected() else {

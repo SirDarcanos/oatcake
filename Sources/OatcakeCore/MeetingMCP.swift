@@ -7,6 +7,8 @@ final class MeetingMCP: Sendable {
     private let configuredPath: String
     let identity: MCPServer.RootIdentity
     private static let files = ["summary", "transcript", "notes", "todo"]
+    /// What `list_todos` says with Collect to-dos off, rather than an empty list that reads as "none to do".
+    static let todosOff = "To-dos are turned off in Oatcake’s Settings › General (“Collect to-dos”)."
 
     init(root: URL, approved: MCPServer.RootIdentity?) throws {
         let configuredPath = root.standardizedFileURL.path
@@ -38,13 +40,15 @@ final class MeetingMCP: Sendable {
         return lstat(configuredPath, &current) == 0 && current.st_mode & S_IFMT == S_IFDIR && MCPServer.RootIdentity(current) == identity
     }
 
-    /// A tool's result, or nil for input that names nothing that can be read.
-    func call(_ name: String, _ args: [String: Any]) -> [String: Any]? {
+    /// A tool's result, or nil for input that names nothing that can be read. With `todos` off
+    /// (Collect to-dos), to-dos are left out of what's read and searched, as the window leaves them
+    /// out; `list_todos` isn't asked for at all (the server answers that itself).
+    func call(_ name: String, _ args: [String: Any], todos collected: Bool = true) -> [String: Any]? {
         if name == "read_meeting" {
             guard let path = args["path"] as? String else { return nil }
             return atMeeting(fd, Array(path.utf8.split(separator: 47, omittingEmptySubsequences: false))[...]) { dir in
                 guard file(dir, "meeting.json") != nil else { return nil }
-                return ["path": path, "documents": documents(dir)]
+                return ["path": path, "documents": documents(dir, todos: collected)]
             }
         }
         let words = (args["query"] as? String ?? "").folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil).split(whereSeparator: \.isWhitespace)
@@ -80,7 +84,7 @@ final class MeetingMCP: Sendable {
                     let title = decoded?.title ?? namePart
                     if name == "list_todos" { appendTodos(child, next, title); continue }
                     if name == "search_meetings" {
-                        let haystack = ([next, title] + Array(documents(child).values)).joined(separator: "\n")
+                        let haystack = ([next, title] + Array(documents(child, todos: collected).values)).joined(separator: "\n")
                             .folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
                         guard words.allSatisfy({ haystack.contains($0) }) else { continue }
                     }
@@ -112,8 +116,8 @@ final class MeetingMCP: Sendable {
         return atMeeting(child, path.dropFirst(), body)
     }
 
-    private func documents(_ dir: Int32) -> [String: String] {
-        Dictionary(uniqueKeysWithValues: Self.files.compactMap { name in
+    private func documents(_ dir: Int32, todos: Bool) -> [String: String] {
+        Dictionary(uniqueKeysWithValues: Self.files.filter { todos || $0 != "todo" }.compactMap { name in
             string(dir, name + ".md").map { (name, $0) }
         })
     }
