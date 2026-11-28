@@ -514,6 +514,14 @@ final class AppModel {
         }
     }
 
+    /// The sentence that says a call is being recorded goes on the clipboard, to paste into the call's
+    /// chat. Oatcake sends nothing itself: it has no part in the call.
+    func copyRecordingNotice() {
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(config.recordingNoticeText, forType: .string)
+        toast("Copied. Paste it into the call’s chat.")
+    }
+
     /// A passing note at the bottom of the window. One that says something went wrong stays until
     /// it's clicked (or another note takes its place), so it isn't gone before it's been read. Each is
     /// read out by VoiceOver, which never sees the note itself; one that says something went wrong,

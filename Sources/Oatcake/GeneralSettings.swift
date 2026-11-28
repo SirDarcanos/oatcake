@@ -58,6 +58,11 @@ extension SettingsView {
                 Text("Stop recording when the call ends")
                 Text("Once the calling app has let go of your microphone and the call audio has been quiet for 15 seconds, Oatcake says the call seems to have ended. It stops recording 30 seconds later, unless you choose Keep recording or the call comes back.")
             }
+            TextField(text: bind(\.recordingNotice), prompt: Text(Config.defaultRecordingNotice), axis: .vertical) {
+                Text("Recording notice")
+                Text("What Copy recording notice, on a call’s screen, puts on the clipboard for the call’s chat. Leave it empty for Oatcake’s own.")
+            }
+            .lineLimit(1...4)
         } header: {
             Text("Calls")
         } footer: {

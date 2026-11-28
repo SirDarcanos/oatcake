@@ -207,6 +207,11 @@ public struct Config: Codable, Equatable, Sendable {
     public var sharingInstructions: String
     /// Calendar events whose titles start with one of these aren't offered as calls (ignoredEvent).
     public var ignoredEvents: [String]
+    /// The sentence for the call's chat saying it's being recorded, when you've written your own.
+    /// "" = Oatcake's own (defaultRecordingNotice).
+    public var recordingNotice: String
+    /// Says what's happening and why, and leaves the other person a way to say no.
+    public static let defaultRecordingNotice = "I’m recording this call so I can take notes. Tell me if you’d rather I didn’t."
     /// To-dos: collected from each call with its summary, and shown on the To-dos page and in each
     /// meeting. Off, none are collected or shown; todo.md files already saved are left as they are.
     public var todosEnabled: Bool
@@ -243,7 +248,7 @@ public struct Config: Codable, Equatable, Sendable {
          runInBackground: Bool = true, callNotice: Bool = true, autoStop: Bool = true, liveTranscript: Bool = true, liveVoices: Bool = true, jargon: [String] = [], menuBarNextCall: Bool = true,
          summaryInstructions: String = "", todoInstructions: String = "", ignoredEvents: [String] = Config.defaultIgnoredEvents,
          afterCall: AfterCall = .review, summaryTemplates: [SummaryTemplate] = [], todosEnabled: Bool = true,
-         sharingInstructions: String = "") {
+         sharingInstructions: String = "", recordingNotice: String = "") {
         self.myName = myName
         self.outputDir = outputDir
         self.asrModel = asrModel
@@ -263,6 +268,7 @@ public struct Config: Codable, Equatable, Sendable {
         self.todoInstructions = todoInstructions
         self.summaryTemplates = summaryTemplates
         self.sharingInstructions = sharingInstructions
+        self.recordingNotice = recordingNotice
         self.ignoredEvents = ignoredEvents
         self.afterCall = afterCall
         self.todosEnabled = todosEnabled
@@ -291,6 +297,7 @@ public struct Config: Codable, Equatable, Sendable {
         todoInstructions = (try? c.decodeIfPresent(String.self, forKey: .todoInstructions)) ?? base.todoInstructions
         summaryTemplates = (try? c.decodeIfPresent([SummaryTemplate].self, forKey: .summaryTemplates)) ?? base.summaryTemplates
         sharingInstructions = (try? c.decodeIfPresent(String.self, forKey: .sharingInstructions)) ?? base.sharingInstructions
+        recordingNotice = (try? c.decodeIfPresent(String.self, forKey: .recordingNotice)) ?? base.recordingNotice
         ignoredEvents = (try? c.decodeIfPresent([String].self, forKey: .ignoredEvents)) ?? base.ignoredEvents
         ignoredCalendarEvents = (try? c.decodeIfPresent([IgnoredEvent].self, forKey: .ignoredCalendarEvents)) ?? base.ignoredCalendarEvents
         // As Settings offers them: an hour before at most, a minute at least, each once, and one at least.
@@ -325,6 +332,7 @@ public struct Config: Codable, Equatable, Sendable {
         try c.encode(todoInstructions, forKey: .todoInstructions)
         try c.encode(summaryTemplates, forKey: .summaryTemplates)
         try c.encode(sharingInstructions, forKey: .sharingInstructions)
+        try c.encode(recordingNotice, forKey: .recordingNotice)
         try c.encode(ignoredEvents, forKey: .ignoredEvents)
         try c.encode(ignoredCalendarEvents, forKey: .ignoredCalendarEvents)
         try c.encode(reminderMinutes, forKey: .reminderMinutes)
@@ -335,7 +343,7 @@ public struct Config: Codable, Equatable, Sendable {
     }
 
     private enum CodingKeys: String, CodingKey {
-        case mcpEnabled, mcpApprovedRoot
+        case mcpEnabled, mcpApprovedRoot, recordingNotice
         case myName, outputDir, asrModel, llm, keepAudio, mic, callReminders, updateCheck, runInBackground, callNotice, autoStop, liveTranscript, liveVoices, jargon, menuBarNextCall, summaryInstructions, todoInstructions, summaryTemplates, sharingInstructions, ignoredEvents, ignoredCalendarEvents, afterCall, todosEnabled, reminderMinutes
     }
 
@@ -368,6 +376,8 @@ public struct Config: Codable, Equatable, Sendable {
 
     /// What the model is told when it writes a draft for sharing: yours, or Oatcake's own.
     public var sharingTask: String { sharingInstructions.trimmed.isEmpty ? defaultSharingInstructions : sharingInstructions.trimmed }
+    /// What Copy Recording Notice puts on the clipboard: your own wording, or Oatcake's.
+    public var recordingNoticeText: String { recordingNotice.trimmed.isEmpty ? Config.defaultRecordingNotice : recordingNotice.trimmed }
 
     public static func load() -> Config { loadWithProblem().config }
 

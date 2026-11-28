@@ -25,12 +25,17 @@ struct LiveView: View {
                 VStack(alignment: .leading, spacing: 0) {
                     Text(pathAbove(rec.folder ?? "", rec.title)).foregroundStyle(.secondary)
                     PageTitle(text: rec.title).padding(.top, 4)
-                    // Recording often starts before joining: the event's call link stays to hand.
-                    if let link = model.recording.liveCallLink {
-                        Button { NSWorkspace.shared.open(link) } label: { Label("Join the call", systemImage: "video") }
-                            .help("Opens \(callApp(link.absoluteString) ?? "the call")")
-                            .padding(.top, 10)
+                    HStack(spacing: 8) {
+                        // Recording often starts before joining: the event's call link stays to hand.
+                        if let link = model.recording.liveCallLink {
+                            Button { NSWorkspace.shared.open(link) } label: { Label("Join the call", systemImage: "video") }
+                                .help("Opens \(callApp(link.absoluteString) ?? "the call")")
+                        }
+                        // The people on the call are told by you: this is the sentence, ready to paste.
+                        Button { model.copyRecordingNotice() } label: { Label("Copy recording notice", systemImage: "doc.on.doc") }
+                            .help("Copies “\(model.config.recordingNoticeText)” to paste into the call’s chat")
                     }
+                    .padding(.top, 10)
                     notices
                     LiveNotes(rec: rec).padding(.top, 24)
                     Text("One point per line. Each is stamped with the time you started typing it, and you can go back and edit any line.")
