@@ -151,6 +151,9 @@ Everything Oatcake does today, with a link to where each is described. Planned w
   [Listening to the recording](how-it-works.md#listening-to-the-recording)
 - **Copy** and **Share**, formatted for documents and mail and as Markdown.
   [Reading and editing](how-it-works.md#reading-and-editing)
+- Web links in a summary or draft show their whole address under the pointer, and ask before
+  opening when their text isn't their address. [Reading and editing](how-it-works.md#reading-and-editing),
+  [Security](security.md)
 - Folders within folders, meetings dragged or moved between them, several at a time; rename, Show
   in Finder, Move to Trash and Undo to put back. A meeting dragged out of Oatcake is its folder, or
   its summary as text. [Organising meetings](how-it-works.md#organising-meetings)

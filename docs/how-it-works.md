@@ -419,6 +419,14 @@ to-dos and without its **Your notes** section, the transcript, your notes or the
 formatted for Google Docs, Pages or mail and as Markdown for anything that only takes plain text,
 and **Share** sends the same text with Mail, Messages or another app.
 
+A web link in a summary or a draft is a link, and resting the pointer on it shows its whole
+address. The model wrote the text from what was said on the call, so a link's words needn't match
+where it goes. A link whose text is its address (`example.com/page`, with or without `https://`,
+`www.` or a slash at the end) opens in your browser when clicked. Any other asks first, showing
+the site it opens and the whole address, with **Open link** and **Cancel**. When the text is
+itself another site's address, the question says both, and Return doesn't open it. Only `http`
+and `https` addresses are ever opened.
+
 A meeting with chapters lists them above its transcript, under **Chapters**: each topic with the
 time it starts. Click one to go to that line of the transcript; with saved audio, the player goes
 to that moment too. A meeting without chapters shows no list. Search, Ask and the

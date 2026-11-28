@@ -39,7 +39,7 @@ extension MeetingView {
         let text = files[.draft] ?? ""
         return Group {
             if !text.trimmed.isEmpty {
-                SelectableMarkdown(markdown: text, fontSize: 14 * scale, marks: findWords, label: "Draft for sharing")
+                SelectableMarkdown(markdown: text, fontSize: 14 * scale, marks: findWords, label: "Draft for sharing", onWebLink: openWebLink)
             } else if !model.jobs.drafting.contains(path) && model.jobs.draftErrors[path] == nil {
                 Text("No draft for sharing in this meeting.").foregroundStyle(.secondary)
             }
