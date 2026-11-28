@@ -49,6 +49,22 @@ import Testing
 
     /// An email address stays with its person: through a rename, into someone who has none when two
     /// are merged, and away with them when they're forgotten. Remove Email takes only the address.
+    /// Rename People in a saved meeting moves that call's fingerprint to the new name. When the name
+    /// is only spelt out and it was their one fingerprint, their address goes with it; when the new
+    /// name is someone else, it doesn't.
+    @Test func emailFollowsANameSpeltOut() throws {
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent("voiceprints-\(UUID().uuidString).json")
+        defer { try? FileManager.default.removeItem(at: file) }
+        let sample = { (call: String) in Voiceprints.Sample(embedding: [1, 0], call: call, at: "2026-11-01T10:00:00.000Z") }
+        try Voiceprints(model: voiceprintModel, people: [
+            "Jane": .init(samples: [sample("a")], email: "jane.doe@example.com"),
+            "Joe": .init(samples: [sample("a")], email: "joe.bloggs@example.com"),
+        ]).save(file)
+        try moveCallVoiceprints(call: "a", renames: ["Jane": "Jane Doe", "Joe": "Richard Roe"], me: "John Smith", file: file)
+        let emails = Dictionary(uniqueKeysWithValues: knownVoices(file).map { ($0.name, $0.email) })
+        #expect(emails == ["Jane Doe": "jane.doe@example.com", "Richard Roe": nil])
+    }
+
     @Test func emailsStayWithThePerson() throws {
         let file = FileManager.default.temporaryDirectory.appendingPathComponent("voiceprints-\(UUID().uuidString).json")
         defer { try? FileManager.default.removeItem(at: file) }

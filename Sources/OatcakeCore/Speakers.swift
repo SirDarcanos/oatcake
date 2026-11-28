@@ -215,6 +215,10 @@ func moveCallVoiceprints(call: String, renames: [String: String], me: String, fi
     var prints = Voiceprints.load(file)
     var changed = false
     var moving: [(name: String, sample: Voiceprints.Sample)] = []
+    // An address goes with its person when their name is only spelt out and nothing of them is left
+    // under the old spelling. To any other new name it doesn't: that's someone else, and the address
+    // was the old name's on the invite.
+    var addresses: [String: String] = [:]
     for (old, new) in renames {
         guard var person = prints.people[old], let i = person.samples.firstIndex(where: { $0.call == call }) else { continue }
         let sample = person.samples[i]
@@ -223,6 +227,7 @@ func moveCallVoiceprints(call: String, renames: [String: String], me: String, fi
         // voice was close enough for review to suggest the old name: that's how a wrong name arrives.
         if respelling(old, new), person.samples.contains(where: { $0.call != call && cosine(sample.embedding, $0.embedding) >= Float(unattendedMatch) }) { continue }
         person.samples.remove(at: i)
+        if person.samples.isEmpty, respelling(old, new), let email = person.email { addresses[new] = email }
         prints.people[old] = person.samples.isEmpty ? nil : person
         changed = true
         if worthRemembering(new, me: me) { moving.append((new, sample)) }
@@ -232,6 +237,7 @@ func moveCallVoiceprints(call: String, renames: [String: String], me: String, fi
         var person = prints.people[name] ?? Voiceprints.Person(samples: [])
         guard !person.samples.contains(where: { $0.call == call }) else { continue }
         person.samples = Array((person.samples + [sample]).sorted { $0.at < $1.at }.suffix(maxSamplesPerPerson))
+        if person.email == nil { person.email = addresses[name] }
         prints.people[name] = person
     }
     if changed { try prints.save(file) }
