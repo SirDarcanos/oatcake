@@ -55,6 +55,7 @@ extension SettingsView {
             Text("Choosing another Meetings folder doesn’t move anything: meetings already in the old one stay where they are.").settingsHint()
         }
         Section("Import") {
+            RecordingImportRow()
             ImportRow(source: "Granola", hint: "Pick the .zip from Granola’s export. Each note becomes a meeting; ones already here are skipped.",
                       pick: model.library.importGranolaExport)
             ImportRow(source: "Quill", hint: "Pick the .zip from Quill’s backup. Each meeting becomes a meeting, with its recording; ones already here are skipped.",
@@ -83,7 +84,7 @@ private struct ImportRow: View {
         LabeledContent {
             // One import at a time: the model knows of one that this row, if it was made afresh since, doesn't.
             Button(running || model.library.importing == source ? "Importing…" : "Import…") { Task { await run() } }
-                .disabled(running || model.library.importing != nil)
+                .disabled(running || model.library.isImporting)
         } label: {
             Text("Import from \(source)")
             if running, let progress, progress.total == 0 {
@@ -109,5 +110,29 @@ private struct ImportRow: View {
         defer { running = false; progress = nil }
         // On the main queue, in order, as the import reports from its background task.
         await pick { done, total in DispatchQueue.main.async { progress = (done, total) } }
+    }
+}
+
+/// Settings › Storage › Import a recording: an audio or video file becomes a recording, transcribed
+/// and checked in Who's who like a call. Where it has got to is the app's to know (File › Import
+/// Recording… starts one too), so this row only shows it.
+private struct RecordingImportRow: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        let importing = model.library.importingRecording
+        LabeledContent {
+            Button(importing == nil ? "Import…" : "Importing…") { model.importRecording() }
+                .disabled(model.library.isImporting)
+        } label: {
+            Text("Import a recording")
+            if let importing {
+                ProgressView(value: importing.fraction) { Text("Importing “\(importing.title)”…").foregroundStyle(.secondary) }
+            } else {
+                let outcome = model.library.importOutcomes[Library.recordingImport]
+                Text(outcome?.text ?? "Pick an audio or video file, such as a voice memo or a call recorded in another app. It’s transcribed like a call, and you name its voices in Who’s who. The file itself isn’t changed or moved.")
+                    .foregroundStyle(outcome?.failed == true ? Color.red : Color.secondary)
+            }
+        }
     }
 }

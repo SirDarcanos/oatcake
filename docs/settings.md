@@ -238,8 +238,12 @@ without the switch.
   When on, the call's audio (both sides, mixed) is saved in the meeting's folder as `audio.m4a`.
   If it can't be written there, Oatcake says why and tries again after the next save or launch. A
   meeting deleted before its audio was written sends that audio to the Trash.
+- **Import a recording:** **Import…** picks an audio or video file recorded somewhere else. It's
+  transcribed like a call and its voices are named in Who's who; the file itself isn't changed or
+  moved (see [Importing](importing.md#an-audio-or-video-file)). File › **Import Recording…** does
+  the same.
 - **Import from Granola** and **Import from Quill:** **Import…** picks an export (see
-  [Importing](importing.md)).
+  [Importing](importing.md)). One import runs at a time.
 
 ### Other apps (local MCP server)
 

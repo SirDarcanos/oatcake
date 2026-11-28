@@ -111,7 +111,7 @@ on the transcript, ⌘G and ⇧⌘G step through the lines with every word. Afte
 to-do's, a citation in Ask or in a brief, a search result, a person's name), ⌘[ goes back to where you
 were and ⌘] forward again.
 
-The window's commands are in the menus: File (New Folder, Refresh Calendars, Move to Trash), Edit (Find, Search
+The window's commands are in the menus: File (New Folder, Refresh Calendars, Import Recording…, Move to Trash), Edit (Find, Search
 Meetings, Ask About Your Meetings, Ask a Saved Question), View (the meeting's tabs, the To-dos page's Open, Done and All,
 and Bigger Text, Smaller Text and Actual Size for what you read and type), Go (Back, Forward,
 Home, To-dos, All Meetings), Meeting (everything in the open meeting's **⋯** menu), Recording
@@ -196,7 +196,7 @@ isn't counted), says so the same two ways, and keeps and processes whatever was 
 recorder that's stopped part-way still leaves where each track starts, so the two stay lined up;
 when it couldn't, Who's who says your lines may be out of step with the call's. Stop asks
 first (Return stops), and so does quitting Oatcake while a call is being recorded, analysed or summarised, a draft
-for sharing or an answer is being written, or meetings are being imported. Quitting also asks when
+for sharing or an answer is being written, or meetings or a recording are being imported. Quitting also asks when
 it would lose something you've typed: notes for a call that couldn't be recorded, edits that
 couldn't be saved, or names in Who's who. A question asked while another is on screen waits for
 that one to be answered.
@@ -285,6 +285,10 @@ recording in the sidebar. Once it's transcribed, it's **Ready to check**. A reco
 (it's analysed again) and **Discard…**. A recording whose recorder went without being able to
 finish it (the disk was full) still waits here, rather than being hidden until Oatcake reopens.
 
+An audio or video file [imported as a recording](importing.md#an-audio-or-video-file) goes through
+the same steps. All of its sound is the call audio and its microphone track is empty, so every
+voice in it is told apart, yours included.
+
 ## 3. Review (Who's who)
 
 Change the title or the folder it's saved in if you want to. One card per voice: play its clips
@@ -297,6 +301,10 @@ call (people talking in the background, say): its lines then stay out of the tra
 summary and the to-dos. **Put Back** undoes leaving one out, and **Undo** a merge. Unnamed voices
 are saved as "Voice 1", "Voice 2"… The transcript beside it updates as you name voices. Confirmed
 voices with 30+ seconds of speech are saved, so they're recognised next time.
+
+A recording imported from a file has no microphone track, so the card with your name has nothing
+in it and says so: your own voice is one of the other cards, to name like the rest or to merge
+into you. **Undo** on your card puts a voice merged into you back on a card of its own.
 
 ### Saving without Who's who
 

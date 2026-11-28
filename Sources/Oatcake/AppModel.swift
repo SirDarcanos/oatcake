@@ -269,6 +269,8 @@ final class AppModel {
         // A language model left running by a copy of Oatcake that didn't get to stop it.
         ModelServer.stopLeftover()
         jobs.tidySavedRecordings()
+        // What's left of a file that was being imported when Oatcake last quit.
+        Recordings.clearUnfinishedImports()
 
         recording.resumeRecordings()
         library.watchMeetings()
@@ -544,6 +546,13 @@ final class AppModel {
         }
     }
 
+    /// File › Import Recording… and Settings › Storage: an audio or video file becomes a recording.
+    /// Its meeting goes into the folder that's showing, as a new recording's does, unless Who's who
+    /// is given another.
+    func importRecording() {
+        Task { await library.importRecording(into: folder) }
+    }
+
     /// The sentence that says a call is being recorded goes on the clipboard, to paste into the call's
     /// chat. Oatcake sends nothing itself: it has no part in the call.
     func copyRecordingNotice() {
@@ -793,6 +802,10 @@ final class AppModel {
             doing.append("importing from \(importing)")
             after.append("Importing again carries on with the meetings that didn’t come in.")
         }
+        if let importing = library.importingRecording {
+            doing.append("importing “\(importing.title)”")
+            after.append("A file that isn’t fully imported is left out. Import it again the next time you open Oatcake.")
+        }
         // Typed, and kept nowhere that outlasts Oatcake.
         var lost: [String] = []
         if let title = notesOfCallNotRecorded { lost.append("the notes you’ve typed for “\(title)”, a call that wasn’t recorded") }
@@ -823,6 +836,7 @@ final class AppModel {
         if ask.running != nil { return "Oatcake is answering a question. Try again in a moment." }
         if briefs.isWriting { return "Oatcake is writing a brief for a call. Try again in a moment." }
         if library.importing != nil { return "Oatcake is importing meetings. Install the update when it’s done." }
+        if library.importingRecording != nil { return "Oatcake is importing a recording. Install the update when it’s done." }
         return nil
     }
 
