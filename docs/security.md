@@ -4,13 +4,14 @@
   folder, with symbolic links followed: a folder in the Meetings folder that's a link to somewhere
   outside it isn't listed, read or written through, even if it holds a meeting, while a link to
   a meeting elsewhere inside it works as that meeting. A meeting's own file (its summary, notes,
-  to-dos, transcript, draft or `meeting.json`) that's a link out of the folder counts as not there:
+  to-dos, transcript, draft, chapters or `meeting.json`) that's a link out of the folder counts as not there:
   it isn't read, shown, searched or listed, and saving replaces the link rather than writing through
   it. The MCP server follows no links at all. The Meetings folder itself is only changed through
   the folder picker. The app itself never records: the recorder app captures audio on its own.
 - Summaries and answers are drawn as Markdown with any HTML shown as text. Links in Ask's answers
-  to anything but a meeting are shown as text, not made clickable. A web link in a summary or a
-  draft for sharing is a link: clicking it opens your browser (only `http` and `https` addresses).
+  and in a brief to anything but a meeting are shown as text, not made clickable. A web link in a
+  summary or a draft for sharing is a link: clicking it opens your browser (only `http` and `https`
+  addresses).
 - Speech models are fetched from pinned commits (see [Speech models](models.md#speech-models)).
 - The language model and the program that runs it are fixed builds. The model's file is checked
   against its SHA-256 when it's downloaded, and again before the model is started whenever the
@@ -25,8 +26,9 @@
   server of your own has to be at a local address, and a redirect from it isn't followed (see
   [Language model](models.md#language-model)).
 - What's said on a call ends up in front of the model, so its replies are treated as text from a
-  stranger: a suggested name is only offered if it was said in the call, to-dos and Ask's first
-  step are held to a fixed shape, and links are handled as above.
+  stranger: a suggested name is only offered if it was said in the call, to-dos, chapters and
+  Ask's first step are held to a fixed shape, a chapter's time is kept only as the time of a line
+  in the transcript, and links are handled as above.
 - Updates are installed only from a `latest.json` signed with Oatcake's release key, only if the
   zip matches its checksum, and only if the new app carries the running app's code-signing
   identity (see [Updates](updates.md)).

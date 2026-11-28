@@ -127,6 +127,10 @@ final class AppModel {
             default: screen = nil
             }
             if let screen { UserDefaults.standard.set(screen, forKey: "lastScreen") }
+            switch selection {
+            case .new, .live: recordACallLeft = nil
+            default: break
+            }
         }
     }
     /// A folder or All meetings chosen, or a meeting open: the meeting list is beside it.
@@ -144,6 +148,9 @@ final class AppModel {
     /// The meeting last open, kept while another screen shows: a recording discarded or cancelled comes back to it.
     private(set) var lastMeeting: String? { didSet { UserDefaults.standard.set(lastMeeting, forKey: "lastMeeting") } }
     private var history = History<Place>()
+    /// Record a call as it was when a link in it was followed (its brief links to the meetings it's
+    /// written from): Back returns to it, until it has, or another recording is begun.
+    private var recordACallLeft: Place?
     /// The first read of the Meetings folder has put back where Oatcake was when it last closed.
     private var placeRestored = false
     /// The question on screen. One asked while it's up waits its turn: put in its place, the alert's
@@ -158,6 +165,7 @@ final class AppModel {
     var toastIsError = false
     let updater = Updater()
     let ask = AskChat()
+    let briefs = CallBriefs()
     /// Turning off "Let other apps read my meetings" couldn't be saved, so apps can still read them.
     private(set) var mcpOffNotSaved = false
     /// Why the settings couldn't be read at launch, until it has been shown.
@@ -218,6 +226,9 @@ final class AppModel {
         recording.summaryTemplateForEvent = { [unowned self] title in
             suggestedSummaryTemplate(for: title, in: self.library.tree ?? self.library.meetings.tree(), config: self.config)
         }
+        // The call's brief was for before it. It isn't carried into the call, and one still being
+        // written would keep the language model busy as the call starts.
+        recording.began = { [unowned self] event in self.briefs.forget(event) }
         recording.ended = { [unowned self] rec in self.jobs.progress[rec.id] = JobProgress() }
     }
 
@@ -399,7 +410,10 @@ final class AppModel {
     /// list. Back (⌘[) returns to where you were.
     func openMeeting(_ path: String, jump: Jump? = nil) {
         guard library.tree?.find(path)?.kind == .meeting else { return }
-        if let here { history.leave(here) }
+        if let here {
+            history.leave(here)
+            if case .new = here.selection { recordACallLeft = here }
+        }
         folder = parentOf(path)
         selection = .meeting(path, jump: jump)
     }
@@ -421,8 +435,9 @@ final class AppModel {
         case .job(let id): jobs.pending.contains { $0.id == id } || jobs.unchecked.contains { $0.id == id }
         // Someone whose meetings have all gone since still has a page, which says so.
         case .person: true
-        // A New recording gone back to would be a new one.
-        case .new: false
+        // A New recording gone back to would be a new one, so only the one a link was just followed
+        // from is: what's kept for its call (prep notes, a brief) is there again.
+        case .new: place == recordACallLeft && recording.live == nil
         }
     }
 
@@ -480,6 +495,15 @@ final class AppModel {
         return meetingShowing
     }
 
+    /// Edit › Ask a Saved Question: asked about the open meeting, or from Home, as choosing it on
+    /// Ask's field would.
+    func askSaved(_ question: SavedQuestion) {
+        guard ask.running == nil else { return }
+        showWindow()
+        let meeting: String? = if case .meeting(let path, _) = selection { path } else { nil }
+        ask.send(question.question.trimmed, meeting: meeting, config: config, downloads: downloads, meetings: library.meetings)
+    }
+
     /// Asks the open meeting to do something chosen from a menu outside it.
     func request(_ command: MeetingCommand) {
         showWindow()
@@ -502,6 +526,7 @@ final class AppModel {
         lastMeeting = lastMeeting.map(remap)
         jobs.moved(remap)
         edits.moved(remap)
+        if case .folder(let asked) = ask.scope { ask.scope = .folder(remap(asked)) }
         if case .meeting(let p, let jump) = selection { selection = .meeting(remap(p), jump: jump) }
         refresh()
     }
@@ -760,6 +785,10 @@ final class AppModel {
             doing.append("answering a question")
             after.append("You can ask it again the next time you open Oatcake.")
         }
+        if briefs.isWriting {
+            doing.append("writing a brief for a call")
+            after.append("A brief that isn’t finished can be written again on Record a call.")
+        }
         if let importing = library.importing {
             doing.append("importing from \(importing)")
             after.append("Importing again carries on with the meetings that didn’t come in.")
@@ -792,6 +821,7 @@ final class AppModel {
         if !jobs.summarising.isEmpty { return "Oatcake is writing a summary. Try again in a moment." }
         if !jobs.drafting.isEmpty { return "Oatcake is writing a draft for sharing. Try again in a moment." }
         if ask.running != nil { return "Oatcake is answering a question. Try again in a moment." }
+        if briefs.isWriting { return "Oatcake is writing a brief for a call. Try again in a moment." }
         if library.importing != nil { return "Oatcake is importing meetings. Install the update when it’s done." }
         return nil
     }

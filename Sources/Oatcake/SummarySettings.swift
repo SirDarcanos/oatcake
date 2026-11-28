@@ -55,6 +55,7 @@ extension SettingsView {
         } footer: {
             Text("Draft for Sharing… in a meeting rewrites its \(model.config.todosEnabled ? "summary and to-dos" : "summary") for other people. It doesn’t read the transcript or your notes.").settingsHint()
         }
+        QuestionsSections()
         Section {
             reasoningToggle(\.names, title: "Name suggestions")
             reasoningToggle(\.ask, title: "Ask")
@@ -173,12 +174,7 @@ private struct TemplatesSections: View {
 
     /// A new one starts as a copy of the summary instructions, named "New template" (or "New template 2"…).
     private func add() {
-        var name = "New template"
-        var number = 2
-        while model.config.summaryTemplates.contains(where: { $0.name.trimmed.lowercased() == name.lowercased() }) {
-            name = "New template \(number)"
-            number += 1
-        }
+        let name = unusedName("New template", among: model.config.summaryTemplates.map(\.name))
         model.saveConfig(with(model.config) { $0.summaryTemplates.append(SummaryTemplate(name: name, instructions: $0.summaryTask)) })
     }
 }
@@ -248,15 +244,122 @@ private struct TemplateSection: View {
             nameProblem = nil
             return
         }
-        if clean.isEmpty {
-            nameProblem = "A template needs a name."
-        } else if model.config.summaryTemplates.contains(where: { $0.name != template.name && $0.name.trimmed.lowercased() == clean.lowercased() }) {
-            nameProblem = "There’s a template called “\(clean)” already."
-        } else {
+        switch OatcakeCore.nameProblem(clean, among: model.config.summaryTemplates.map(\.name).filter { $0 != template.name }) {
+        case .empty: nameProblem = "A template needs a name."
+        case .taken: nameProblem = "There’s a template called “\(clean)” already."
+        case nil:
             nameProblem = nil
             change { $0.name = clean }
             return
         }
         name = template.name
+    }
+}
+
+/**
+ * Saved questions: what you ask often, each under a name. Ask offers them in an empty chat and
+ * from the menu on its field.
+ */
+private struct QuestionsSections: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        Section {
+            LabeledContent {
+                Button("Add question") { add() }
+            } label: {
+                Text(model.config.askQuestions.isEmpty ? "None yet" : model.config.askQuestions.map(\.name).joined(separator: ", "))
+                Text("Pick one in Ask: from the bookmark on its field, or from a new chat.")
+            }
+        } header: {
+            Text("Saved questions")
+        } footer: {
+            Text("Questions you ask often, each with a name: what you ask after every one-to-one, say. Picking one asks it straight away, about the meeting that’s open or from Home.")
+                .settingsHint()
+        }
+        ForEach(model.config.askQuestions, id: \.name) { question in
+            QuestionSection(question: question)
+        }
+    }
+
+    /// A new one starts with nothing to ask, named "New question" (or "New question 2"…).
+    private func add() {
+        let name = unusedName("New question", among: model.config.askQuestions.map(\.name))
+        model.saveConfig(with(model.config) { $0.askQuestions.append(SavedQuestion(name: name, question: "")) })
+    }
+}
+
+/// One saved question, to rename, reword or delete. Saved as a template is (TemplateSection): its
+/// words as they're typed, and its name once it's typed, for the same reason.
+private struct QuestionSection: View {
+    @Environment(AppModel.self) private var model
+    /// As saved.
+    let question: SavedQuestion
+    @ViewState private var name = ""
+    @ViewState private var text = ""
+    @ViewState private var nameProblem: String?
+    @ViewState private var deleting = false
+    @FocusState private var nameFocused: Bool
+
+    var body: some View {
+        Section {
+            TextField("Name", text: $name)
+                .focused($nameFocused)
+                .onSubmit(saveName)
+                .onChange(of: nameFocused) { if !nameFocused { saveName() } }
+                .onDisappear(perform: saveName)
+            if let nameProblem {
+                Text(nameProblem).settingsHint(.red)
+            }
+            TextEditor(text: $text)
+                .font(.system(.callout, design: .monospaced))
+                .frame(minHeight: 60)
+                .scrollContentBackground(.hidden)
+                .accessibilityLabel("Question for \(question.name)")
+                .onChange(of: text) { change { $0.question = text } }
+            LabeledContent {
+                Button("Delete…") { deleting = true }
+                    .alert("Delete the “\(question.name)” question?", isPresented: $deleting) {
+                        Button("Delete", role: .destructive) {
+                            model.saveConfig(with(model.config) { $0.askQuestions.removeAll { $0.name == question.name } })
+                        }
+                        Button("Cancel", role: .cancel) {}
+                    } message: {
+                        Text("Ask stops offering it. Answers it has already had stay in the conversation.")
+                    }
+            } label: {
+                Text(text.trimmed.isEmpty ? "Ask offers it once it has a question" : "Offered in Ask")
+            }
+        } header: {
+            Text(question.name)
+        }
+        .onAppear {
+            name = question.name
+            text = question.question
+        }
+    }
+
+    private func change(_ edit: (inout SavedQuestion) -> Void) {
+        var config = model.config
+        guard let i = config.askQuestions.firstIndex(where: { $0.name == question.name }) else { return }
+        edit(&config.askQuestions[i])
+        if config != model.config { model.saveConfig(config) }
+    }
+
+    private func saveName() {
+        let clean = name.trimmed
+        guard clean != question.name else {
+            nameProblem = nil
+            return
+        }
+        switch OatcakeCore.nameProblem(clean, among: model.config.askQuestions.map(\.name).filter { $0 != question.name }) {
+        case .empty: nameProblem = "A saved question needs a name."
+        case .taken: nameProblem = "There’s a saved question called “\(clean)” already."
+        case nil:
+            nameProblem = nil
+            change { $0.name = clean }
+            return
+        }
+        name = question.name
     }
 }

@@ -88,7 +88,10 @@ words, how it did in the tests below.
   two requests about the same transcript, each with its task after the transcript; the to-dos,
   the name suggestions and Ask's first step come back as JSON the server holds to a schema, sent
   as it's written: the model fills in the fields in the schema's order, and a to-do's task has to
-  come before its time (time first, it makes a to-do of every few minutes of the call). The
+  come before its time (time first, it makes a to-do of every few minutes of the call). A call
+  of ten minutes or more gets a third request after the same transcript, which the server is
+  still holding: its chapters, as JSON with each title before its time, asked with the to-dos'
+  reasoning switch. The
   summary's instructions are yours to change, and so is what counts as a to-do (Settings › Summaries).
 - **How much it reads at once.** As little as the job needs, up to what this Mac's memory allows
   (the 35B-A3B takes about 21 GB plus 0.02 GB for every thousand tokens, the 3.5 4B about 3 GB plus

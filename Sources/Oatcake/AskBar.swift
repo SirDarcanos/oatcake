@@ -11,8 +11,12 @@ private let meetingSuggestions = [
 /// opens above it.
 struct AskBar: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.openSettings) private var openSettings
     let path: String?
     @ViewState private var draft = ""
+    /// From Home, the people in the most meetings: counted when the Meetings folder has been read,
+    /// not as each letter of a question is typed.
+    @ViewState private var homePeople: [String] = []
     @FocusState private var focused: Bool
     /// The conversation's own height: the panel is as tall as that, up to its limit.
     @ViewState private var contentHeight: CGFloat = 0
@@ -33,31 +37,93 @@ struct AskBar: View {
         return questions
     }
 
+    /**
+     * What the pop-up offers besides everything: one folder (the open meeting's, or from Home the one
+     * the meeting list last showed) and people (the open meeting's, or from Home those in the most
+     * meetings). The one chosen stays on offer wherever you've gone since, so the pop-up can show it.
+     */
+    private var scopes: (folders: [AskScope], people: [AskScope]) {
+        let folder = path.map(parentOf) ?? model.folder
+        let names = if let path {
+            model.library.tree?.find(path).map { askPeople([$0], besides: model.config.myName) } ?? []
+        } else {
+            homePeople
+        }
+        var folders = folder.isEmpty ? [] : [AskScope.folder(folder)]
+        var people = names.map(AskScope.person)
+        let chosen = model.ask.scope
+        if case .folder = chosen, !folders.contains(chosen) { folders.append(chosen) }
+        if case .person = chosen, !people.contains(chosen) { people.insert(chosen, at: 0) }
+        return (folders, people)
+    }
+
+    /// Says what Ask looks through, and changes it for the rest of the conversation.
+    private var scopePicker: some View {
+        let offered = scopes
+        return Picker("Ask looks through", selection: Binding(get: { model.ask.scope }, set: { model.ask.scope = $0 })) {
+            Text(AskScope.everything.label).tag(AskScope.everything)
+            ForEach(offered.folders, id: \.self) { Text($0.label).tag($0) }
+            if !offered.people.isEmpty {
+                Divider()
+                ForEach(offered.people, id: \.self) { Text($0.label).tag($0) }
+            }
+        }
+        .pickerStyle(.menu)
+        .labelsHidden()
+        .fixedSize()
+        .help("What Ask looks through besides the meeting that’s open. New chat puts it back to All meetings.")
+    }
+
+    /// Your saved questions (Settings › Summaries), on the field whatever the conversation has come to.
+    private var savedMenu: some View {
+        let saved = model.config.askQuestionChoices
+        return Menu {
+            ForEach(saved, id: \.self) { question in
+                Button(question.name) { submit(question.question) }.disabled(model.ask.running != nil)
+            }
+            if saved.isEmpty { Text("No saved questions yet") }
+            Divider()
+            Button("Edit Saved Questions…") { showSettingsPane(.summaries, openSettings) }
+        } label: {
+            // Named on the image too, as a menu is read out by its image's name.
+            Image(systemName: "bookmark").accessibilityLabel("Saved questions")
+        }
+        .menuStyle(.borderlessButton)
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .accessibilityLabel("Saved questions")
+        .help("Saved questions")
+    }
+
     var body: some View {
         let chat = model.ask
         VStack(spacing: 10) {
             if chat.open { panel(chat).padding(.horizontal, 24) }
-            HStack(spacing: 8) {
-                TextField(placeholder, text: $draft)
-                    .textFieldStyle(.plain)
-                    .focused($focused)
-                    .onSubmit { submit() }
-                    .accessibilityHint("Press Command-L to focus this field.")
-                if !focused { ShortcutHint("⌘L") }
-                if chat.running != nil {
-                    Button { chat.cancel() } label: { Image(systemName: "stop.fill").font(.system(size: 10)) }
-                        .buttonStyle(RoundButtonStyle(filled: true)).help("Stop").accessibilityLabel("Stop")
-                } else {
-                    Button { submit() } label: { Image(systemName: "arrow.up").font(.system(size: 12, weight: .bold)) }
-                        .buttonStyle(RoundButtonStyle(filled: !draft.trimmed.isEmpty)).help("Send (Return)").accessibilityLabel("Send")
+            HStack(spacing: 10) {
+                scopePicker
+                HStack(spacing: 8) {
+                    TextField(placeholder, text: $draft)
+                        .textFieldStyle(.plain)
+                        .focused($focused)
+                        .onSubmit { submit() }
+                        .accessibilityHint("Press Command-L to focus this field.")
+                    if !focused { ShortcutHint("⌘L") }
+                    savedMenu
+                    if chat.running != nil {
+                        Button { chat.cancel() } label: { Image(systemName: "stop.fill").font(.system(size: 10)) }
+                            .buttonStyle(RoundButtonStyle(filled: true)).help("Stop").accessibilityLabel("Stop")
+                    } else {
+                        Button { submit() } label: { Image(systemName: "arrow.up").font(.system(size: 12, weight: .bold)) }
+                            .buttonStyle(RoundButtonStyle(filled: !draft.trimmed.isEmpty)).help("Send (Return)").accessibilityLabel("Send")
+                    }
                 }
+                .padding(.leading, 16)
+                .padding(.trailing, 6)
+                .frame(minHeight: 40)
+                .background(.regularMaterial, in: Capsule())
+                .overlay(Capsule().strokeBorder(Color.line))
+                .frame(maxWidth: 560)
             }
-            .padding(.leading, 16)
-            .padding(.trailing, 6)
-            .frame(minHeight: 40)
-            .background(.regularMaterial, in: Capsule())
-            .overlay(Capsule().strokeBorder(Color.line))
-            .frame(maxWidth: 560)
             .padding(.horizontal, 24)
             .padding(.vertical, 9)
             // A bar of its own across the pane, which the text scrolls under, so no line shows half
@@ -67,6 +133,10 @@ struct AskBar: View {
             .overlay(alignment: .top) { Divider() }
         }
         .onChange(of: focused) { if focused, !chat.turns.isEmpty { chat.open = true } }
+        // Counted again when your name changes too: you're the one left out of the list.
+        .task(id: "\(model.library.diskVersion) \(model.config.myName)") {
+            if path == nil { homePeople = askPeople(model.library.tree?.allMeetings ?? [], besides: model.config.myName) }
+        }
         // Edit › Ask About Your Meetings (⌘L).
         .onChange(of: model.askRequest) { focused = true }
         // VoiceOver hears nothing of an answer arriving unless it's told.
@@ -85,7 +155,9 @@ struct AskBar: View {
     private func submit(_ text: String? = nil) {
         let question = (text ?? draft).trimmed
         guard !question.isEmpty, model.ask.running == nil else { return }
-        draft = ""
+        // Only what was typed is cleared by sending it: a saved question or a suggestion can be
+        // chosen part-way through typing another, which stays in the field.
+        if text == nil { draft = "" }
         model.ask.send(question, meeting: path, config: model.config, downloads: model.downloads, meetings: model.library.meetings)
     }
 
@@ -115,6 +187,10 @@ struct AskBar: View {
                         if chat.turns.isEmpty {
                             VStack(alignment: .leading, spacing: 10) {
                                 Text("Ask anything across your meetings. Answers link to the meetings they draw on.").foregroundStyle(.secondary)
+                                // Yours first, by the names you gave them, then Oatcake's own.
+                                ForEach(model.config.askQuestionChoices, id: \.self) { saved in
+                                    Button(saved.name) { submit(saved.question) }.buttonStyle(.link).help(saved.question.trimmed)
+                                }
                                 ForEach(path == nil ? homeSuggestions : meetingSuggestions, id: \.self) { q in
                                     Button(q) { submit(q) }.buttonStyle(.link)
                                 }

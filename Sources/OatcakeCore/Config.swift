@@ -155,6 +155,44 @@ public struct SummaryTemplate: Codable, Equatable, Hashable, Sendable {
     }
 }
 
+/// A question you ask often, kept under a name (Settings › Summaries) and offered in Ask: in an empty
+/// chat, and from the menu on Ask's field.
+public struct SavedQuestion: Codable, Equatable, Hashable, Sendable {
+    public var name: String
+    public var question: String
+    public init(name: String, question: String) {
+        self.name = name
+        self.question = question
+    }
+}
+
+/// What's wrong with a name typed for one of Settings' named lists (summary templates, saved questions).
+public enum NameProblem: Equatable, Sendable {
+    case empty
+    /// Another in the list has it already.
+    case taken
+}
+
+/// A name in one of those lists can't be blank, or another's whatever its capitals and the space
+/// around it. `others` are the names of the rest of the list.
+public func nameProblem(_ name: String, among others: [String]) -> NameProblem? {
+    let clean = name.trimmed.lowercased()
+    if clean.isEmpty { return .empty }
+    return others.contains { $0.trimmed.lowercased() == clean } ? .taken : nil
+}
+
+/// The name a new one starts with: `base` ("New template"), or "New template 2", "New template 3"…
+/// while that's taken.
+public func unusedName(_ base: String, among names: [String]) -> String {
+    var name = base
+    var number = 2
+    while nameProblem(name, among: names) == .taken {
+        name = "\(base) \(number)"
+        number += 1
+    }
+    return name
+}
+
 /// A list typed as one line in Settings (Jargon, Events that aren't calls): separated by commas or
 /// new lines, each trimmed, blanks left out.
 public func commaList(_ text: String) -> [String] {
@@ -205,6 +243,8 @@ public struct Config: Codable, Equatable, Sendable {
     /// What the model is told when it writes a draft for sharing, when you've changed it. "" = Oatcake's
     /// own (defaultSharingInstructions).
     public var sharingInstructions: String
+    /// Questions you ask often, by name, offered in Ask (askQuestionChoices).
+    public var askQuestions: [SavedQuestion]
     /// Calendar events whose titles start with one of these aren't offered as calls (ignoredEvent).
     public var ignoredEvents: [String]
     /// The sentence for the call's chat saying it's being recorded, when you've written your own.
@@ -248,7 +288,7 @@ public struct Config: Codable, Equatable, Sendable {
          runInBackground: Bool = true, callNotice: Bool = true, autoStop: Bool = true, liveTranscript: Bool = true, liveVoices: Bool = true, jargon: [String] = [], menuBarNextCall: Bool = true,
          summaryInstructions: String = "", todoInstructions: String = "", ignoredEvents: [String] = Config.defaultIgnoredEvents,
          afterCall: AfterCall = .review, summaryTemplates: [SummaryTemplate] = [], todosEnabled: Bool = true,
-         sharingInstructions: String = "", recordingNotice: String = "") {
+         sharingInstructions: String = "", recordingNotice: String = "", askQuestions: [SavedQuestion] = []) {
         self.myName = myName
         self.outputDir = outputDir
         self.asrModel = asrModel
@@ -268,6 +308,7 @@ public struct Config: Codable, Equatable, Sendable {
         self.todoInstructions = todoInstructions
         self.summaryTemplates = summaryTemplates
         self.sharingInstructions = sharingInstructions
+        self.askQuestions = askQuestions
         self.recordingNotice = recordingNotice
         self.ignoredEvents = ignoredEvents
         self.afterCall = afterCall
@@ -297,6 +338,7 @@ public struct Config: Codable, Equatable, Sendable {
         todoInstructions = (try? c.decodeIfPresent(String.self, forKey: .todoInstructions)) ?? base.todoInstructions
         summaryTemplates = (try? c.decodeIfPresent([SummaryTemplate].self, forKey: .summaryTemplates)) ?? base.summaryTemplates
         sharingInstructions = (try? c.decodeIfPresent(String.self, forKey: .sharingInstructions)) ?? base.sharingInstructions
+        askQuestions = (try? c.decodeIfPresent([SavedQuestion].self, forKey: .askQuestions)) ?? base.askQuestions
         recordingNotice = (try? c.decodeIfPresent(String.self, forKey: .recordingNotice)) ?? base.recordingNotice
         ignoredEvents = (try? c.decodeIfPresent([String].self, forKey: .ignoredEvents)) ?? base.ignoredEvents
         ignoredCalendarEvents = (try? c.decodeIfPresent([IgnoredEvent].self, forKey: .ignoredCalendarEvents)) ?? base.ignoredCalendarEvents
@@ -332,6 +374,7 @@ public struct Config: Codable, Equatable, Sendable {
         try c.encode(todoInstructions, forKey: .todoInstructions)
         try c.encode(summaryTemplates, forKey: .summaryTemplates)
         try c.encode(sharingInstructions, forKey: .sharingInstructions)
+        try c.encode(askQuestions, forKey: .askQuestions)
         try c.encode(recordingNotice, forKey: .recordingNotice)
         try c.encode(ignoredEvents, forKey: .ignoredEvents)
         try c.encode(ignoredCalendarEvents, forKey: .ignoredCalendarEvents)
@@ -343,7 +386,7 @@ public struct Config: Codable, Equatable, Sendable {
     }
 
     private enum CodingKeys: String, CodingKey {
-        case mcpEnabled, mcpApprovedRoot, recordingNotice
+        case mcpEnabled, mcpApprovedRoot, recordingNotice, askQuestions
         case myName, outputDir, asrModel, llm, keepAudio, mic, callReminders, updateCheck, runInBackground, callNotice, autoStop, liveTranscript, liveVoices, jargon, menuBarNextCall, summaryInstructions, todoInstructions, summaryTemplates, sharingInstructions, ignoredEvents, ignoredCalendarEvents, afterCall, todosEnabled, reminderMinutes
     }
 
@@ -369,6 +412,9 @@ public struct Config: Codable, Equatable, Sendable {
     /// What the model is told when it writes a summary with a template (by name): that template's
     /// instructions, or, with none or one that has gone since, the summary instructions.
     public func summaryTask(template name: String?) -> String { summaryTemplate(named: name)?.instructions.trimmed ?? summaryTask }
+
+    /// The saved questions Ask offers: those with a name and a question.
+    public var askQuestionChoices: [SavedQuestion] { askQuestions.filter { !$0.name.trimmed.isEmpty && !$0.question.trimmed.isEmpty } }
 
     /// What the model is told when it collects to-dos: which things count (yours, or Oatcake's own),
     /// then the shape to give them in, which stays Oatcake's.

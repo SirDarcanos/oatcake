@@ -26,7 +26,7 @@ public enum PrepNotes {
 
     /// What an event's prep is kept under: "<uid>@2026-11-05" for the id "<uid>@2026-11-05T14:00:00.000Z"
     /// (the day in your own time zone). Anything that isn't such an id is its own key.
-    static func key(_ event: String?) -> String {
+    public static func key(_ event: String?) -> String {
         guard let event, let at = event.lastIndex(of: "@"), let start = parseISO(String(event[event.index(after: at)...])) else { return event ?? "" }
         let day = gregorian.dateComponents([.year, .month, .day], from: start)
         return "\(event[..<at])@" + String(format: "%04d-%02d-%02d", day.year ?? 0, day.month ?? 0, day.day ?? 0)

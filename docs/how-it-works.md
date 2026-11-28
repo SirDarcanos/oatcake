@@ -108,11 +108,11 @@ type, newest first, with the words marked; one found by its text shows the line 
 marked, and Escape or a click outside closes search. Search keeps its words and results: open it
 again and ↓ goes on to the next. ⌘F finds words on the tab you're reading, marked wherever they are;
 on the transcript, ⌘G and ⇧⌘G step through the lines with every word. After following a link (a
-to-do's, a citation in Ask, a search result, a person's name), ⌘[ goes back to where you were and
-⌘] forward again.
+to-do's, a citation in Ask or in a brief, a search result, a person's name), ⌘[ goes back to where you
+were and ⌘] forward again.
 
 The window's commands are in the menus: File (New Folder, Refresh Calendars, Move to Trash), Edit (Find, Search
-Meetings, Ask About Your Meetings), View (the meeting's tabs, the To-dos page's Open, Done and All,
+Meetings, Ask About Your Meetings, Ask a Saved Question), View (the meeting's tabs, the To-dos page's Open, Done and All,
 and Bigger Text, Smaller Text and Actual Size for what you read and type), Go (Back, Forward,
 Home, To-dos, All Meetings), Meeting (everything in the open meeting's **⋯** menu), Recording
 (Record a Call…, Stop Recording…, Join Call, Show Live Notes, Copy Recording Notice) and Help, which opens these pages. [Keyboard shortcuts](keyboard-shortcuts.md)
@@ -126,7 +126,8 @@ bottom of the window fade rather than slide in, and a transcript or Ask jumps to
 scrolling smoothly to it. With **Increase contrast**, the edges of fields and cards are darker, and
 notices and times get an edge of their own. An error's symbol is an octagon, not the warning's
 triangle, so the two differ in more than colour. VoiceOver reads out each note at the bottom of
-the window (an error's note goes when you press it) and says when an answer in Ask is ready, and
+the window (an error's note goes when you press it) and says when an answer in Ask or a brief on
+Record a call is ready, and
 the menu bar item says the time until the next call, or how long a call has been recorded.
 
 By default, closing the window keeps Oatcake running in the background, checking for calls and
@@ -144,6 +145,19 @@ and its **Join the call** button, the open to-dos from the latest earlier meetin
 that has any (ticking one updates its `todo.md`), and takes prep notes, which open the call's
 notes: type them one at a time or paste a list, which becomes a note per line. They're kept for
 that call until it's recorded (for about 30 days), so you can write them ahead and come back.
+
+When that folder has earlier meetings with a summary, the screen has a **Brief** section too.
+**Write a brief** asks the model on your Mac what was agreed last time and what's still open, in a
+few points each, every point linked to the meeting it comes from. The model gets the summaries and
+to-dos (not the transcripts or your notes) of the latest three meetings that have a summary, looked
+for among the folder's latest eight. A calendar call that goes at the top level, or in a folder
+with no meetings yet, gets the latest meetings with its title instead. A brief is only written
+when you ask for one, and **Write it again** replaces it. It's one piece of text to select and
+copy, and web links in it are shown as text. A link to a meeting opens it, and ⌘[ comes back to
+Record a call. Coming back to the call's screen, the brief, the folder it was written for and your
+prep notes are there; a title you had typed isn't. The brief is kept until the call is recorded,
+however that's started, or you quit Oatcake. It's never saved, and isn't carried into the call's
+notes. Choosing another folder clears it.
 
 If you've set up [summary templates](settings.md#summaries), choose one on **Record a call**.
 For a calendar event, Oatcake suggests the template from the latest saved meeting with the same
@@ -312,8 +326,9 @@ The meeting is a folder in the folder you picked: `2026-11-05 1400 Weekly sync/`
 `summary.md`, `todo.md` (action items, as `- [ ] Task — Owner — due Fri, Oct 30 — [12:34]`),
 `transcript.md`, `notes.md` (your own notes, untouched; prep notes have no time) and
 `meeting.json` (title, times, participants), plus `draft.md` once you've written a
-[draft for sharing](#draft-for-sharing). A long turn in the transcript is broken at a pause
-about every half minute, each part with its own time.
+[draft for sharing](#draft-for-sharing) and `chapters.md` (the call's topics and the time each
+starts, as `- [12:34] Pricing`) for a call of ten minutes or more. A long turn in the transcript
+is broken at a pause about every half minute, each part with its own time.
 
 Saving doesn't involve the summary model: the meeting is written straight away with its transcript
 and notes, and its summary and to-dos are written in the background and appear in the meeting when
@@ -321,6 +336,13 @@ they're ready. Your notes steer what the summary focuses on but aren't copied in
 summary can't be written (the model's download was interrupted, a server of your own that's down),
 the meeting says why in plain words (the raw message is behind Details) and shows **Write summary**
 to try again later.
+
+With the summary, the model is asked for the call's chapters: its main topics, twelve at most,
+each with the time it starts. A time is kept only as the time of a line in the transcript, and a
+topic without one is dropped. They're kept in `chapters.md`, so they're read without the model from
+then on, and can be changed there as Markdown. A call under ten minutes has none, and neither has
+a transcript without times (some imports). If the model's reply for them can't be read, the
+meeting has no chapters; its summary and to-dos are written all the same.
 
 Summaries, to-dos, drafts for sharing and Ask's answers call everyone they/them. The model only
 has a name to go on, and guessed wrong: a man with a name it read as a woman's was "she", and
@@ -341,13 +363,18 @@ arrives, or it's edited in another app), Oatcake doesn't save over it: it shows 
 now and keeps what you typed beside it, as `summary (your version).md` and so on, and says so.
 Everything else that can be done to the meeting is in
 the **⋯** menu at the right of the toolbar, and the same commands are in the Meeting menu and the
-meeting's right-click menu in the list. Those for one tab (**Regenerate Summary**, **Draft for
-Sharing…**) are greyed out on a tab they don't apply to, and in the right-click menu of a meeting
-that isn't open. Copy is named for the tab you're on (**Copy Summary**, **Copy Transcript**,
+meeting's right-click menu in the list. Those for one tab (**Regenerate Summary**, **Change
+Summary…**, **Draft for Sharing…**) are greyed out on a tab they don't apply to, and in the
+right-click menu of a meeting that isn't open. Copy is named for the tab you're on (**Copy Summary**, **Copy Transcript**,
 **Copy My Notes**, **Copy Draft**) and puts that tab (the summary with its
 to-dos, the transcript, your notes or the draft) on the clipboard under the meeting's title and date,
 formatted for Google Docs, Pages or mail and as Markdown for anything that only takes plain text,
 and **Share** sends the same text with Mail, Messages or another app.
+
+A meeting with chapters lists them above its transcript, under **Chapters**: each topic with the
+time it starts. Click one to go to that line of the transcript; with saved audio, the player goes
+to that moment too. A meeting without chapters shows no list. Search, Ask and the
+[MCP server](settings.md#other-apps-local-mcp-server) don't read chapters, and Copy and Share leave them out.
 
 ### Listening to the recording
 
@@ -355,7 +382,9 @@ If a meeting has saved audio, a player sits below its title, with the recording'
 slider or click a time in the rendered transcript to jump to that point in the recording, before or
 after pressing play. Space plays and pauses while no text field has the keyboard, and ⌥← and ⌥→ go
 back and on 15 seconds. If playback is paused, it
-stays paused at the new time. Playback stops when you leave the meeting. For calls recorded in
+stays paused at the new time. In a meeting with chapters, a small mark under the slider shows where
+each one starts; rest the pointer on a mark for its title, and click the chapter in the list above
+the transcript to go there. Playback stops when you leave the meeting. For calls recorded in
 Oatcake, turn on [Keep call audio after saving](settings.md#storage) to make audio available for
 future meetings.
 
@@ -367,7 +396,26 @@ tab and confirm. With [summary templates](settings.md#summaries) set up, Regener
 lists them: the meeting's summary is written with the one you pick, and the meeting keeps it for
 any summary written of it later. Only that part is asked for and replaced, edits and ticks
 included; the rest of the meeting stays as it is. The old one stays until the new one is ready,
-and stays if it fails or is changed somewhere else meanwhile.
+and stays if it fails or is changed somewhere else meanwhile. Regenerate Summary asks for the
+meeting's chapters again too: the new ones take the place of those in `chapters.md`, and if none
+come back, the ones there stay.
+
+### Change a summary by asking
+
+For one change rather than a whole new summary, choose **Change Summary…** from the **⋯** menu on
+the Summary tab, say what should change ("shorter", "add the numbers we agreed") and press
+**Change**. It's there whenever Regenerate Summary is. The model is given the summary as it
+stands, with your edits, and the transcript and your notes, so it can add something that was
+said. It's told to make that change and leave the rest as it is, with the same headings and
+style, and not to list to-dos, which stay as they are. It follows the summary's reasoning switch
+and your jargon, but not your summary instructions or a template: the summary keeps the shape it
+has. A call too long for the model to read whole beside its summary is given as
+[Ask](#5-ask) gives one, the parts of the transcript nearest what you asked for, and Oatcake says
+so when the change arrives.
+
+The summary that's there stays until the changed one is ready, and stays if the request fails or
+the summary is edited meanwhile; the meeting says why, with **Try again**. Edit › Undo (⌘Z) puts
+the old summary back, and Redo the changed one, unless the summary has been edited since.
 
 ### Draft for sharing
 
@@ -452,3 +500,21 @@ not made clickable. Follow-ups continue the same conversation as you move betwee
 Choose **New chat** to start over. **Stop** ends an answer early, and Esc or **Hide** puts the
 chat away. The first question about a call takes longest, while the model reads it; follow-ups
 about the same call are quicker.
+
+**What Ask looks through.** The pop-up beside the Ask field says which other meetings a question
+may draw on: **All meetings** to start with, one folder (**Folder: Clients**) or one person
+(**Person: Jane Doe**). A folder takes in the folders inside it. A person's meetings are the ones
+that list them as a participant, whatever the capitals. The meeting you have open is read first
+whichever you choose; from Home, only the folder's or the person's meetings are searched. The
+folder offered is the open meeting's, or from Home the one the meeting list last showed. The
+people offered are the others in the open meeting, or from Home the twelve people in the most
+meetings. The choice lasts for the conversation, as you move between meetings, and **New chat**
+puts it back to **All meetings**. If nothing is saved in the folder or with the person, a
+question from Home is told so without the model being asked; one about an open meeting is
+answered from that meeting alone.
+
+**Saved questions.** A question you ask often can be kept under a name in
+[Settings › Summaries](settings.md#summaries). Pick one from the bookmark button on the Ask field
+at any time, from **Edit › Ask a Saved Question**, or from a new chat, where yours are listed by
+name above Oatcake's own suggestions. Picking one asks it straight away, about the meeting that's
+open or from Home. **Edit Saved Questions…** in the bookmark's menu opens Settings on them.
