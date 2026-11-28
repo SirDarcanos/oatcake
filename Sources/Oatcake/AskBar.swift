@@ -133,7 +133,8 @@ struct AskBar: View {
             .overlay(alignment: .top) { Divider() }
         }
         .onChange(of: focused) { if focused, !chat.turns.isEmpty { chat.open = true } }
-        .task(id: model.library.diskVersion) {
+        // Counted again when your name changes too: you're the one left out of the list.
+        .task(id: "\(model.library.diskVersion) \(model.config.myName)") {
             if path == nil { homePeople = askPeople(model.library.tree?.allMeetings ?? [], besides: model.config.myName) }
         }
         // Edit › Ask About Your Meetings (⌘L).
@@ -154,7 +155,9 @@ struct AskBar: View {
     private func submit(_ text: String? = nil) {
         let question = (text ?? draft).trimmed
         guard !question.isEmpty, model.ask.running == nil else { return }
-        draft = ""
+        // Only what was typed is cleared by sending it: a saved question or a suggestion can be
+        // chosen part-way through typing another, which stays in the field.
+        if text == nil { draft = "" }
         model.ask.send(question, meeting: path, config: model.config, downloads: model.downloads, meetings: model.library.meetings)
     }
 
