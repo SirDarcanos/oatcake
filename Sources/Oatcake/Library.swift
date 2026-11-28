@@ -250,6 +250,8 @@ final class Library {
     /// Rename speakers…: other names for a saved meeting's speakers, in that meeting only.
     func renameSpeakers(_ path: String, _ renames: [String: String]) {
         attempt { try meetings.renameSpeakers(path, renames, me: config.myName) }
+        // A fingerprint that moved may have left someone with none, who is then forgotten.
+        app.peopleChanged()
         refresh()
     }
 

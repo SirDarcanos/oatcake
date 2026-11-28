@@ -34,6 +34,15 @@ struct PeopleSection: View {
 
     var body: some View {
         Section {
+            Toggle(isOn: Binding(get: { model.config.gravatarPhotos }, set: { on in model.saveConfig(with(model.config) { $0.gravatarPhotos = on }) })) {
+                Text("Show photos from Gravatar")
+                Text("For each person here who has an email address, Oatcake asks gravatar.com for a photo, sending a scrambled form (SHA-256) of the address. Gravatar also sees this Mac’s internet address and when it asked. Turned off, nothing is sent and the photos already fetched are deleted.")
+            }
+        } footer: {
+            Text("Oatcake keeps someone’s email address when you confirm their voice on a call whose calendar invite lists them under that name. It stays on this Mac and is shown under their name; the ⋯ menu beside them removes it.")
+                .settingsHint()
+        }
+        Section {
             if voices.isEmpty {
                 Text("Nobody yet. Names you confirm in Who’s who are remembered here.").settingsHint()
             }
@@ -67,6 +76,17 @@ struct PeopleSection: View {
                             .help("Make \(voice.name) and someone else here one person, under the name you pick")
                         }
                         Button("Forget…") { forgetting = voice }
+                        if voice.email != nil {
+                            Menu {
+                                Button("Remove Email") { change { try removeVoiceEmail(voice.name) } }
+                            } label: {
+                                Image(systemName: "ellipsis").accessibilityLabel("More")
+                            }
+                            .menuIndicator(.hidden)
+                            .fixedSize()
+                            .accessibilityLabel("More for \(voice.name)")
+                            .help("Remove \(voice.name)’s email address")
+                        }
                     }
                 } label: {
                     Text(voice.name)
@@ -131,11 +151,15 @@ struct PeopleSection: View {
             self.error = error.localizedDescription
         }
         load()
+        // Someone forgotten, or an email address removed or moved to another name: their photo goes or moves too.
+        model.photos.refresh()
     }
 
     private func detail(_ voice: KnownVoice) -> String {
-        if voice.calls == 0 { return "Recognised again after the next call you save with them" }
+        // Their email address, when a calendar invite has given one, on a line of its own under the name.
+        let email = voice.email.map { $0 + "\n" } ?? ""
+        if voice.calls == 0 { return email + "Recognised again after the next call you save with them" }
         let calls = "From \(voice.calls) call\(voice.calls == 1 ? "" : "s")"
-        return voice.lastSaved.map { "\(calls) · last \(compactDate($0))" } ?? calls
+        return email + (voice.lastSaved.map { "\(calls) · last \(compactDate($0))" } ?? calls)
     }
 }

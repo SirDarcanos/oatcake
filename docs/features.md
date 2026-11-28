@@ -83,6 +83,10 @@ Everything Oatcake does today, with a link to where each is described. Planned w
   names or make two speakers one. [Rename People](how-it-works.md#rename-people)
 - People Oatcake recognises listed in Settings, to rename, merge or forget, or to choose their
   colour. [People](settings.md#people)
+- The email address a calendar invite has for someone, kept with their voice once you've confirmed
+  it's them, and their photo from Gravatar in place of the letter avatar if you turn that on (it's
+  off to start with: it sends a scrambled form of each address to gravatar.com).
+  [People](settings.md#people)
 
 ## Summaries and to-dos
 

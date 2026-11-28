@@ -82,6 +82,8 @@ struct AppServices {
     var select: @MainActor (Selection?) -> Void = { _ in }
     /// Back from a screen that's done with: to the meeting that was open, or the meeting list.
     var showFolder: @MainActor () -> Void = {}
+    /// The people Oatcake recognises may have changed (a call saved, a speaker renamed): their photos are looked at again.
+    var peopleChanged: @MainActor () -> Void = {}
 }
 
 @MainActor @Observable
@@ -166,6 +168,8 @@ final class AppModel {
     let updater = Updater()
     let ask = AskChat()
     let briefs = CallBriefs()
+    /// Photos from Gravatar for the people Oatcake recognises, for Avatar: empty unless Settings › People has them on.
+    let photos = PersonPhotos()
     /// Turning off "Let other apps read my meetings" couldn't be saved, so apps can still read them.
     private(set) var mcpOffNotSaved = false
     /// Why the settings couldn't be read at launch, until it has been shown.
@@ -205,7 +209,9 @@ final class AppModel {
                               showWindow: { [unowned self] in self.showWindow() },
                               selection: { [unowned self] in self.selection },
                               select: { [unowned self] in self.selection = $0 },
-                              showFolder: { [unowned self] in self.backToMeetings() })
+                              showFolder: { [unowned self] in self.backToMeetings() },
+                              peopleChanged: { [unowned self] in self.photos.refresh() })
+        photos.config = { [unowned self] in self.config }
         library.app = app
         recording.app = app
         jobs.app = app
@@ -279,6 +285,8 @@ final class AppModel {
         jobs.unchecked = Recordings.unchecked()
         // Where Oatcake was is put back once that read is in (restorePlace).
         refresh()
+        // With the switch off (as it starts), this asks nothing and clears away any photos left on disk.
+        photos.refresh()
         calendar.start()
         timers.append(Timer.common(every: 30) { _ in
             Task { @MainActor in
@@ -286,6 +294,7 @@ final class AppModel {
                 self.library.countTodosIfNewDay()
                 self.calendar.checkReminders()
                 self.recording.updateMenuBar()
+                self.photos.refreshIfStale()
                 // The language model gives its memory back after ten minutes with nothing to write.
                 await ModelServer.shared.stopIfIdle(for: 600)
             }
@@ -618,9 +627,12 @@ final class AppModel {
         saved.mcpApprovedRoot = mcpChanged
             ? (saved.mcpEnabled ? try? MCPServer.RootIdentity.approve(saved.meetingsRoot) : nil)
             : config.mcpApprovedRoot
+        let photosChanged = saved.gravatarPhotos != config.gravatarPhotos
         config = saved
         persistSettings(disablingMCP: mcpChanged && !saved.mcpEnabled)
         recording.settingsChanged(saved)
+        // Turned on: Gravatar is asked. Turned off: whatever is still being asked is stopped, and the photos are deleted.
+        if photosChanged { photos.refresh() }
         // To-dos turned off while their page is open: back to the meetings.
         if !saved.todosEnabled, selection == .todos { openFolder(folder) }
     }

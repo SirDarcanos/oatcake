@@ -216,6 +216,62 @@ import Testing
         #expect(Array(Voiceprints.load(voiceprints).people.keys) == ["Jane Doe"])
     }
 
+    /// A voice confirmed under the name the invite has for someone gives that person the invite's
+    /// address: whatever the case and spaces, never for a name nobody checked, for you, or for someone
+    /// who isn't on the invite. It's kept in voiceprints.json and not in the meeting.
+    @Test func emailsComeFromTheInvite() throws {
+        let tmp = FileManager.default.temporaryDirectory.appendingPathComponent("oatcake-save-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: tmp) }
+        let root = tmp.appendingPathComponent("Meetings"), voiceprints = tmp.appendingPathComponent("voiceprints.json")
+        var config = Config.defaults()
+        config.myName = "John Doe"
+        config.outputDir = root.path
+        let speaker = { (id: String, seconds: Double, embedding: [Float]) in SpeakerInfo(id: id, seconds: seconds, embedding: embedding, suggestion: nil, quotes: []) }
+        func recording(_ id: String, invite: [String: String]?) throws -> Recording {
+            let dir = tmp.appendingPathComponent(id)
+            try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+            let analysis = Analysis(title: "Planning", startedAt: "2026-11-10T14:00:00.000Z", endedAt: "2026-11-10T14:25:00.000Z",
+                                    lines: [Line(speaker: me, start: 1, end: 2, text: "Shall we start?"), Line(speaker: "A", start: 10, end: 12, text: "Yes.")],
+                                    speakers: [speaker("A", 300, [1, 0]), speaker("B", 60, [0, 1]), speaker("C", 50, [1, 1]), speaker("D", 45, [0, 0]),
+                                               speaker("E", 40, [1, 0]), speaker("F", 10, [0, 1])],
+                                    echoLinesRemoved: 0, me: nil, warnings: [], embeddingModel: voiceprintModel)
+            try encodeJSON(analysis).write(to: dir.appendingPathComponent("analysis.json"), atomically: true, encoding: .utf8)
+            return Recording(id: id, dir: dir, title: "Planning", folder: "", attendees: invite.map { Array($0.keys) }, attendeeEmails: invite,
+                             startedAt: Date(), state: .processed)
+        }
+        let emails = { Dictionary(uniqueKeysWithValues: knownVoices(voiceprints).map { ($0.name, $0.email) }) }
+        let invite = ["Jane Doe ": " Jane.Doe@example.com", "Joe Bloggs": "Boardroom", "John Doe": "john.doe@example.com",
+                      "Richard Roe": "richard.roe@example.com", "John Smith": "john.smith@example.com"]
+        // A is Jane (typed in lower case), B has no real address on the invite, C isn't on it, D is
+        // several people, E was given your own name, and F said too little to be remembered at all.
+        let decisions: [String: Decision] = ["A": .name("jane doe"), "B": .name("Joe Bloggs"), "C": .name("Jane Smith"), "D": .mixed,
+                                             "E": .name("John Doe"), "F": .name("Richard Roe")]
+
+        // Saved without checking who's who: nobody is remembered, and no address is kept.
+        let first = try recording("2026-11-10T14-00-00-000Z", invite: invite)
+        try saveMeeting(config, first, decisions: decisions, folder: "", unchecked: true, voiceprints: voiceprints)
+        #expect(emails().isEmpty)
+
+        let saved = try saveMeeting(config, first, decisions: decisions, folder: "", voiceprints: voiceprints)
+        #expect(emails() == ["jane doe": "Jane.Doe@example.com", "Joe Bloggs": nil, "Jane Smith": nil, "John Doe": nil])
+        // Nothing of an address is in the meeting.
+        let out = root.appendingPathComponent(saved)
+        for name in try FileManager.default.contentsOfDirectory(atPath: out.path) {
+            #expect(!readText(out.appendingPathComponent(name)).lowercased().contains("example.com"), "\(name) has an email address in it")
+        }
+
+        // A later call with no invite, or one that doesn't list them, leaves the address alone.
+        try saveMeeting(config, try recording("2026-11-11T14-00-00-000Z", invite: nil), decisions: decisions, folder: "", voiceprints: voiceprints)
+        try saveMeeting(config, try recording("2026-11-12T14-00-00-000Z", invite: ["Jane Smith": ""]), decisions: decisions, folder: "", voiceprints: voiceprints)
+        #expect(emails()["jane doe"] == "Jane.Doe@example.com" && emails()["Jane Smith"] == .some(nil))
+        // One that has another address for them: the newer one replaces it, once it has been checked.
+        let later = try recording("2026-11-13T14-00-00-000Z", invite: ["Jane Doe": "jane@example.org", "Jane Smith": "jane.smith@example.com"])
+        try saveMeeting(config, later, decisions: decisions, folder: "", unchecked: true, voiceprints: voiceprints)
+        #expect(emails()["jane doe"] == "Jane.Doe@example.com")
+        try saveMeeting(config, later, decisions: decisions, folder: "", voiceprints: voiceprints)
+        #expect(emails() == ["jane doe": "jane@example.org", "Joe Bloggs": nil, "Jane Smith": "jane.smith@example.com", "John Doe": nil])
+    }
+
     /// What review decided for each voice is what's saved: merged into another, several people, or left out.
     @Test func mergedMixedAndIgnoredVoices() throws {
         let tmp = FileManager.default.temporaryDirectory.appendingPathComponent("oatcake-save-\(UUID().uuidString)")

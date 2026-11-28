@@ -2,8 +2,11 @@
 
 A Mac app that records a call, transcribes it on this Mac, tells the other voices apart,
 lets you check who said what, and writes a summary built around the notes you took
-during the call. The speech models and the language model run on your Mac, so nothing from a call
-leaves it, unless you point Oatcake at a model server of your own on your network.
+during the call. The speech models and the language model run on your Mac, so a call's audio,
+transcript and summary never leave it, unless you point Oatcake at a model server of your own on
+your network. One thing about the people you've named can, and only if you turn it on: with
+[photos from Gravatar](docs/settings.md#people) switched on, a scrambled form (SHA-256) of each
+person's email address is sent to gravatar.com to ask for their photo.
 
 ## What it does
 

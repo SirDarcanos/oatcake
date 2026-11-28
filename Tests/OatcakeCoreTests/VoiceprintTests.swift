@@ -47,6 +47,66 @@ import Testing
         #expect(knownVoices(file).map(\.name) == ["Jane"] && readText(kept) == "{ not what it should be")
     }
 
+    /// Rename People in a saved meeting moves that call's fingerprint to the new name. When the name
+    /// is only spelt out and it was their one fingerprint, their address goes with it; when the new
+    /// name is someone else, it doesn't.
+    @Test func emailFollowsANameSpeltOut() throws {
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent("voiceprints-\(UUID().uuidString).json")
+        defer { try? FileManager.default.removeItem(at: file) }
+        let sample = { (call: String) in Voiceprints.Sample(embedding: [1, 0], call: call, at: "2026-11-01T10:00:00.000Z") }
+        try Voiceprints(model: voiceprintModel, people: [
+            "Jane": .init(samples: [sample("a")], email: "jane.doe@example.com"),
+            "Joe": .init(samples: [sample("a")], email: "joe.bloggs@example.com"),
+        ]).save(file)
+        try moveCallVoiceprints(call: "a", renames: ["Jane": "Jane Doe", "Joe": "Richard Roe"], me: "John Smith", file: file)
+        let emails = Dictionary(uniqueKeysWithValues: knownVoices(file).map { ($0.name, $0.email) })
+        #expect(emails == ["Jane Doe": "jane.doe@example.com", "Richard Roe": nil])
+    }
+
+    /// An email address stays with its person: through a rename, into someone who has none when two
+    /// are merged, and away with them when they're forgotten. Remove Email takes only the address.
+    @Test func emailsStayWithThePerson() throws {
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent("voiceprints-\(UUID().uuidString).json")
+        defer { try? FileManager.default.removeItem(at: file) }
+        let sample = { (call: String) in Voiceprints.Sample(embedding: [1, 0], call: call, at: "2026-11-01T10:00:00.000Z") }
+        try Voiceprints(model: voiceprintModel, people: [
+            "Jane": .init(samples: [sample("a")], email: "jane.doe@example.com"),
+            "John Smith": .init(samples: [sample("b")], email: "john.smith@example.com"),
+            "Joe Bloggs": .init(samples: [sample("c")]),
+            "Richard Roe": .init(samples: [sample("d")], email: "richard.roe@example.com"),
+        ]).save(file)
+        let emails = { Dictionary(uniqueKeysWithValues: knownVoices(file).map { ($0.name, $0.email) }) }
+
+        try renameVoice("Jane", to: "Jane Doe", file: file)
+        #expect(emails() == ["Jane Doe": "jane.doe@example.com", "John Smith": "john.smith@example.com", "Joe Bloggs": nil, "Richard Roe": "richard.roe@example.com"])
+        // Merged into someone with an address of their own: theirs stays. Into someone with none: it comes along.
+        try mergeVoice("Jane Doe", into: "John Smith", file: file)
+        try mergeVoice("Richard Roe", into: "Joe Bloggs", file: file)
+        #expect(emails() == ["John Smith": "john.smith@example.com", "Joe Bloggs": "richard.roe@example.com"])
+
+        // Only someone Oatcake recognises is given an address, and a newer one takes the older one's place.
+        try addVoiceEmails(["John Smith": "john@example.org", "Jane Smith": "jane.smith@example.com"], file: file)
+        #expect(emails() == ["John Smith": "john@example.org", "Joe Bloggs": "richard.roe@example.com"])
+        let before = readText(file)
+        try addVoiceEmails(["John Smith": "john@example.org"], file: file)
+        try addVoiceEmails([:], file: file)
+        #expect(readText(file) == before)
+
+        try removeVoiceEmail("John Smith", file: file)
+        try removeVoiceEmail("Nobody", file: file)
+        #expect(emails() == ["John Smith": nil, "Joe Bloggs": "richard.roe@example.com"])
+        #expect(Set(Voiceprints.load(file).people["John Smith"]?.samples.map(\.call) ?? []) == ["a", "b"])
+        try forgetVoice("Joe Bloggs", file: file)
+        #expect(emails() == ["John Smith": nil] && !readText(file).contains("@"))
+
+        // A file written before addresses were kept reads as it always did, and one from another
+        // fingerprint model keeps its addresses with its names.
+        try #"{"model":"wespeaker-v2","people":{"Jane Doe":{"samples":[]}}}"#.write(to: file, atomically: true, encoding: .utf8)
+        #expect(knownVoices(file) == [KnownVoice(name: "Jane Doe", calls: 0, lastSaved: nil, email: nil)])
+        try #"{"model":"campplus","people":{"Jane Doe":{"samples":[],"email":"jane.doe@example.com"}}}"#.write(to: file, atomically: true, encoding: .utf8)
+        #expect(knownVoices(file).map(\.email) == ["jane.doe@example.com"])
+    }
+
     /// A voice is recognised only when it's clearly one person: close enough, and clear of the next closest.
     @Test func matchesOnlyWhenSure() {
         // Made-up fingerprints of length one: the score is the cosine between them.

@@ -142,6 +142,24 @@ time it sees it, so a colour you choose is kept for the full name, and two peopl
 have different ones. **Use the colour Oatcake gave them** goes back to that. Renaming someone takes
 their chosen colour with them, and so does merging them into someone who hasn't one.
 
+Someone's email address is under their name once Oatcake has one for them: it comes from a
+calendar invite, when you confirm their voice in [Who's who](how-it-works.md#3-review-whos-who)
+under the name the invite has for them, and a later invite with a different address replaces it.
+It's kept with their fingerprints in `voiceprints.json`, and never in a meeting. Renaming someone
+keeps it; merging keeps the address of the person merged into, or takes the other's if they have
+none; **Forget…** removes it with everything else. **Remove Email**, in the **⋯** menu beside
+them, removes just the address (the next call whose invite lists them gives it back).
+
+- **Show photos from Gravatar** (off to start with): shows a person's photo in place of the
+  coloured circle and initial, everywhere their avatar is drawn, when they have an email address
+  and a photo on [Gravatar](https://gravatar.com). For each person here who has an email address,
+  Oatcake asks gravatar.com for a photo, sending a scrambled form (SHA-256) of the address;
+  Gravatar also sees this Mac's internet address and when it asked. Photos are kept on this Mac
+  and asked about again every 30 days, and so is "no photo", so the same address isn't asked about
+  each time. People on an invite whom Oatcake doesn't recognise by voice aren't looked up. Turned
+  off, nothing is sent and the photos already fetched are deleted. [Security](security.md) says
+  exactly what's sent and kept. Copied and shared text never includes a photo.
+
 ## Models
 
 - **Speech to text:** Parakeet English; Bark English, which leaves out "um", false starts and

@@ -198,12 +198,15 @@ import Testing
         changed.mcpApprovedRoot = try MCPServer.RootIdentity.approve(dir)
         changed.ignoredCalendarEvents = [IgnoredEvent(id: "e", series: true, title: "Weekly sync", start: nil, end: nil)]
         changed.reminderMinutes = [10, 1]
+        changed.gravatarPhotos = true
 
         let defaults = Mirror(reflecting: Config.defaults()).children.map { "\($0.value)" }
         for (setting, value) in zip(Mirror(reflecting: changed).children, defaults) {
             #expect("\(setting.value)" != value, "\(setting.label ?? "A setting") isn't changed from its default here: add it to this test")
         }
         #expect(try JSONDecoder().decode(Config.self, from: Data(encodeJSON(changed).utf8)) == changed)
+        // Photos from Gravatar are off until they're turned on, whatever the file was written by.
+        #expect(try !JSONDecoder().decode(Config.self, from: Data("{}".utf8)).gravatarPhotos && !Config.defaults().gravatarPhotos)
         // Reminder times as Settings offers them: one at least, each from a minute to an hour before, each once.
         let reminders = { (json: String) in try JSONDecoder().decode(Config.self, from: Data(json.utf8)).reminderMinutes }
         #expect(try reminders(#"{"reminderMinutes":[]}"#) == [5] && reminders(#"{"reminderMinutes":"soon"}"#) == [5])
