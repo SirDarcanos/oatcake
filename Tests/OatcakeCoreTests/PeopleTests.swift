@@ -72,6 +72,38 @@ import Testing
         #expect(!owns("Jane Doe", todoOwnedBy: "Jane", myName: "John Doe") && !owns("Jane", todoOwnedBy: "Jane Doe", myName: "John Doe"))
     }
 
+    /// A note in brackets after a name isn't part of it: the meeting's header leaves it out, and the
+    /// person it links to is the one the name without it names.
+    @Test func aNoteInBracketsAfterANameIsSetAside() throws {
+        #expect(plainName("Jane Doe (Acme)") == "Jane Doe" && plainName(" Jane Doe  (Acme, London) ") == "Jane Doe")
+        #expect(plainName("Jane Doe") == "Jane Doe")
+        // Only at the end, and a name that's nothing else keeps it.
+        #expect(plainName("Jane (JD) Doe") == "Jane (JD) Doe" && plainName("(guest)") == "(guest)")
+        #expect(personKey("Jane Doe (Acme)") == personKey("jane doe") && personKey("Jane Doe (Acme)") == personKey("Jane Doe (Globex)"))
+        // Brackets are all that's set aside: another spelling is still another person.
+        #expect(personKey("John (Acme)") != personKey("John Smith (Acme)"))
+
+        let folder = TestMeetings()
+        defer { folder.remove() }
+        try folder.write("2026-11-19 1000 Pitch", .todo, "- [ ] Send the quote — Jane Doe (Acme)\n- [ ] Read the brief — Jane\n",
+                         meta: #"{"title":"Pitch","startedAt":"2026-11-19T10:00:00.000Z","participants":["John Doe","Jane Doe (Acme)"]}"#)
+        try folder.write("2026-11-12 0900 Catch-up", .todo, "- [x] Share the notes — Jane Doe\n",
+                         meta: #"{"title":"Catch-up","startedAt":"2026-11-12T09:00:00.000Z","participants":["John Doe","Jane Doe"]}"#)
+        let meetings = Meetings(root: folder.root)
+        let tree = meetings.tree(), items = allTodoItems(meetings.allTodos(in: tree))
+        // The header's "Jane Doe" and a to-do's "Jane Doe (Acme)" open the one page, with both meetings and both to-dos.
+        let page = personPage("Jane Doe", in: tree, items: items, myName: "John Doe")
+        #expect(page.meetings.map(\.path) == ["2026-11-19 1000 Pitch", "2026-11-12 0900 Catch-up"])
+        #expect(page.open.map(\.todo.text) == ["Send the quote"] && page.done.map(\.todo.text) == ["Share the notes"])
+        #expect(personPage("Jane Doe (Acme)", in: tree, items: items, myName: "John Doe") == page)
+        // Named without the note, though the newest meeting writes it.
+        #expect(page.name == "Jane Doe")
+        #expect(owns("Jane Doe", todoOwnedBy: "Jane Doe (Acme)", myName: "John Doe") && owns("Jane Doe (Acme)", todoOwnedBy: "jane doe", myName: "John Doe"))
+        #expect(!owns("Jane Doe (Acme)", todoOwnedBy: "Jane", myName: "John Doe"))
+        // Your own name with a note after it is still you.
+        #expect(owns("John Doe (me)", todoOwnedBy: "John", myName: "John Doe"))
+    }
+
     /// Your own page has the to-dos the To-dos page lists under Mine: your first name alone counts for you.
     @Test func yourOwnNameHasAPage() throws {
         let (folder, tree, items) = try library()

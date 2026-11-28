@@ -409,13 +409,13 @@ struct MeetingView: View {
                     }
                     Text(when.joined(separator: " · ")).foregroundStyle(.secondary).padding(.top, 8)
                     if !others.isEmpty {
-                        // Each of them opens that person's page.
+                        // Each of them opens that person's page: the page of the name as it's written here.
                         FlowLayout(spacing: 6) {
                             Text("With").foregroundStyle(.secondary).frame(minHeight: 24)
                             ForEach(others, id: \.self) { name in
-                                PersonLink(name: name, boxed: true) {
+                                PersonLink(name: plainName(name), boxed: true) {
                                     Avatar(name: name, size: 20)
-                                    Text(withoutBrackets(name)).lineLimit(1)
+                                    Text(plainName(name)).lineLimit(1)
                                 }
                             }
                         }
@@ -495,7 +495,7 @@ struct MeetingView: View {
 
     /// Under the title, and in what Copy and Share take: when it was, how long, and who with.
     var metaLine: String {
-        (when + (others.isEmpty ? [] : ["with \(others.map(withoutBrackets).joined(separator: ", "))"])).joined(separator: " · ")
+        (when + (others.isEmpty ? [] : ["with \(others.map(plainName).joined(separator: ", "))"])).joined(separator: " · ")
     }
 
     /// The meeting's day, time and length.
@@ -512,11 +512,6 @@ struct MeetingView: View {
         var names: [String] = []
         for name in meta.participants ?? [] where name != model.config.myName && !names.contains(name) { names.append(name) }
         return names
-    }
-
-    /// A name as the header writes it: without what's in brackets after it ("Jane Doe (Acme)").
-    private func withoutBrackets(_ name: String) -> String {
-        name.replacingOccurrences(of: #"\s*\(.*\)$"#, with: "", options: .regularExpression)
     }
 
     /// Saved straight after the call, without anyone checking who's who (Settings › General › After a call).

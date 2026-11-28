@@ -85,7 +85,8 @@ someone's name or avatar under a meeting's title, a to-do's owner on Home or the
 **Show meetings** in Settings › People to see their page; ⌘[ goes back to where you were. The page
 is made from what the Meetings folder already says (each meeting's people in `meeting.json`, each
 to-do's owner): nothing about anyone is looked up anywhere. Names match whatever their capitals,
-but "John" and "John Smith" are two people until one is put right, with
+and a note in brackets after one is set aside, as it is under a meeting's title ("Jane Doe (Acme)"
+is Jane Doe). Otherwise "John" and "John Smith" are two people until one is put right, with
 [Rename People](#rename-people) in a meeting. Your own page also has the to-dos under your first
 name alone, as **Mine** has on the To-dos page. A label that isn't one person ("Voice 2") has no
 page.

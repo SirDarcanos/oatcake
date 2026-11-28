@@ -115,13 +115,15 @@ struct PersonLink<Label: View>: View {
             .padding(.trailing, boxed ? 9 : 0)
             .alignmentGuide(.top) { $0[.top] }
             .frame(minHeight: 24)
-        if isAPerson(name) {
+        // Whose page it is: their name without a note in brackets after it.
+        let person = plainName(name)
+        if isAPerson(person) {
             let what = model.config.todosEnabled ? "meetings and to-dos" : "meetings"
-            Button { model.openPerson(name) } label: {
+            Button { model.openPerson(person) } label: {
                 shown.background { if boxed { Capsule().fill(Color.fill) } }.contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .help(personKey(name) == personKey(model.config.myName) ? "Show your \(what)" : "Show \(name)’s \(what)")
+            .help(personKey(person) == personKey(model.config.myName) ? "Show your \(what)" : "Show \(person)’s \(what)")
         } else {
             shown
         }

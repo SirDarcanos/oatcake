@@ -709,11 +709,13 @@ final class AppModel {
     }
 
     /// Follows a person's name or avatar (in a meeting, on a to-do, in Settings › People) to their
-    /// page, in the main window, which comes forward. Back (⌘[) returns to where you were.
+    /// page, in the main window, which comes forward. Back (⌘[) returns to where you were. The page
+    /// is kept by their name without a note in brackets after it, so "Jane Doe (Acme)" and "Jane Doe"
+    /// are one place to go back to, as they're one page.
     func openPerson(_ name: String) {
         guard !name.trimmed.isEmpty else { return }
         showWindow()
-        leave(for: .person(name.trimmed))
+        leave(for: .person(plainName(name)))
     }
 
     /// To another screen, which Back (and New recording's Cancel) comes back from.
