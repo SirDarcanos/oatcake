@@ -75,6 +75,23 @@ func runningPid(in file: URL, program name: String) -> pid_t? {
     return pid
 }
 
+/**
+ * Looks every `interval` seconds at who this process's parent is, and calls `gone` once it isn't
+ * `parent` any more: a helper whose Oatcake has quit or crashed is launchd's child from then on.
+ * The look is made on a background queue, so it goes on while the helper works. It's here, and not
+ * written out in the helper's main.swift, because a closure written at the top level there belongs
+ * to the main thread, and Swift stops the process when one is run anywhere else: that ended every
+ * analysis a second after it began. Keep what's returned for as long as the watch should last.
+ */
+public func whenParentChanges(from parent: pid_t = getppid(), every interval: TimeInterval = 1,
+                              _ gone: @escaping @Sendable () -> Void) -> DispatchSourceTimer {
+    let timer = DispatchSource.makeTimerSource(queue: .global(qos: .utility))
+    timer.schedule(deadline: .now() + interval, repeating: interval)
+    timer.setEventHandler { if getppid() != parent { gone() } }
+    timer.resume()
+    return timer
+}
+
 /// What Oatcake's own program is run with to be one of its helpers rather than the app (the menu
 /// bar's is MenuBarLink.flag). Each is followed by the recording's folder.
 public enum HelperMode {

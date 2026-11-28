@@ -16,6 +16,24 @@ import Testing
         #expect(ShellEnvironment.childEnvironment()["PATH"] == ProcessInfo.processInfo.environment["PATH"])
     }
 
+    /// A helper notices that its Oatcake has gone, from a background queue, and isn't stopped for
+    /// looking from there. While its parent is still its parent, nothing is said.
+    @Test func helperNoticesItsParentGoing() async {
+        let said = Locked(false)
+        let same = whenParentChanges(every: 0.02) { said.value = true }
+        // No process has this parent, so every look finds it changed.
+        let looks = Locked(0)
+        let gone = whenParentChanges(from: -1, every: 0.02) { looks.value += 1 }
+        // Several looks, so the watch on the real parent has looked several times too. A watch that
+        // never looks fails this, where waiting on it for ever would hang the whole run.
+        let giveUp = Date().addingTimeInterval(10)
+        while looks.value < 5, Date() < giveUp { try? await Task.sleep(for: .milliseconds(20)) }
+        gone.cancel()
+        same.cancel()
+        #expect(looks.value >= 5)
+        #expect(!said.value)
+    }
+
     /// The system's tools are run with their output read, their failures said, and a limit on how long they get.
     @Test func runsTools() throws {
         #expect(try runCapturing("/bin/echo", ["hello"]) == "hello\n")
