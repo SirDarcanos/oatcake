@@ -14,7 +14,7 @@ describes the menus.
 | ⌘R | Refresh calendars | File › Refresh Calendars |
 | ⌥⌘F | Search every meeting | Edit › Search Meetings |
 | ⌘L | Ask about your meetings, on Home or in a meeting | Edit › Ask About Your Meetings |
-| ⌘[ and ⌘] | Back and Forward, after following a to-do's link, a citation in Ask, a search result or a link in a summary | Go › Back, Go › Forward |
+| ⌘[ and ⌘] | Back and Forward, after following a to-do's link, a citation in Ask, a search result, a link in a summary or a person's name | Go › Back, Go › Forward |
 | ⌘+, ⌘- and ⌘0 | Bigger text, smaller text and actual size | View |
 | ⌃⌘S | Hide or show the sidebar | View › Hide Sidebar |
 | ⌘Z | Put back what was just moved to the Trash, or untick the to-do just ticked | Edit › Undo |

@@ -132,6 +132,10 @@ first; renaming to a name that's already there does the same. **Forget…** stop
 them. Meetings already saved keep the names they were saved with (to change
 one meeting's, use [Rename People](how-it-works.md#rename-people)).
 
+**Show meetings** brings the main window forward on that person's
+[page](how-it-works.md#the-window): the meetings saved with that name, and the to-dos they own.
+Meetings saved under another spelling of the name aren't on it.
+
 Click someone's avatar to choose their colour from the palette's twelve: it's theirs everywhere,
 in avatars and in names in transcripts. Oatcake otherwise gives each first name a colour the first
 time it sees it, so a colour you choose is kept for the full name, and two people called Jane can
