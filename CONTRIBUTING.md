@@ -6,8 +6,8 @@ their recordings, notes and voices safe and on their Mac, and then on whether it
 ## Before you start
 
 For anything bigger than a small fix, open an issue first and say what you'd like to change, so we
-can agree on the approach before you spend time on it. [What's next](docs/whats-next.md) lists what
-we'd like to add.
+can agree on the approach before you spend time on it. The
+[issues labelled enhancement](https://github.com/a8cteam51/oatcake/issues?q=is%3Aissue%20state%3Aopen%20label%3Aenhancement) are what we'd like to add.
 
 ## Setting up
 

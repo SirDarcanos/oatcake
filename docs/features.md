@@ -1,7 +1,7 @@
 # Features
 
-Everything Oatcake does today, with a link to where each is described. Planned work is in
-[What's next](whats-next.md).
+Everything Oatcake does today, with a link to where each is described. Planned work is in the
+[issues](https://github.com/a8cteam51/oatcake/issues?q=is%3Aissue%20state%3Aopen%20label%3Aenhancement).
 
 ## Recording
 
