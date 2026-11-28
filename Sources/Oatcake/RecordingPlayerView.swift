@@ -92,20 +92,24 @@ struct RecordingPlayerView: View {
     }
 
     /// How wide the slider's knob is. Its middle stops half of this short of each end of the slider,
-    /// so that's where the recording's start and end are along it.
-    private static let knobWidth: CGFloat = {
+    /// so that's where the recording's start and end are along it. Asked of AppKit once the marks are
+    /// on screen, never while the view is being worked out: making a slider there starts a second
+    /// update inside the first, which SwiftUI stops the app for. Until then, a small slider's usual knob.
+    @ViewState private var knobWidth: CGFloat = 16
+
+    @MainActor private static func measuredKnobWidth() -> CGFloat {
         let slider = NSSlider()
         slider.controlSize = .small
         return slider.knobThickness
-    }()
+    }
 
     /// A small mark where each chapter starts, with its title to hover for. The marks hang just
     /// under the slider, not on it, so none is in the way of a click or a drag there. VoiceOver
     /// has the chapters as the list on the Transcript tab.
     private var chapterMarks: some View {
         GeometryReader { slider in
-            let inset = Self.knobWidth / 2
-            let travel = max(0, slider.size.width - Self.knobWidth)
+            let inset = knobWidth / 2
+            let travel = max(0, slider.size.width - knobWidth)
             // Known by their place as text, not as a number: the meeting's page finds a line of the
             // transcript to scroll to by its number, and a mark mustn't answer to it.
             ForEach(Array(zip(chapters.indices.map { "mark \($0)" }, chapters)), id: \.0) { _, chapter in
@@ -119,6 +123,7 @@ struct RecordingPlayerView: View {
             }
         }
         .accessibilityHidden(true)
+        .task { knobWidth = Self.measuredKnobWidth() }
     }
 
     private func message(for failure: RecordingPlayback.Failure) -> some View {
