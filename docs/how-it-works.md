@@ -325,9 +325,9 @@ arrives, or it's edited in another app), Oatcake doesn't save over it: it shows 
 now and keeps what you typed beside it, as `summary (your version).md` and so on, and says so.
 Everything else that can be done to the meeting is in
 the **⋯** menu at the right of the toolbar, and the same commands are in the Meeting menu and the
-meeting's right-click menu in the list. Those for one tab (**Regenerate Summary**, **Draft for
-Sharing…**) are greyed out on a tab they don't apply to, and in the right-click menu of a meeting
-that isn't open. Copy is named for the tab you're on (**Copy Summary**, **Copy Transcript**,
+meeting's right-click menu in the list. Those for one tab (**Regenerate Summary**, **Change
+Summary…**, **Draft for Sharing…**) are greyed out on a tab they don't apply to, and in the
+right-click menu of a meeting that isn't open. Copy is named for the tab you're on (**Copy Summary**, **Copy Transcript**,
 **Copy My Notes**, **Copy Draft**) and puts that tab (the summary with its
 to-dos, the transcript, your notes or the draft) on the clipboard under the meeting's title and date,
 formatted for Google Docs, Pages or mail and as Markdown for anything that only takes plain text,
@@ -352,6 +352,23 @@ lists them: the meeting's summary is written with the one you pick, and the meet
 any summary written of it later. Only that part is asked for and replaced, edits and ticks
 included; the rest of the meeting stays as it is. The old one stays until the new one is ready,
 and stays if it fails or is changed somewhere else meanwhile.
+
+### Change a summary by asking
+
+For one change rather than a whole new summary, choose **Change Summary…** from the **⋯** menu on
+the Summary tab, say what should change ("shorter", "add the numbers we agreed") and press
+**Change**. It's there whenever Regenerate Summary is. The model is given the summary as it
+stands, with your edits, and the transcript and your notes, so it can add something that was
+said. It's told to make that change and leave the rest as it is, with the same headings and
+style, and not to list to-dos, which stay as they are. It follows the summary's reasoning switch
+and your jargon, but not your summary instructions or a template: the summary keeps the shape it
+has. A call too long for the model to read whole beside its summary is given as
+[Ask](#5-ask) gives one, the parts of the transcript nearest what you asked for, and Oatcake says
+so when the change arrives.
+
+The summary that's there stays until the changed one is ready, and stays if the request fails or
+the summary is edited meanwhile; the meeting says why, with **Try again**. Edit › Undo (⌘Z) puts
+the old summary back, and Redo the changed one, unless the summary has been edited since.
 
 ### Draft for sharing
 

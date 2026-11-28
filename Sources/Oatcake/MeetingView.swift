@@ -65,6 +65,7 @@ struct MeetingView: View {
     @ViewState var speakers: [MeetingSpeaker] = []
     @ViewState private var renamingSpeakers = false
     @ViewState private var askingForDraft = false
+    @ViewState private var askingForChange = false
     /// The transcript's Markdown has been typed in since it was last parsed.
     @ViewState private var transcriptEdited = false
     @ViewState var flash = -1
@@ -123,6 +124,9 @@ struct MeetingView: View {
                 model.jobs.draftForSharing(path, request: request)
                 switchTab(.draft)
             }
+        }
+        .sheet(isPresented: $askingForChange) {
+            ChangeSummarySheet { request in changeSummary(request) }
         }
         .onAppear {
             if let jump {
@@ -338,6 +342,11 @@ struct MeetingView: View {
             askingForDraft = true
         case .regenerate(let part, let template):
             regenerate(part, template: template)
+        case .changeSummary:
+            // Edits to the summary are saved first: the model is given it as it stands.
+            flush()
+            guard !model.edits.isWaiting(in: path) else { return }
+            askingForChange = true
         case .renameSpeakers:
             // A failed save keeps its text pending; renaming then would have it written back over the new names.
             flush()
@@ -417,7 +426,9 @@ struct MeetingView: View {
                             .padding(.top, 14)
                     }
                     Spacer().frame(height: 22)
-                    if tab == .summary, let part = model.jobs.regenerating[path] {
+                    if tab == .summary, model.jobs.changing[path] != nil {
+                        changeNotice
+                    } else if tab == .summary, let part = model.jobs.regenerating[path] {
                         let what = part == .summary ? "summary" : "to-dos"
                         if model.jobs.summarising.contains(path) {
                             Notice(tone: .blue) {

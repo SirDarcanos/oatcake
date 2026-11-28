@@ -288,7 +288,7 @@ public func writeRegenerated(_ part: SummaryPart, _ draft: SummaryDraft, config:
     let now = try meetings.read(rel)
     switch part {
     case .summary:
-        guard now.summary == previous else { throw OatcakeError("The summary was changed while it was being regenerated.") }
+        guard now.summary == previous else { throw OatcakeError("The summary was changed while a new one was being written.") }
         guard !draft.summary.trimmed.isEmpty else { throw OatcakeError("The model returned an empty summary.") }
         try meetings.write(rel, .summary, draft.summary)
         // The summary is written by now: a meeting.json that can't be read only means the choice isn't kept.

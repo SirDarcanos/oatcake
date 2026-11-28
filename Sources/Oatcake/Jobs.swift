@@ -58,6 +58,9 @@ final class Jobs {
     var regenerating: [String: SummaryPart] = [:]
     /// The template a summary is being regenerated with, by path; kept after a failure, for Try again.
     var regeneratingWith: [String: SummaryTemplateChoice] = [:]
+    /// What Change Summary… was asked, by path, while the model makes the change; kept after a
+    /// failure, so Try again asks the same.
+    var changing: [String: String] = [:]
     /// Where each meeting being summarised lives now: it can be renamed or moved while the model writes.
     private var summaryJobs: [UUID: String] = [:]
     /// Summaries being written of a transcript that has since had its voices named (a meeting saved
@@ -124,6 +127,7 @@ final class Jobs {
         summaryErrors = Dictionary(summaryErrors.map { (remap($0.key), $0.value) }, uniquingKeysWith: { a, _ in a })
         regenerating = Dictionary(regenerating.map { (remap($0.key), $0.value) }, uniquingKeysWith: { a, _ in a })
         regeneratingWith = Dictionary(regeneratingWith.map { (remap($0.key), $0.value) }, uniquingKeysWith: { a, _ in a })
+        changing = Dictionary(changing.map { (remap($0.key), $0.value) }, uniquingKeysWith: { a, _ in a })
         todoProblems = Dictionary(todoProblems.map { (remap($0.key), $0.value) }, uniquingKeysWith: { a, _ in a })
         drafting = Set(drafting.map(remap))
         draftJobs = draftJobs.mapValues(remap)
@@ -394,16 +398,61 @@ final class Jobs {
         app.confirm(confirmation)
     }
 
+    /// Change Summary…: has the model make one change to a meeting's summary, as `request` asks. It
+    /// goes the way Regenerate summary does (writeSummary): the summary that's there stays until the
+    /// changed one is ready, and stays if the request fails or the summary is edited meanwhile. The
+    /// sheet that takes `request` is all that's asked first: Edit › Undo puts the old summary back.
+    func changeSummary(_ path: String, request: String) {
+        writeSummary(path, only: .summary, change: request)
+    }
+
+    /// A summary changed as asked is in place: ⌘Z can put back the one from before. Said when the
+    /// model sent the summary back as it was, and when it couldn't be given the whole transcript.
+    private func summaryChanged(_ path: String, from previous: String, to changed: String, wholeTranscript: Bool) {
+        changing.removeValue(forKey: path)
+        let partly = wholeTranscript ? "" : " This call is too long for the model to read whole, so it was given the parts of the transcript nearest what you asked for."
+        guard changed.trimmed != previous.trimmed else { return toast("The model left the summary as it was." + partly) }
+        registerSummaryUndo(path, from: previous, to: changed)
+        if !wholeTranscript { toast("Summary changed." + partly) }
+    }
+
+    /// Edit › Undo (⌘Z) after Change Summary…, in the main window's own list of what can be undone,
+    /// as Move to Trash is: the change may arrive while another screen is showing.
+    private func registerSummaryUndo(_ path: String, from previous: String, to changed: String) {
+        guard let undo = NSApp.windows.first(where: { $0.identifier?.rawValue == "main" })?.undoManager else { return }
+        undo.registerUndo(withTarget: self) { jobs in
+            MainActor.assumeIsolated { jobs.putBackSummary(path, previous, inPlaceOf: changed) }
+        }
+        undo.setActionName("Change Summary")
+    }
+
+    /// Undo for Change Summary…: the summary from before, in place of the changed one. Only over the
+    /// summary as the change left it: one edited since is kept. Undone in its turn, it's Redo.
+    private func putBackSummary(_ path: String, _ previous: String, inPlaceOf changed: String) {
+        do {
+            guard try Meetings(root: config.meetingsRoot).write(path, .summary, previous, ifUnchangedFrom: changed) else {
+                return toast("The summary was left as it is: it has been edited since, or its meeting has been moved or renamed.")
+            }
+            registerSummaryUndo(path, from: changed, to: previous)
+            refresh()
+        } catch {
+            toast(error.localizedDescription, isError: true)
+        }
+    }
+
     /// Writes a saved meeting's summary and to-dos in the background: after every save, and from
     /// Write summary when an earlier attempt couldn't reach the model. With `only`, that one part is
-    /// written again in place of what's there (Regenerate), with `template` for a summary.
-    func writeSummary(_ path: String, only part: SummaryPart? = nil, template: SummaryTemplateChoice = .meetings) {
+    /// written again in place of what's there (Regenerate), with `template` for a summary. With
+    /// `change`, the summary is changed as that asks rather than written afresh (Change Summary…).
+    func writeSummary(_ path: String, only part: SummaryPart? = nil, template: SummaryTemplateChoice = .meetings,
+                      change request: String? = nil) {
         guard !summarising.contains(path) else { return }
         summarising.insert(path)
         summaryErrors.removeValue(forKey: path)
         if part != .summary { todoProblems.removeValue(forKey: path) }
         regenerating[path] = part
         if part == .summary { regeneratingWith[path] = template } else { regeneratingWith.removeValue(forKey: path) }
+        changing[path] = request
         let job = UUID()
         summaryJobs[job] = path
         let config = config
@@ -420,18 +469,25 @@ final class Jobs {
                 var previous = try partNow()
                 try await downloads.ensureModel()
                 var draft: SummaryDraft
+                var wholeTranscript = true
                 repeat {
                     // The meeting's voices were named meanwhile: the transcript is read again with its new
                     // names, and what's there now is what they were just put into.
                     if staleSummaries.remove(job) != nil { previous = try partNow() }
                     // Where the meeting is now: it may have been renamed or moved while the model downloaded.
-                    draft = try await OatcakeCore.draftSummary(config, meeting: summaryJobs[job] ?? path, only: part, template: template)
+                    if let request {
+                        let change = try await OatcakeCore.changeSummary(config, meeting: summaryJobs[job] ?? path, request: request)
+                        (draft, wholeTranscript) = (change.draft, change.wholeTranscript)
+                    } else {
+                        draft = try await OatcakeCore.draftSummary(config, meeting: summaryJobs[job] ?? path, only: part, template: template)
+                    }
                 } while staleSummaries.contains(job)
                 if let part, let previous {
                     try OatcakeCore.writeRegenerated(part, draft, config: config, meeting: summaryJobs[job] ?? path, previous: previous,
                                                      template: template)
                     regenerating.removeValue(forKey: summaryJobs[job] ?? path)
                     regeneratingWith.removeValue(forKey: summaryJobs[job] ?? path)
+                    if request != nil { summaryChanged(summaryJobs[job] ?? path, from: previous, to: draft.summary, wholeTranscript: wholeTranscript) }
                 } else {
                     try OatcakeCore.writeSummary(draft, config: config, meeting: summaryJobs[job] ?? path)
                     // The summary is there, but its to-dos couldn't be read from what the model sent.

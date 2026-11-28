@@ -191,7 +191,8 @@ without the switch.
 - **Summary:** what the model is told to write once it has read the transcript. Change the
   headings, the level of detail or the language to suit you. To-dos are collected separately and
   aren't affected. With Qwen3, reasoning starts on: decisions went to the right person more
-  reliably with it.
+  reliably with it. [Change Summary…](how-it-works.md#change-a-summary-by-asking) follows this
+  reasoning switch too, but not these instructions: it keeps the summary's own headings and style.
 - **Summary templates:** other summary instructions, each with a name, for the meetings that need a
   different summary (a one-to-one you lead, one with your own lead, a team meeting). **Add
   template** starts one as a copy of the summary instructions; change its name and instructions in
