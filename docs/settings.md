@@ -214,6 +214,13 @@ without the switch.
   own ask for an update for people who weren't there: decisions and next steps first, short
   bullet points, nothing the notes don't say. Reasoning starts as it does for summaries (not
   measured for drafts).
+- **Saved questions:** questions you ask often, each with a name, for [Ask](how-it-works.md#5-ask):
+  what you ask after every one-to-one, say. **Add question** starts an empty one called "New
+  question"; change its name and wording in place, or **Delete…** it. Names follow the summary
+  templates' rules: not blank, no two the same, and saved when you press Return, leave the field,
+  switch pane or close Settings. Ask offers the ones that have both a name and a question: from
+  the bookmark button on its field, from **Edit › Ask a Saved Question**, and in a new chat above
+  Oatcake's own suggestions.
 - **Reasoning for name suggestions and Ask:** with Qwen3 both start on: names were made up less
   often, and answers kept to the question. With Qwen3.5 4B and reasoning off, voices are left for
   you to name rather than given a suggested name.

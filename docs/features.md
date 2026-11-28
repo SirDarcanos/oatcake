@@ -145,6 +145,10 @@ Everything Oatcake does today, with a link to where each is described. Planned w
 - Ask across your saved meetings from Home, or start with the meeting you have open. Answers link to the
   meetings and times they draw on. [Ask](how-it-works.md#5-ask)
 - Follow-ups in the same conversation as you move between Home and meetings. [Ask](how-it-works.md#5-ask)
+- Choose what Ask looks through: all meetings, one folder and the folders inside it, or one
+  person's meetings. [Ask](how-it-works.md#5-ask)
+- Saved questions: keep the ones you ask often under a name, and ask one from the Ask field.
+  [Summaries](settings.md#summaries)
 
 ## Accessibility
 

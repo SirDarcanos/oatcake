@@ -96,7 +96,7 @@ on the transcript, ⌘G and ⇧⌘G step through the lines with every word. Afte
 to-do's, a citation in Ask, a search result), ⌘[ goes back to where you were and ⌘] forward again.
 
 The window's commands are in the menus: File (New Folder, Refresh Calendars, Move to Trash), Edit (Find, Search
-Meetings, Ask About Your Meetings), View (the meeting's tabs, the To-dos page's Open, Done and All,
+Meetings, Ask About Your Meetings, Ask a Saved Question), View (the meeting's tabs, the To-dos page's Open, Done and All,
 and Bigger Text, Smaller Text and Actual Size for what you read and type), Go (Back, Forward,
 Home, To-dos, All Meetings), Meeting (everything in the open meeting's **⋯** menu), Recording
 (Record a Call…, Stop Recording…, Join Call, Show Live Notes, Copy Recording Notice) and Help, which opens these pages. [Keyboard shortcuts](keyboard-shortcuts.md)
@@ -435,3 +435,21 @@ not made clickable. Follow-ups continue the same conversation as you move betwee
 Choose **New chat** to start over. **Stop** ends an answer early, and Esc or **Hide** puts the
 chat away. The first question about a call takes longest, while the model reads it; follow-ups
 about the same call are quicker.
+
+**What Ask looks through.** The pop-up beside the Ask field says which other meetings a question
+may draw on: **All meetings** to start with, one folder (**Folder: Clients**) or one person
+(**Person: Jane Doe**). A folder takes in the folders inside it. A person's meetings are the ones
+that list them as a participant, whatever the capitals. The meeting you have open is read first
+whichever you choose; from Home, only the folder's or the person's meetings are searched. The
+folder offered is the open meeting's, or from Home the one the meeting list last showed. The
+people offered are the others in the open meeting, or from Home the twelve people in the most
+meetings. The choice lasts for the conversation, as you move between meetings, and **New chat**
+puts it back to **All meetings**. If nothing is saved in the folder or with the person, a
+question from Home is told so without the model being asked; one about an open meeting is
+answered from that meeting alone.
+
+**Saved questions.** A question you ask often can be kept under a name in
+[Settings › Summaries](settings.md#summaries). Pick one from the bookmark button on the Ask field
+at any time, from **Edit › Ask a Saved Question**, or from a new chat, where yours are listed by
+name above Oatcake's own suggestions. Picking one asks it straight away, about the meeting that's
+open or from Home. **Edit Saved Questions…** in the bookmark's menu opens Settings on them.
