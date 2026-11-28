@@ -5,8 +5,8 @@ Updates can turn that off, and has **Check now**; a development copy only checks
 A new release shows at the bottom of the sidebar; **Update…** asks, then downloads it, checks
 it, and quits and reopens Oatcake on the new version. Settings › Updates shows what's new in it,
 with its own **Install and relaunch…**, which asks the same question. It won't start while a call is being recorded or
-analysed, a summary, a draft for sharing or an answer is being written, or meetings are being
-imported, nor while it would lose edits that couldn't be saved or notes typed for a call that
+analysed, a summary, a draft for sharing or an answer is being written, or meetings or a recording
+are being imported, nor while it would lose edits that couldn't be saved or notes typed for a call that
 couldn't be recorded: it says so, and you try again afterwards. Edits waiting to be saved are
 saved first. Nothing is installed until you click.
 

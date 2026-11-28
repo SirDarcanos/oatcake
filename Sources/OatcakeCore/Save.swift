@@ -96,7 +96,9 @@ public func saveMeeting(_ config: Config, _ rec: Recording, decisions: [String: 
     }
     let paragraphs = mergeRuns(named)
     var participants: [String] = []
-    for name in [myName] + paragraphs.map(\.speaker) where name != "Several people" && !participants.contains(name) {
+    // You recorded a call, so you were on it. A file that was imported may be of anyone: you're in it
+    // when one of its voices was named, or merged, as you.
+    for name in (rec.imported == true ? [] : [myName]) + paragraphs.map(\.speaker) where name != "Several people" && !participants.contains(name) {
         participants.append(name)
     }
     let transcript = paragraphs.map { "**[\(clock($0.start))] \($0.speaker):** \($0.text)" }.joined(separator: "\n\n") + "\n"

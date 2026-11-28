@@ -109,6 +109,9 @@ private struct FileItems: View {
         Button("New Folder") { model.wantsNewFolder = true; model.showWindow() }.keyboardShortcut("n", modifiers: [.command, .shift])
         Button("Refresh Calendars") { model.calendar.refresh(force: true) }.keyboardShortcut("r").disabled(!model.calendar.hasCalendars)
         Divider()
+        // An audio or video file made elsewhere, as Settings › Storage offers too.
+        Button("Import Recording…") { model.showWindow(); model.importRecording() }.disabled(model.library.isImporting)
+        Divider()
         // As in Finder. A menu command, because a key handler on the list didn't answer to ⌘⌫.
         Button("Move to Trash") { trash?() }.keyboardShortcut(.delete, modifiers: .command).disabled(trash == nil)
     }

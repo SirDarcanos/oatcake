@@ -23,6 +23,9 @@ public struct Recording: Codable, Identifiable, Equatable, Hashable, Sendable {
     /// When recording stopped (from the recorder's meta.json).
     public var endedAt: Date?
     public var state: State
+    /// Made from an audio or video file rather than recorded: all of its sound is the call audio, so
+    /// your own voice is among the voices to name and the microphone track is empty.
+    public var imported: Bool?
 }
 
 public struct InputDevice: Codable, Equatable, Hashable, Identifiable, Sendable {
@@ -71,6 +74,8 @@ struct CallInfo: Codable {
     var attendees: [String]?
     var calendarIDs: [UUID]?
     var summaryTemplate: String?
+    /// Made from a file (importRecording), not by the recorder.
+    var imported: Bool?
 }
 
 public enum Recordings {
@@ -295,6 +300,8 @@ public enum Recordings {
         guard let ids = try? fm.contentsOfDirectory(atPath: recordings.path) else { return [] }
         return ids.sorted().reversed().compactMap { id -> Recording? in
             let dir = recordings.appendingPathComponent(id, isDirectory: true)
+            // A file still being imported isn't a recording until it's whole.
+            guard !isUnfinishedImport(id) else { return nil }
             // One damaged file shouldn't hide every other recording.
             guard let call = tryJSON(CallInfo.self, dir.appendingPathComponent("call.json")) else { return nil }
             let has = { fm.exists(dir.appendingPathComponent($0)) }
@@ -302,7 +309,7 @@ public enum Recordings {
             let endedAt = tryJSON(RecorderMeta.self, dir.appendingPathComponent(RecorderFile.meta)).flatMap { parseISO($0.endedAt) }
             return Recording(id: id, dir: dir, title: call.title, folder: call.folder, summaryTemplate: call.summaryTemplate,
                              eventId: call.eventId, attendees: call.attendees, calendarIDs: call.calendarIDs,
-                             startedAt: parseISO(call.startedAt) ?? Date(), endedAt: endedAt, state: state)
+                             startedAt: parseISO(call.startedAt) ?? Date(), endedAt: endedAt, state: state, imported: call.imported)
         }
     }
 
