@@ -23,7 +23,8 @@ None of this is built yet. It's what we'd like to add, in no fixed order.
 **Transcription**
 
 - Jargon given to the speech model too, so the transcript itself spells names as you wrote them.
-- More languages, and calls that move between them.
+- More languages, and calls that move between them with any speech model (SenseVoice already
+  detects the language of each line).
 
 **Setting up**
 

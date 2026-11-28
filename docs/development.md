@@ -53,7 +53,7 @@ open -n --env OATCAKE_DATA_DIR=/tmp/oatcake-test build/Oatcake.app
 Environment variables that help when trying things out:
 
 - `OATCAKE_DATA_DIR` points a development copy at another data folder, with its own saved calendar
-  address. A copy started with it leaves the login Keychain alone.
+  address. A copy started with it doesn't move a calendar address out of the login Keychain.
 - `OATCAKE_LLAMA_DIR` names the folder llama.cpp's server is in, for a copy that isn't a bundle.
 - `OATCAKE_CALENDAR_URL` supplies a calendar address without saving the URL or an on-disk feed cache
   (a local `.ics` served over HTTP will do). Oatcake keeps the calendar’s local badge ID separately

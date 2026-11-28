@@ -12,7 +12,7 @@ curl -fsSL https://github.com/a8cteam51/oatcake/releases/latest/download/install
 
 It downloads the latest release over HTTPS (it won't follow a redirect to anything else), checks
 its checksum and that it's signed with Oatcake's own release certificate, puts Oatcake in
-Applications (or wherever it's installed already, or `~/Applications` if you can't write to
+Applications (or `~/Applications`, if that's where it is already or you can't write to
 Applications) and opens it. The installer comes from the release itself. Files that curl
 downloads don't get macOS's quarantine flag, so there's no warning to get past. Run it again to
 update to the latest release; it quits Oatcake first if it's open. When that version is installed
@@ -46,9 +46,9 @@ There's nothing to sign in to and no key to paste: the models run on your Mac, a
 fetches them itself, into `~/Library/Application Support/Oatcake/models`. They start downloading
 when you start your first recording: the language model that writes summaries (Qwen3.6 35B-A3B,
 20.5 GB, on a Mac with 32 GB of memory or more; Qwen3.5 4B, 3.0 GB, on one with less) and the speech models
-that write the live transcript. The ones that tell voices apart follow when the call is processed
-(the speech models come to about 500 MB in all; with the live transcript turned off, all of them
-wait until then). The call's screen shows how far the download has got, and Settings › Models
+that write the live transcript and name its voices (about 500 MB in all). With **Name voices
+during the call** turned off, the ones that tell voices apart wait until the call is processed;
+with the live transcript turned off, all of them do. The call's screen shows how far the download has got, and Settings › Models
 can start it ahead of time (**Download now**) or stop it. Oatcake checks there's room on the disk
 first. See [Speech models](models.md#speech-models) and [Language model](models.md#language-model).
 

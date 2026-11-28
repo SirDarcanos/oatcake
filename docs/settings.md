@@ -1,9 +1,10 @@
 # Settings
 
-Open Settings with ⌘, or choose **Settings** from Oatcake's menu bar icon. It opens in its own
+Open Settings with ⌘, or choose **Settings…** from Oatcake's menu bar icon. It opens in its own
 window, with a pane for each part of Oatcake; changes apply as you make them. They're stored in
 `~/Library/Application Support/Oatcake/config.json`, apart from connected calendars' names, colours
-and private addresses (see [Calendars](#calendars)). If `config.json` can't be read, Oatcake starts
+and private addresses (see [Calendars](#calendars)) and the voices under [People](#people), which
+are in `voiceprints.json` beside it. If `config.json` can't be read, Oatcake starts
 on its defaults, says so when it opens, and keeps the file beside it as `config.unreadable.json`. A
 switch that works by notification says so when notifications are turned off for Oatcake in System
 Settings, with **Open notification settings**.
@@ -56,7 +57,9 @@ Settings, with **Open notification settings**.
 
   Home and the sidebar show one chronological list of timed events in progress or starting today
   or tomorrow, leaving out events you declined, in the same rows ("No more calls today or
-  tomorrow." when there are none). The sidebar shows up to six. The coloured dots
+  tomorrow." when there are none). A private address only says which attendee is you while the
+  calendar is still named after your email address, as a Google calendar is to start with: rename
+  it there and the events you declined show again. The sidebar shows up to six. The coloured dots
   identify the source calendars; hover over the event to see their names. When the same invitation
   and start time appear on more than one feed, it gets one row with all its dots and one reminder.
   With no calendars connected, Home offers **Connect calendar** and the sidebar hides Upcoming.
@@ -153,8 +156,8 @@ their chosen colour with them, and so does merging them into someone who hasn't 
   deletes it (or **Remove partial download…**), each asking first, and **Test** asks it for one word. A model on a
   server of your own that reasons first can still be reasoning when the test's room for that word
   runs out: it answered, so that's a pass too. Choosing one of Oatcake's models sets the
-  reasoning switches in Settings › Summaries to what suits it, and a note under the list says
-  which changed; choosing a server of your own leaves them as they are. See
+  reasoning switches in Settings › Summaries to what suits it, and a note under the chosen model
+  says which changed; choosing a server of your own leaves them as they are. See
   [Language model](models.md#language-model).
 
 (Earlier versions had speech to text in a pane of its own, Transcription.)
@@ -166,8 +169,8 @@ side by side. Instructions show as Oatcake's own or yours; **Edit…** opens the
 you type), and **Restore default…** there brings Oatcake's own back. **Reasoning** is whether the
 model thinks a task through before it replies: slower, and not always better. Choosing one of
 Oatcake's models in Settings › Models sets the switches to what suited it in Oatcake's tests:
-all off for Qwen3.5, Qwen3.6 and Gemma 4, which Oatcake chooses from to start with (they took
-minutes longer and wrote no better summaries with it on), and on for Qwen3 except for to-dos (see
+all off for Qwen3.5 and Qwen3.6, which Oatcake chooses from to start with, and for Gemma 4 (they
+took minutes longer and wrote no better summaries with it on), and on for Qwen3 except for to-dos (see
 the notes on each task below, and [Language model](models.md#language-model)). Choosing a server
 of your own keeps the switches as they were. With a server of yours they're shown but can't be
 changed, as it decides for itself, until you choose the **Reasoning switch** it takes in Settings
@@ -187,7 +190,7 @@ without the switch.
   reliably with it.
 - **Summary templates:** other summary instructions, each with a name, for the meetings that need a
   different summary (a one-to-one you lead, one with your own lead, a team meeting). **Add
-  Template** starts one as a copy of the summary instructions; change its name and instructions in
+  template** starts one as a copy of the summary instructions; change its name and instructions in
   place, or **Delete…** it. Pick one on [Record a call](how-it-works.md#1-record) or change it from
   [Regenerate Summary](how-it-works.md#regenerate-and-summary-templates). The meeting
   keeps the choice without changing your standard summary instructions.
@@ -228,14 +231,17 @@ Turn on **Let other apps read my meetings** to let an app that supports the Mode
 (MCP), such as Claude Code or Claude Desktop, browse and search the current Meetings folder, read
 saved meetings' summaries, transcripts, notes and to-dos, and list open and completed to-dos. It's
 off to start with, and it only reads: drafts for sharing, recordings and settings aren't offered.
+The app sees four tools: `browse_meetings`, `search_meetings`, `read_meeting` and `list_todos`.
+To-dos are offered whether or not [Collect to-dos](#general) is on, since each meeting's `todo.md`
+is still there.
 
 While it's on, Settings shows what to add to the app's MCP settings: a server named `oatcake`
 whose command is Oatcake's own program (`/Applications/Oatcake.app/Contents/MacOS/Oatcake` for an
 installed copy) with the argument `--mcp`. An app that asks for the command and its arguments
 separately takes those two. The app starts that server itself and talks to it over its standard
 input and output, so it works whether or not Oatcake is open, and nothing listens on the network:
-there's no port or password. The server checks this switch before every request, so turning it
-off stops apps reading at once.
+there's no port or password. The server checks this switch before everything it reads, so turning
+it off stops apps reading at once.
 
 Anything an app reads this way is in that app's hands: one that uses an online model may send it
 to that service.

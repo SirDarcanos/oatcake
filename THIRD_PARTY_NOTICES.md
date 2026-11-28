@@ -89,6 +89,9 @@ SOFTWARE.
 From FluidInference's Core ML conversions on Hugging Face:
 
 - NVIDIA Parakeet TDT 0.6B v2 and Parakeet Ultra (moondream's post-training of v3): CC-BY-4.0
+- Underdog Bark 3.0 Clean (Conway Research's retraining of Parakeet v3), when chosen: CC-BY-4.0
+- SenseVoiceSmall (Alibaba's FunAudioLLM), when chosen:
+  [FunASR Model License 1.1](https://github.com/modelscope/FunASR/blob/main/MODEL_LICENSE)
 - pyannote speaker-diarization-community-1 (segmentation and WeSpeaker-based embedding): CC-BY-4.0
 - Silero VAD: MIT
 

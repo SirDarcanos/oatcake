@@ -1,7 +1,7 @@
 # Keyboard shortcuts
 
-Every command below is in the menu bar too, so Help › Search finds it and System Settings ›
-Keyboard › Keyboard Shortcuts can give it a shortcut of your own. [The window](how-it-works.md#the-window)
+Every command below with a menu beside it is in the menu bar too, so Help › Search finds it and
+System Settings › Keyboard › Keyboard Shortcuts can give it a shortcut of your own. [The window](how-it-works.md#the-window)
 describes the menus.
 
 ## Anywhere in the window
@@ -17,7 +17,7 @@ describes the menus.
 | ⌘[ and ⌘] | Back and Forward, after following a to-do's link, a citation in Ask, a search result or a link in a summary | Go › Back, Go › Forward |
 | ⌘+, ⌘- and ⌘0 | Bigger text, smaller text and actual size | View |
 | ⌃⌘S | Hide or show the sidebar | View › Hide Sidebar |
-| ⌘Z | Put back what was just moved to the Trash | Edit › Undo |
+| ⌘Z | Put back what was just moved to the Trash, or untick the to-do just ticked | Edit › Undo |
 | ⌘, | Settings | Oatcake › Settings… |
 
 The sidebar’s Record a call button shows ⌘N, and so does Record a Call… in Oatcake’s menu in the
@@ -76,6 +76,6 @@ Search keeps its words and results when you open one: ⌥⌘F and ↓ go on to t
 
 | Keys | What it does |
 |---|---|
-| Return | Start recording (in the prep notes, it adds the point typed instead) |
-| Escape | Cancel, back to where you were before |
+| Return | Start recording, on Record a call (in the prep notes, it adds the point typed instead) |
+| Escape | Cancel Record a call, back to where you were before |
 | ⌘S | Save in Who's who, or Update meeting for one saved without checking |

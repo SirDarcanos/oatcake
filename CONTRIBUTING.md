@@ -56,7 +56,7 @@ stale: run `rm -rf .build` and try again.
 - For a change you can see, add before and after screenshots, taken with a test copy and made-up
   names.
 - The Test workflow builds everything, runs the tests and checks the scripts parse on every pull
-  request. A pull request from a fork waits for a maintainer to start its test run.
+  request. A first pull request from a fork waits for a maintainer to start its test run.
 - An automated review comments on each pull request. Answer or fix what it finds before asking
   for a merge.
 - Maintainers merge with a merge commit.
