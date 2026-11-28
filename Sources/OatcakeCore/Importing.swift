@@ -88,8 +88,10 @@ func knownIds(_ root: URL, key: String) -> Set<String> {
     let walker = FileManager.default.enumerator(at: root, includingPropertiesForKeys: nil, options: [.skipsHiddenFiles])
     while let url = walker?.nextObject() as? URL {
         guard url.lastPathComponent == "meeting.json" else { continue }
-        // An unreadable meeting.json can't be a duplicate.
-        guard let json = (try? JSONSerialization.jsonObject(with: Data(contentsOf: url))) as? [String: Any],
+        // An unreadable meeting.json can't be a duplicate, and nor can one that's a link out of the
+        // Meetings folder: that counts as not there, here as everywhere else.
+        guard let file = fileInside(root, url.deletingLastPathComponent(), "meeting.json"),
+              let json = (try? JSONSerialization.jsonObject(with: Data(contentsOf: file))) as? [String: Any],
               let note = json[key] as? String, let match = firstMatch(idPattern, note)?[0] else { continue }
         ids.insert(match.lowercased())
     }

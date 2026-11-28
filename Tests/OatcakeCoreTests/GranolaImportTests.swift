@@ -11,6 +11,22 @@ import Testing
         #expect(rows == [["a", "b", "c"], ["x, y", "he said \"hi\"", "multi\nline"]])
     }
 
+    /// What's already here is found by its meeting.json, read like any other meeting's file: one that's
+    /// a link out of the Meetings folder counts as not there, so nothing outside the folder is read.
+    @Test func alreadyHereLeavesOutALinkedMeetingJson() throws {
+        let fm = FileManager.default
+        let work = fm.temporaryDirectory.appendingPathComponent("oatcake-known-test-\(UUID().uuidString)")
+        defer { try? fm.removeItem(at: work) }
+        let root = work.appendingPathComponent("Meetings"), outside = work.appendingPathComponent("Elsewhere")
+        let here = root.appendingPathComponent("Granola/2026-01-05 1200 Weekly sync"), linked = root.appendingPathComponent("Granola/2026-01-12 1200 Weekly sync")
+        for dir in [here, linked, outside] { try fm.createDirectory(at: dir, withIntermediateDirectories: true) }
+        let note = { (id: String) in #"{"title":"Weekly sync","granolaNote":"https://notes.granola.ai/d/\#(id)"}"# }
+        try note("aaaaaaaa-1111-1111-1111-111111111111").write(to: here.appendingPathComponent("meeting.json"), atomically: true, encoding: .utf8)
+        try note("bbbbbbbb-2222-2222-2222-222222222222").write(to: outside.appendingPathComponent("meeting.json"), atomically: true, encoding: .utf8)
+        try fm.createSymbolicLink(at: linked.appendingPathComponent("meeting.json"), withDestinationURL: outside.appendingPathComponent("meeting.json"))
+        #expect(knownIds(root, key: "granolaNote") == ["aaaaaaaa-1111-1111-1111-111111111111"])
+    }
+
     /// A note that can't be written (a title too long for a folder name) is passed over, and the ones after it still come in.
     @Test func carriesOnPastANoteItCannotWrite() throws {
         let fm = FileManager.default
