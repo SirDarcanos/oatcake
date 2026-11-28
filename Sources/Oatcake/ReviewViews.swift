@@ -309,8 +309,17 @@ struct ReviewView: View {
         let visible = analysis.speakers.filter { voices[$0.id]?.into == nil }
         // The voices merged into you: their talking is yours.
         let mine = analysis.speakers.filter { voices[$0.id]?.into == me }
+        // And the ones that reach you another way: merged into a voice that was merged into you, or
+        // given your own name. Saving gives you their lines, so this card counts their talking too.
+        func endsAsYou(_ id: String) -> Bool {
+            var at = id, seen = Set<String>()
+            while let next = voices[at]?.into, seen.insert(at).inserted { at = next }
+            guard at != me else { return true }
+            return voices[at]?.leftOut != true && voices[at]?.name.trimmed.lowercased() == myName.lowercased()
+        }
+        let yours = analysis.speakers.filter { endsAsYou($0.id) }
         let meTalk = (analysis.me?.seconds ?? analysis.lines.filter { $0.speaker == me }.reduce(0) { $0 + $1.end - $1.start })
-            + mine.reduce(0) { $0 + $1.seconds }
+            + yours.reduce(0) { $0 + $1.seconds }
         let colors = provisionalColors(names(analysis))
         let folders = (model.library.tree?.allFolders ?? []).map(\.path)
         return VStack(alignment: .leading, spacing: 16) {
@@ -368,7 +377,7 @@ struct ReviewView: View {
                     VStack(alignment: .leading, spacing: 1) {
                         // A file has no microphone track: you're in it once one of its voices is merged into you.
                         Text(imported ? myName : "\(myName) · your microphone").fontWeight(.semibold)
-                        Text(imported && mine.isEmpty ? "No voice yet" : "\(longDuration(meTalk)) talking").font(.callout).foregroundStyle(.secondary)
+                        Text(imported && yours.isEmpty ? "No voice yet" : "\(longDuration(meTalk)) talking").font(.callout).foregroundStyle(.secondary)
                     }
                 }
                 if let quotes = analysis.me?.quotes, !quotes.isEmpty { clips(quotes) }
