@@ -412,22 +412,26 @@ final class Jobs {
         changing.removeValue(forKey: path)
         let partly = wholeTranscript ? "" : " This call is too long for the model to read whole, so it was given the parts of the transcript nearest what you asked for."
         guard changed.trimmed != previous.trimmed else { return toast("The model left the summary as it was." + partly) }
-        registerSummaryUndo(path, from: previous, to: changed)
-        if !wholeTranscript { toast("Summary changed." + partly) }
+        // One note for both things there may be to say: a second would take the first one's place.
+        if !registerSummaryUndo(path, from: previous, to: changed) {
+            toast("The summary was changed while Oatcake’s window was closed, so Edit › Undo can’t put the old one back." + partly, isError: true)
+        } else if !wholeTranscript {
+            toast("Summary changed." + partly)
+        }
     }
 
     /// Edit › Undo (⌘Z) after Change Summary…, in the main window's own list of what can be undone,
     /// as Move to Trash is: the change may arrive while another screen is showing.
-    private func registerSummaryUndo(_ path: String, from previous: String, to changed: String) {
-        guard let undo = NSApp.windows.first(where: { $0.identifier?.rawValue == "main" })?.undoManager else {
-            // The window was closed while the model wrote (Oatcake runs on without one): there's no
-            // Undo to offer, and the sheet promised one. Said as a note that stays until it's read.
-            return toast("The summary was changed while Oatcake’s window was closed, so Edit › Undo can’t put the old one back.", isError: true)
-        }
+    /// False when there's no window to keep it: it was closed while the model wrote (Oatcake runs on
+    /// without one), so there's no Undo to offer though the sheet promised one.
+    @discardableResult
+    private func registerSummaryUndo(_ path: String, from previous: String, to changed: String) -> Bool {
+        guard let undo = NSApp.windows.first(where: { $0.identifier?.rawValue == "main" })?.undoManager else { return false }
         undo.registerUndo(withTarget: self) { jobs in
             MainActor.assumeIsolated { jobs.putBackSummary(path, previous, inPlaceOf: changed) }
         }
         undo.setActionName("Change Summary")
+        return true
     }
 
     /// Undo for Change Summary…: the summary from before, in place of the changed one. Only over the
