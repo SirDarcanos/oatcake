@@ -9,8 +9,8 @@
 # app the way it blocks a downloaded zip; the checks below stand in for that.
 #
 # Optional environment:
-#   OATCAKE_INSTALL_DIR   folder for Oatcake.app. Default: wherever it's installed already,
-#                         else /Applications, else ~/Applications
+#   OATCAKE_INSTALL_DIR   folder for Oatcake.app. Default: /Applications or ~/Applications,
+#                         whichever it's in already, else /Applications, else ~/Applications
 #   OATCAKE_FEED          another latest.json, for trying a release before it's published
 #                         (the zip is fetched from beside it)
 #   OATCAKE_REINSTALL=1   reinstall even when this version is already there
@@ -185,7 +185,7 @@ main() {
     say ""
     say "Installed Oatcake $VERSION in $DEST_DIR."
     say "The first recording asks for microphone and system-audio permission for Oatcake; allow both."
-    say "Summaries are written on this Mac. Oatcake downloads the model for them (2.5 to 5 GB) during your first call."
+    say "Summaries are written on this Mac. Oatcake downloads the model for them (3 GB, or 20.5 GB on a Mac with 32 GB of memory or more) during your first call."
     say "Oatcake checks for updates itself from now on (Settings > Updates)."
 }
 
