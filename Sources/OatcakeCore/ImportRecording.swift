@@ -71,51 +71,15 @@ public func importRecording(_ file: URL, folder: String = "", recordings: URL = 
     let dir = recordings.appendingPathComponent(unfinishedImport + UUID().uuidString.prefix(8), isDirectory: true)
     try fm.createDirectory(at: dir, withIntermediateDirectories: true)
     do {
-        // Every audio track in the file, mixed into one: some screen recordings keep the microphone
-        // and the computer's sound apart.
-        let reader: AVAssetReader
-        let output = AVAssetReaderAudioMixOutput(audioTracks: tracks, audioSettings: [
-            AVFormatIDKey: kAudioFormatLinearPCM, AVSampleRateKey: sampleRate, AVNumberOfChannelsKey: 1,
-            AVLinearPCMBitDepthKey: 16, AVLinearPCMIsFloatKey: false, AVLinearPCMIsBigEndianKey: false, AVLinearPCMIsNonInterleaved: false,
-        ])
-        output.alwaysCopiesSampleData = false
-        do { reader = try AVAssetReader(asset: asset) } catch { throw unreadable }
-        guard reader.canAdd(output) else { throw unreadable }
-        reader.add(output)
-        guard reader.startReading() else { throw unreadable }
-
-        let track = dir.appendingPathComponent(RecorderFile.systemTrack)
-        guard fm.createFile(atPath: track.path, contents: nil) else { throw OatcakeError("Oatcake couldn’t make a recording from “\(name)”.") }
-        let handle = try FileHandle(forWritingTo: track)
-        defer { try? handle.close() }
-        let expected = seconds * Double(sampleRate) * 2
-        var bytes = 0
-        var said = 0.0
-        progress(0)
-        while let buffer = output.copyNextSampleBuffer() {
-            guard let block = CMSampleBufferGetDataBuffer(buffer) else { continue }
-            var data = Data(count: CMBlockBufferGetDataLength(block))
-            let copied = data.withUnsafeMutableBytes { CMBlockBufferCopyDataBytes(block, atOffset: 0, dataLength: $0.count, destination: $0.baseAddress!) }
-            guard copied == kCMBlockBufferNoErr else { throw unreadable }
-            // Most likely the disk filling after all: something else was writing to it meanwhile.
-            do { try handle.write(contentsOf: data) } catch {
-                throw OatcakeError("Oatcake couldn’t finish importing “\(name)”: \(error.localizedDescription)")
-            }
-            bytes += data.count
-            // A file that goes on past the length it gives could fill the disk.
-            guard Double(bytes) <= expected + Double(sampleRate) * 2 * 60 else { throw unreadable }
-            // A hundred times at most, however many pieces the file comes in.
-            let fraction = min(1, Double(bytes) / expected)
-            if fraction - said >= 0.01 {
-                said = fraction
-                progress(fraction)
-            }
+        // Reading the file waits on AVFoundation a piece at a time, for as long as the file takes. That
+        // wait is made on a thread of its own: on one of the few threads Swift's tasks share, a long
+        // import would hold up whatever else was waiting for one (with as many imports as threads,
+        // everything).
+        let source = Unchecked((asset: asset, tracks: tracks))
+        let bytes = try await onItsOwnThread {
+            try writeCallAudio(of: source.value.asset, tracks: source.value.tracks, to: dir, name: name, seconds: seconds,
+                               unreadable: unreadable, silent: silent, progress: progress)
         }
-        // Stopped part-way (a damaged file): half a meeting isn't passed off as the whole of it.
-        guard reader.status == .completed else { throw unreadable }
-        guard bytes >= 2 else { throw silent }
-        try handle.close()
-        progress(1)
 
         // Analysis reads both tracks, and takes one that's missing for damage, not for silence.
         guard fm.createFile(atPath: dir.appendingPathComponent(RecorderFile.micTrack).path, contents: nil) else {
@@ -148,6 +112,73 @@ public func importRecording(_ file: URL, folder: String = "", recordings: URL = 
         try? fm.removeItem(at: dir)
         throw error
     }
+}
+
+/// Something handed to another thread that the compiler can't see is safe to hand over: here, an
+/// asset and its tracks that only that thread goes on to use.
+private struct Unchecked<Value>: @unchecked Sendable {
+    let value: Value
+    init(_ value: Value) { self.value = value }
+}
+
+/// Runs work that blocks (a read that waits) away from the threads Swift's tasks share.
+private func onItsOwnThread<T: Sendable>(_ work: @escaping @Sendable () throws -> T) async throws -> T {
+    try await withCheckedThrowingContinuation { continuation in
+        DispatchQueue.global(qos: .userInitiated).async { continuation.resume(with: Result { try work() }) }
+    }
+}
+
+/// Writes the sound of `tracks` into `dir` as the call audio: mono, 16 kHz, 16-bit, a piece at a
+/// time. Returns how many bytes that came to. It blocks while it reads, so it isn't called from a task.
+private func writeCallAudio(of asset: AVURLAsset, tracks: [AVAssetTrack], to dir: URL, name: String, seconds: Double,
+                            unreadable: OatcakeError, silent: OatcakeError, progress: @Sendable (Double) -> Void) throws -> Int {
+    let fm = FileManager.default
+    // Every audio track in the file, mixed into one: some screen recordings keep the microphone
+    // and the computer's sound apart.
+    let reader: AVAssetReader
+    let output = AVAssetReaderAudioMixOutput(audioTracks: tracks, audioSettings: [
+        AVFormatIDKey: kAudioFormatLinearPCM, AVSampleRateKey: sampleRate, AVNumberOfChannelsKey: 1,
+        AVLinearPCMBitDepthKey: 16, AVLinearPCMIsFloatKey: false, AVLinearPCMIsBigEndianKey: false, AVLinearPCMIsNonInterleaved: false,
+    ])
+    output.alwaysCopiesSampleData = false
+    do { reader = try AVAssetReader(asset: asset) } catch { throw unreadable }
+    guard reader.canAdd(output) else { throw unreadable }
+    reader.add(output)
+    guard reader.startReading() else { throw unreadable }
+
+    let track = dir.appendingPathComponent(RecorderFile.systemTrack)
+    guard fm.createFile(atPath: track.path, contents: nil) else { throw OatcakeError("Oatcake couldn’t make a recording from “\(name)”.") }
+    let handle = try FileHandle(forWritingTo: track)
+    defer { try? handle.close() }
+    let expected = seconds * Double(sampleRate) * 2
+    var bytes = 0
+    var said = 0.0
+    progress(0)
+    while let buffer = output.copyNextSampleBuffer() {
+        guard let block = CMSampleBufferGetDataBuffer(buffer) else { continue }
+        var data = Data(count: CMBlockBufferGetDataLength(block))
+        let copied = data.withUnsafeMutableBytes { CMBlockBufferCopyDataBytes(block, atOffset: 0, dataLength: $0.count, destination: $0.baseAddress!) }
+        guard copied == kCMBlockBufferNoErr else { throw unreadable }
+        // Most likely the disk filling after all: something else was writing to it meanwhile.
+        do { try handle.write(contentsOf: data) } catch {
+            throw OatcakeError("Oatcake couldn’t finish importing “\(name)”: \(error.localizedDescription)")
+        }
+        bytes += data.count
+        // A file that goes on past the length it gives could fill the disk.
+        guard Double(bytes) <= expected + Double(sampleRate) * 2 * 60 else { throw unreadable }
+        // A hundred times at most, however many pieces the file comes in.
+        let fraction = min(1, Double(bytes) / expected)
+        if fraction - said >= 0.01 {
+            said = fraction
+            progress(fraction)
+        }
+    }
+    // Stopped part-way (a damaged file): half a meeting isn't passed off as the whole of it.
+    guard reader.status == .completed else { throw unreadable }
+    guard bytes >= 2 else { throw silent }
+    try handle.close()
+    progress(1)
+    return bytes
 }
 
 extension Recordings {
