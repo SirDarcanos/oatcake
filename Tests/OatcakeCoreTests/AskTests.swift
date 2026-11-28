@@ -6,6 +6,11 @@ import Network
 import Testing
 
 @Suite struct AskTests {
+    /// When the questions are asked, and where: a link to a meeting writes its date for the region.
+    let november = gregorian.date(from: DateComponents(year: 2026, month: 11, day: 20, hour: 12))!
+    let american = Locale(identifier: "en_US")
+    let british = Locale(identifier: "en_GB")
+
     /// Ask: the open meeting whole, then (only when the model says the question reaches beyond it)
     /// what a search of the others finds. The model's tags become links to the meetings and times.
     @Test func ask() async throws {
@@ -21,7 +26,7 @@ import Testing
         // On its own: one request, and a bare time can only be in this meeting.
         let alone = try await StandIn.model { _ in "Jane Doe said she would book it [M1 12:34], which is done [M1]. See also [00:00]. A link: [x](https://example.com)." }
         config.llm = alone.config.llm
-        let first = try await OatcakeCore.ask(config, meeting: sync, question: "Who is booking the café?")
+        let first = try await OatcakeCore.ask(config, meeting: sync, question: "Who is booking the café?", now: november, locale: american)
         let here = "Team/2026-11-09%201000%20Weekly%20sync"
         #expect(first == "Jane Doe said they would book it [12:34](\(here)#12:34), which is done [Weekly sync · Nov 9](\(here)). See also [00:00](\(here)#00:00). A link: [x](https://example.com).")
         #expect(alone.requests.count == 1 && alone.requests[0].leavesSampling)
@@ -47,7 +52,7 @@ import Testing
         }
         config.llm = reaches.config.llm
         let history = [AskExchange(question: "Who is booking the café?", answer: "Jane Doe [12:34](\(here)#12:34).")]
-        let second = try await OatcakeCore.ask(config, meeting: sync, question: "What was the budget for the offsite?", history: history)
+        let second = try await OatcakeCore.ask(config, meeting: sync, question: "What was the budget for the offsite?", history: history, now: november, locale: american)
         let before = "Team/2026-11-02%201000%20Weekly%20sync"
         #expect(second == "The budget is five thousand [Weekly sync · Nov 2 · 03:10](\(before)#03:10), and Jane Doe is booking the café [12:34](\(here)#12:34). Nothing on colours [M3]. Not [M7].")
         let route = reaches.requests[0].messages.user, answer = reaches.requests[1].messages.user
@@ -80,7 +85,7 @@ import Testing
         }
         config.llm = server.config.llm
         let history = [AskExchange(question: "What about the offsite?", answer: "We discussed booking a café.")]
-        let answer = try await OatcakeCore.ask(config, meeting: nil, question: "Was it confirmed?", history: history)
+        let answer = try await OatcakeCore.ask(config, meeting: nil, question: "Was it confirmed?", history: history, now: november, locale: american)
         #expect(answer == "The café booking is confirmed [Offsite planning · Nov 9 · 12:34](Team/2026-11-09%201000%20Offsite%20planning#12:34).")
         let requests = server.requests
         try #require(requests.count == 2)
@@ -154,6 +159,14 @@ import Testing
         // With more than one meeting in front of the model, a bare time is left alone: it could be in any of them.
         #expect(citationLinks("At [12:34].", sources: ["a/2026-10-29 1630 X", "b/2026-10-30 1630 Y"]) == "At [12:34].")
         #expect(citationLinks("Already [M1](x) a link.", sources: ["a/2026-10-29 1630 X"]) == "Already [M1](x) a link.")
+        // A link to a meeting writes its date as the Mac's region does, with the year once it isn't this one.
+        let two = ["a/2026-10-29 1630 X", "b/2025-10-30 1630 Y"]
+        #expect(citationLinks("See [M1] and [M2 01:15].", sources: two, hasOpenMeeting: false, now: november, locale: british)
+                == "See [X · 29 Oct](a/2026-10-29%201630%20X) and [Y · 30 Oct 2025 · 01:15](b/2025-10-30%201630%20Y#01:15).")
+        #expect(meetingLinkText("a/2026-10-29 1630 X", now: november, locale: american) == "X · Oct 29")
+        #expect(meetingLinkText("a/2026-10-29 X", now: november, locale: british) == "X · 29 Oct")
+        // Not a meeting's folder, or not a day there has been: no date to write.
+        #expect(meetingLinkText("a/Notes") == nil && meetingLinkText("a/2026-13-01 1630 X") == nil && meetingLinkText("a/2026-02-30 1630 X") == nil)
         // A transcript that fits is given whole; one that doesn't, as the parts that share a word with the question.
         let turns = (0..<60).map { "**[\(clock(Double($0) * 60))] Jane:** " + ($0 == 40 ? "The zebra budget is nine thousand." : String(repeating: "filler ", count: 80).trimmed) }
         let whole = turns.joined(separator: "\n\n")

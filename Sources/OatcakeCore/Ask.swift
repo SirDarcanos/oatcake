@@ -56,6 +56,7 @@ private let otherMeetingsCount = 5
  * it cites (see citationLinks).
  */
 public func ask(_ config: Config, meeting rel: String?, question: String, history: [AskExchange] = [], meetings: Meetings? = nil,
+                now: Date = Date(), locale: Locale = .autoupdatingCurrent,
                 onStep: @escaping @Sendable (String) -> Void = { _ in }) async throws -> String {
     let meetings = meetings ?? Meetings(root: config.meetingsRoot)
     let files = try rel.map { try meetings.read($0) }
@@ -64,7 +65,7 @@ public func ask(_ config: Config, meeting rel: String?, question: String, histor
     let system = ChatMessage("system", askSystem(config))
     let think = config.llm.reasoning.ask
     // Last, after the meetings: the model keeps its reading of them for the next question.
-    let tail = "\(historyBlock(history))Today is \(longDate(Date())).\nQuestion: \(question)"
+    let tail = "\(historyBlock(history))Today is \(longDate(now)).\nQuestion: \(question)"
     let routing = rel == nil ? libraryRouteTask : routeTask
     let largest = largestContext(config.llm)
     let room = replyRoom(config.llm)
@@ -103,7 +104,7 @@ public func ask(_ config: Config, meeting rel: String?, question: String, histor
         let prompt = ([open] + found.map(\.text) + [tail]).filter { !$0.isEmpty }.joined(separator: "\n\n")
         let answer = try await model.complete([system, ChatMessage("user", prompt)], think: think, maxTokens: room)
         let sources = [rel].compactMap { $0 } + found.map(\.path)
-        return citationLinks(theyThem(answer, names: files?.meta.participants ?? []), sources: sources, hasOpenMeeting: rel != nil)
+        return citationLinks(theyThem(answer, names: files?.meta.participants ?? []), sources: sources, hasOpenMeeting: rel != nil, now: now, locale: locale)
     }
 }
 
@@ -257,11 +258,12 @@ private let hrefCharacters = CharacterSet(charactersIn: "abcdefghijklmnopqrstuvw
  * `sources` are the meetings' paths in tag order. If a meeting is open, it's first and its times
  * are shown as the time alone. A tag for a meeting that wasn't given is left as the model wrote it.
  */
-func citationLinks(_ answer: String, sources: [String], hasOpenMeeting: Bool = true) -> String {
+func citationLinks(_ answer: String, sources: [String], hasOpenMeeting: Bool = true, now: Date = Date(),
+                   locale: Locale = .autoupdatingCurrent) -> String {
     let time = try! NSRegularExpression(pattern: stampForm)
     func href(_ path: String) -> String { path.addingPercentEncoding(withAllowedCharacters: hrefCharacters) ?? path }
     func label(_ path: String) -> String {
-        meetingLinkText(path) ?? ((path as NSString).lastPathComponent).replacingOccurrences(of: "]", with: "\\]")
+        meetingLinkText(path, now: now, locale: locale) ?? ((path as NSString).lastPathComponent).replacingOccurrences(of: "]", with: "\\]")
     }
     func replacing(_ text: String, _ pattern: String, _ link: ([String?]) -> String?) -> String {
         let regex = try! NSRegularExpression(pattern: pattern)
