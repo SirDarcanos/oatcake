@@ -89,6 +89,18 @@
   audio (`RecorderGate` in `Sources/RecorderContract`, `RecorderDoor` in the core). A development
   build signed ad-hoc skips the check: it has no certificate to check against, and no saved
   permissions to guard.
+- Pause and Resume reach the recorder the way a change of microphone does: Oatcake writes a file
+  in the recording's working folder (`pause.json`, beside `mic.json`), which the recorder reads
+  again and again. They add no other way in: no socket, no signal and no argument. While paused,
+  the recorder keeps the microphone and the call audio open and throws away what arrives, in
+  memory, without writing it anywhere; macOS still shows its microphone indicator. It says in
+  `status.json` when it has paused, and Oatcake says **Paused** only then. A file that's missing
+  or can't be read changes nothing, so a paused recording isn't resumed by one. Another program
+  running as you could write `pause.json` itself and resume a recording you had paused (Oatcake's
+  window and menu bar item would then say it's recording, as they show what the recorder says
+  it's doing); such a program can already read the audio in that folder. A paused recorder still
+  stops as any other does: when it's told to, when its folder is deleted, before the disk is
+  full, and ten minutes after Oatcake has gone.
 - Recorders before 0.5.0 had no such check, and macOS gives the permissions to Oatcake itself
   (the recorder is inside it), remembered against Oatcake's code-signing requirement: until
   0.5.0, "this identifier, this certificate", which every earlier release meets. So from 0.5.0 the

@@ -79,5 +79,15 @@ import Testing
         // A status from a recorder before it gave the tracks' offsets reads as not having them yet.
         let earlier = try JSONDecoder().decode(RecorderStatus.self, from: Data(#"{"state":"recording","elapsed":3}"#.utf8))
         #expect(earlier.micOffset == nil && earlier.systemOffset == nil)
+        // Nor does one from before recordings could be paused say that it is, or a meta.json that it was.
+        #expect(earlier.paused == nil && earlier.micPauses == nil && status.paused == nil)
+        #expect(try JSONDecoder().decode(RecorderMeta.self, from: Data(older.utf8)).systemPauses == nil)
+        // pause.json, and a status and a meta.json that say where the tracks were paused.
+        #expect(String(decoding: try JSONEncoder().encode(PauseRequest(paused: true)), as: UTF8.self) == #"{"paused":true}"#)
+        #expect(try JSONDecoder().decode(PauseRequest.self, from: Data(#"{"paused":false}"#.utf8)).paused == false)
+        let paused = RecorderStatus(state: .recording, elapsed: 12, paused: true, micPauses: [11.5], systemPauses: [12])
+        #expect(try JSONDecoder().decode(RecorderStatus.self, from: JSONEncoder().encode(paused)) == paused)
+        let meta = RecorderMeta(startedAt: "2026-11-05T14:00:00Z", endedAt: "2026-11-05T15:00:00Z", micOffset: 0.4, systemOffset: 0.1, micPauses: [11.5], systemPauses: [12])
+        #expect(try JSONDecoder().decode(RecorderMeta.self, from: JSONEncoder().encode(meta)) == meta)
     }
 }

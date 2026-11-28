@@ -118,7 +118,7 @@ The window's commands are in the menus: File (New Folder, Refresh Calendars, Imp
 Meetings, Ask About Your Meetings, Ask a Saved Question), View (the meeting's tabs, the To-dos page's Open, Done and All,
 and Bigger Text, Smaller Text and Actual Size for what you read and type), Go (Back, Forward,
 Home, To-dos, All Meetings), Meeting (everything in the open meeting's **⋯** menu), Recording
-(Record a Call…, Stop Recording…, Join Call, Show Live Notes, Copy Recording Notice) and Help, which opens these pages. [Keyboard shortcuts](keyboard-shortcuts.md)
+(Record a Call…, Pause Recording or Resume Recording, Stop Recording…, Join Call, Show Live Notes, Copy Recording Notice) and Help, which opens these pages. [Keyboard shortcuts](keyboard-shortcuts.md)
 lists the keys. Bigger Text (⌘+), Smaller Text (⌘-) and Actual Size (⌘0) change the size of
 summaries, transcripts (the meeting's, the live one and Who's who's), notes, answers, the meeting
 list, to-dos, times and section headings.
@@ -131,7 +131,8 @@ notices and times get an edge of their own. An error's symbol is an octagon, not
 triangle, so the two differ in more than colour. VoiceOver reads out each note at the bottom of
 the window (an error's note goes when you press it) and says when an answer in Ask or a brief on
 Record a call is ready, and
-the menu bar item says the time until the next call, or how long a call has been recorded.
+the menu bar item says the time until the next call, how long a call has been recorded, or that
+its recording is paused.
 
 By default, closing the window keeps Oatcake running in the background, checking for calls and
 sending reminders. It stops appearing as a running app in the Dock and stays in the menu bar.
@@ -188,6 +189,26 @@ filled with silence so your track stays lined up with the call. The call audio i
 way: if it stops arriving (the Mac slept with its lid closed) or its format changes (headphones
 connected), it's started again, with the gap filled with silence.
 
+**Pause**, on the call's screen, stops recording until you choose **Resume** (both are in the
+Recording menu and the menu bar item's menu too). Nothing is recorded or transcribed in between,
+and the call's screen, the sidebar and the menu bar item say **Paused**. A pause takes no time in
+the recording: the call's clock stops, and what's said after Resume follows straight on from what
+was said before, in both tracks at the same place, so they stay lined up. Every time in the
+transcript, the chapters, your notes and the player is a time in the recording, not on the clock.
+Nothing marks where a pause was, so in the saved transcript what was said either side of one can
+share a paragraph.
+
+Pausing doesn't close the microphone or the call audio: the recorder keeps both open, so they're
+there the moment you resume and the tracks can't fall out of step, and throws away what arrives
+without writing or keeping any of it. So macOS still shows its microphone indicator while a
+recording is paused. The recorder looks for Pause and Resume five times a second, so about a fifth
+of a second after you choose Pause can still be recorded, and the screen says **Paused** once the
+recorder says it has paused, not before. A paused recording stays paused until you resume or stop
+it. It isn't stopped for being quiet, however long that lasts, there are no silent-microphone or
+no-call-audio warnings, and you aren't reminded; those checks start afresh when you resume.
+**Stop** while paused saves the call as usual. As with any recording, the recorder still finishes
+by itself before the disk is full, or ten minutes after Oatcake has gone.
+
 You're warned after 30 seconds of a silent mic or no call audio, on the call's screen and with a
 notification, since you're probably looking at the call (the no-call-audio notification only
 while a calling app has the microphone: dictating on your own, there's no call audio to miss). The
@@ -209,7 +230,9 @@ that one to be answered.
 ### Live transcript
 
 Beside your notes, **Transcript** shows the call as it's said, a moment after each pause (a second
-helper, `Oatcake --live`, transcribes the audio as the recorder writes it). Your lines are yours.
+helper, `Oatcake --live`, transcribes the audio as the recorder writes it). While a recording is
+paused nothing is transcribed; what was said just before the pause is shown, and is never run
+together with what's said after it. Your lines are yours.
 Each line from the call side gets a fingerprint, and the name of whoever it sounds like: someone
 Oatcake knows by voice, or someone you've named on another line. A line nobody can be sure of gets
 an obviously made-up name, a different one every time ("Mystery Guest", "Captain Placeholder"…).
@@ -242,14 +265,18 @@ are Chrome, Chromium, Safari, Firefox, Arc, Dia, Edge, Brave, Vivaldi and Opera.
 call audio has been quiet for 15 seconds, a notification says the call seems to have ended; 30
 seconds later the recording stops and starts processing, unless you choose **Keep recording** (on
 the notification or the call's screen) or the call comes back. Music still playing, or a call
-you're only muted on, keeps it going. Oatcake tells which apps have a microphone open from Core
+you're only muted on, keeps it going. A paused recording is never stopped this way, and a warning
+that was showing is withdrawn when you pause; the 15 seconds start again when you resume. Oatcake
+tells which apps have a microphone open from Core
 Audio (`Sources/OatcakeCore/CallDetector.swift`); it doesn't listen until you record. Both are
 switches in Settings › General.
 
 ### The menu bar
 
-While a call is being recorded the menu bar shows its running time, with **Stop Recording…**
-(which asks first) in its menu. When not recording, the Oatcake icon is there if **Run in the
+While a call is being recorded the menu bar shows its running time, with **Pause Recording** and
+**Stop Recording…** (which asks first) in its menu. While it's paused, the red dot gives way to a
+pause sign and the word **Paused**, beside the time recorded so far, and the menu has **Resume
+Recording**. When not recording, the Oatcake icon is there if **Run in the
 background** is on or calendar details are shown. **Show my next call in the menu bar** in Settings
 › Calendars › Reminders adds the time until your next call and lists up to six calls today and
 tomorrow (click one to open its Record a call screen). The menu offers **Record a Call…** when not

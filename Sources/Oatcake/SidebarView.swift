@@ -519,11 +519,15 @@ private struct LiveRow: View {
         // What's true of it: on its way up, recording, or not recording at all.
         let state = model.recording.status.state
         let failed = model.recording.recorderFailure != nil
-        let recording = state == .recording && !failed
-        let label = failed ? "Couldn’t record" : state == .starting ? "Starting…" : recording ? "Recording · \(clock(model.recording.status.elapsed ?? 0))" : "Recording stopped"
+        let paused = state == .recording && !failed && model.recording.paused
+        let recording = state == .recording && !failed && !paused
+        let time = clock(model.recording.status.elapsed ?? 0)
+        let label = failed ? "Couldn’t record" : state == .starting ? "Starting…" : paused ? "Paused · \(time)" : recording ? "Recording · \(time)" : "Recording stopped"
         return HStack(spacing: 9) {
             if recording {
                 RecDot()
+            } else if paused {
+                Image(systemName: "pause.fill").foregroundStyle(.secondary).font(.caption2)
             } else if failed {
                 Image(systemName: "xmark.octagon.fill").foregroundStyle(.red).font(.caption)
             } else {
