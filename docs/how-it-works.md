@@ -296,8 +296,9 @@ The meeting is a folder in the folder you picked: `2026-11-05 1400 Weekly sync/`
 `summary.md`, `todo.md` (action items, as `- [ ] Task — Owner — due Fri, Oct 30 — [12:34]`),
 `transcript.md`, `notes.md` (your own notes, untouched; prep notes have no time) and
 `meeting.json` (title, times, participants), plus `draft.md` once you've written a
-[draft for sharing](#draft-for-sharing). A long turn in the transcript is broken at a pause
-about every half minute, each part with its own time.
+[draft for sharing](#draft-for-sharing) and `chapters.md` (the call's topics and the time each
+starts, as `- [12:34] Pricing`) for a call of ten minutes or more. A long turn in the transcript
+is broken at a pause about every half minute, each part with its own time.
 
 Saving doesn't involve the summary model: the meeting is written straight away with its transcript
 and notes, and its summary and to-dos are written in the background and appear in the meeting when
@@ -305,6 +306,13 @@ they're ready. Your notes steer what the summary focuses on but aren't copied in
 summary can't be written (the model's download was interrupted, a server of your own that's down),
 the meeting says why in plain words (the raw message is behind Details) and shows **Write summary**
 to try again later.
+
+With the summary, the model is asked for the call's chapters: its main topics, twelve at most,
+each with the time it starts. A time is kept only as the time of a line in the transcript, and a
+topic without one is dropped. They're kept in `chapters.md`, so they're read without the model from
+then on, and can be changed there as Markdown. A call under ten minutes has none, and neither has
+a transcript without times (some imports). If the model's reply for them can't be read, the
+meeting has no chapters; its summary and to-dos are written all the same.
 
 Summaries, to-dos, drafts for sharing and Ask's answers call everyone they/them. The model only
 has a name to go on, and guessed wrong: a man with a name it read as a woman's was "she", and
@@ -333,13 +341,20 @@ to-dos, the transcript, your notes or the draft) on the clipboard under the meet
 formatted for Google Docs, Pages or mail and as Markdown for anything that only takes plain text,
 and **Share** sends the same text with Mail, Messages or another app.
 
+A meeting with chapters lists them above its transcript, under **Chapters**: each topic with the
+time it starts. Click one to go to that line of the transcript; with saved audio, the player goes
+to that moment too. A meeting without chapters shows no list. Search, Ask and the
+[MCP server](settings.md#other-apps-local-mcp-server) don't read chapters, and Copy and Share leave them out.
+
 ### Listening to the recording
 
 If a meeting has saved audio, a player sits below its title, with the recording's length. Use the
 slider or click a time in the rendered transcript to jump to that point in the recording, before or
 after pressing play. Space plays and pauses while no text field has the keyboard, and ⌥← and ⌥→ go
 back and on 15 seconds. If playback is paused, it
-stays paused at the new time. Playback stops when you leave the meeting. For calls recorded in
+stays paused at the new time. In a meeting with chapters, a small mark under the slider shows where
+each one starts; rest the pointer on a mark for its title, and click the chapter in the list above
+the transcript to go there. Playback stops when you leave the meeting. For calls recorded in
 Oatcake, turn on [Keep call audio after saving](settings.md#storage) to make audio available for
 future meetings.
 
@@ -351,7 +366,9 @@ tab and confirm. With [summary templates](settings.md#summaries) set up, Regener
 lists them: the meeting's summary is written with the one you pick, and the meeting keeps it for
 any summary written of it later. Only that part is asked for and replaced, edits and ticks
 included; the rest of the meeting stays as it is. The old one stays until the new one is ready,
-and stays if it fails or is changed somewhere else meanwhile.
+and stays if it fails or is changed somewhere else meanwhile. Regenerate Summary asks for the
+meeting's chapters again too: the new ones take the place of those in `chapters.md`, and if none
+come back, the ones there stay.
 
 ### Draft for sharing
 

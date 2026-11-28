@@ -66,6 +66,8 @@ public struct MeetingFiles: Equatable, Sendable {
     public var todo: String
     /// The draft for sharing (Draft for Sharing…), in meetings it has been written for; "" elsewhere.
     public var draft: String
+    /// The call's chapters (chapters.md), in meetings they've been written for; "" elsewhere.
+    public var chapters: String
     public var meta: MeetingMeta
 }
 
@@ -82,6 +84,7 @@ public struct SearchHit: Equatable, Sendable {
 
 public enum MeetingFile: String, CaseIterable, Sendable {
     case summary = "summary.md", transcript = "transcript.md", notes = "notes.md", todo = "todo.md", draft = "draft.md"
+    case chapters = "chapters.md"
 }
 
 /// The most folded text search keeps between searches. A bigger library has the rest read again each time.
@@ -177,7 +180,7 @@ public final class Meetings: @unchecked Sendable {
         // A file that's a link out of the Meetings folder reads as empty, as if it weren't there.
         let text = { (name: String) in fileInside(self.root, dir, name).map(readText) ?? "" }
         return MeetingFiles(summary: text("summary.md"), transcript: text("transcript.md"), notes: text("notes.md"),
-                            todo: text("todo.md"), draft: text(MeetingFile.draft.rawValue),
+                            todo: text("todo.md"), draft: text(MeetingFile.draft.rawValue), chapters: text(MeetingFile.chapters.rawValue),
                             meta: fileInside(root, dir, "meeting.json").flatMap { tryJSON(MeetingMeta.self, $0) } ?? MeetingMeta())
     }
 

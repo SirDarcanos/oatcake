@@ -4,6 +4,8 @@ import SwiftUI
 struct RecordingPlayerView: View {
     let url: URL?
     let playback: RecordingPlayback
+    /// The meeting's chapters, marked along the slider. None in a meeting that has no chapters.
+    var chapters: [Chapter] = []
     let showInFinder: () -> Void
     @ViewState private var recordingRemoved = false
 
@@ -77,6 +79,7 @@ struct RecordingPlayerView: View {
                        in: 0...playback.duration) { Text("Recording position") }
                     .labelsHidden()
                     .accessibilityValue("\(clock(playback.elapsed)) of \(clock(playback.duration))")
+                    .overlay { if !chapters.isEmpty { chapterMarks } }
                 Text("\(clock(playback.elapsed)) / \(clock(playback.duration))")
                     .font(.callout.monospacedDigit())
                     .foregroundStyle(.secondary)
@@ -86,6 +89,36 @@ struct RecordingPlayerView: View {
         }
         .controlSize(.small)
         .frame(maxWidth: 380, alignment: .leading)
+    }
+
+    /// How wide the slider's knob is. Its middle stops half of this short of each end of the slider,
+    /// so that's where the recording's start and end are along it.
+    private static let knobWidth: CGFloat = {
+        let slider = NSSlider()
+        slider.controlSize = .small
+        return slider.knobThickness
+    }()
+
+    /// A small mark where each chapter starts, with its title to hover for. The marks hang just
+    /// under the slider, not on it, so none is in the way of a click or a drag there. VoiceOver
+    /// has the chapters as the list on the Transcript tab.
+    private var chapterMarks: some View {
+        GeometryReader { slider in
+            let inset = Self.knobWidth / 2
+            let travel = max(0, slider.size.width - Self.knobWidth)
+            // Known by their place as text, not as a number: the meeting's page finds a line of the
+            // transcript to scroll to by its number, and a mark mustn't answer to it.
+            ForEach(Array(zip(chapters.indices.map { "mark \($0)" }, chapters)), id: \.0) { _, chapter in
+                if chapter.at < playback.duration {
+                    Capsule().fill(.secondary).frame(width: 2, height: 5)
+                        // More to hover over than the mark itself.
+                        .frame(width: 8, height: 8).contentShape(Rectangle())
+                        .help(chapter.title)
+                        .position(x: inset + travel * chapter.at / playback.duration, y: slider.size.height + 4)
+                }
+            }
+        }
+        .accessibilityHidden(true)
     }
 
     private func message(for failure: RecordingPlayback.Failure) -> some View {
