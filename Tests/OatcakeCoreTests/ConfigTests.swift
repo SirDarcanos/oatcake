@@ -16,6 +16,16 @@ import Testing
     }
 
     /// The templates offered for a meeting: those with a name and instructions.
+    /// The sentence for the call's chat: Oatcake's own until you've written one.
+    @Test func recordingNotice() {
+        var config = Config.defaults()
+        #expect(config.recordingNotice.isEmpty && config.recordingNoticeText == Config.defaultRecordingNotice)
+        config.recordingNotice = " \n"
+        #expect(config.recordingNoticeText == Config.defaultRecordingNotice)
+        config.recordingNotice = "  This call is recorded for my notes.\n"
+        #expect(config.recordingNoticeText == "This call is recorded for my notes.")
+    }
+
     @Test func summaryTemplateChoices() {
         var config = Config.defaults()
         config.summaryTemplates = [SummaryTemplate(name: "1:1", instructions: "Wins."), SummaryTemplate(name: " ", instructions: "Unnamed."),
@@ -163,6 +173,7 @@ import Testing
         changed.todoInstructions = "Only my own action items."
         changed.summaryTemplates = [SummaryTemplate(name: "1:1", instructions: "Wins and blockers.")]
         changed.sharingInstructions = "Write it in French."
+        changed.recordingNotice = "This call is recorded for my notes."
         changed.ignoredEvents = ["Lunch"]
         changed.todosEnabled = false
         changed.mcpEnabled = true

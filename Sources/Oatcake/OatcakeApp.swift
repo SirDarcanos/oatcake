@@ -201,6 +201,9 @@ private struct RecordingItems: View {
         Divider()
         Button("Join Call") { if let call { NSWorkspace.shared.open(call) } }.disabled(call == nil)
         Button("Show Live Notes") { model.showWindow(); model.selection = .live }.disabled(recording.live == nil)
+        Divider()
+        // Not only during a call: people are often told before recording starts.
+        Button("Copy Recording Notice") { model.copyRecordingNotice() }
     }
 }
 

@@ -58,3 +58,4 @@ Tell the people on the call that you're recording. Oatcake records their side of
 what they say and, once you've put a name to a voice, keeps a fingerprint of that voice on your
 Mac so it can recognise them next time (Settings › People lists them, and **Forget…** removes
 one). Whether you need their agreement depends on where you and they are; asking costs nothing.
+**Copy recording notice**, on a call's screen, gives you a sentence to paste into the call's chat.

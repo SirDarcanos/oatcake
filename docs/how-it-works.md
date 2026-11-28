@@ -99,7 +99,7 @@ The window's commands are in the menus: File (New Folder, Refresh Calendars, Mov
 Meetings, Ask About Your Meetings), View (the meeting's tabs, the To-dos page's Open, Done and All,
 and Bigger Text, Smaller Text and Actual Size for what you read and type), Go (Back, Forward,
 Home, To-dos, All Meetings), Meeting (everything in the open meeting's **⋯** menu), Recording
-(Record a Call…, Stop Recording…, Join Call, Show Live Notes) and Help, which opens these pages. [Keyboard shortcuts](keyboard-shortcuts.md)
+(Record a Call…, Stop Recording…, Join Call, Show Live Notes, Copy Recording Notice) and Help, which opens these pages. [Keyboard shortcuts](keyboard-shortcuts.md)
 lists the keys. Bigger Text (⌘+), Smaller Text (⌘-) and Actual Size (⌘0) change the size of
 summaries, transcripts (the meeting's, the live one and Who's who's), notes, answers, the meeting
 list, to-dos, times and section headings.
@@ -225,7 +225,11 @@ drawn by a third helper, `Oatcake
 is in full screen.
 
 A recording started from a calendar event keeps the event's **Join the call** button on its
-screen, for when you press record before joining.
+screen, for when you press record before joining. Beside it, **Copy recording notice** puts a
+sentence saying the call is being recorded on the clipboard, to paste into the call's chat ("I'm
+recording this call so I can take notes. Tell me if you'd rather I didn't.", or
+[your own wording](settings.md#general)). Oatcake has no part in the call, so it can't say it for
+you: telling people is yours to do (see [Before you record](install.md#before-you-record)).
 
 ## 2. Process
 

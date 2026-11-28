@@ -26,8 +26,8 @@ system-wide shortcut. The Ask field shows ⌘L until it has the keyboard. Hover 
 icon to see its key: Start recording, Stop, Save, Cancel, the new folder icon and the calendar
 refresh icon say it there.
 
-Go › Home, To-dos and All Meetings, Recording › Join Call and Show Live Notes, and Help › Oatcake
-Help (these pages) have no keys of their own.
+Go › Home, To-dos and All Meetings, Recording › Join Call, Show Live Notes and Copy Recording
+Notice, and Help › Oatcake Help (these pages) have no keys of their own.
 
 ## In a meeting
 
