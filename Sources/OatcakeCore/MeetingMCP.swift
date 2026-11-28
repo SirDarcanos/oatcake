@@ -116,9 +116,11 @@ final class MeetingMCP: Sendable {
         return atMeeting(child, path.dropFirst(), body)
     }
 
+    /// A meeting's documents. The summary comes without its "Your notes" section: the notes are a
+    /// document of their own, and are given once.
     private func documents(_ dir: Int32, todos: Bool) -> [String: String] {
         Dictionary(uniqueKeysWithValues: Self.files.filter { todos || $0 != "todo" }.compactMap { name in
-            string(dir, name + ".md").map { (name, $0) }
+            string(dir, name + ".md").map { (name, name == "summary" ? withoutYourNotes($0) : $0) }
         })
     }
 

@@ -93,6 +93,11 @@ Everything Oatcake does today, with a link to where each is described. Planned w
 - A summary and to-dos written by a language model on this Mac, steered by your notes, in the
   background after the meeting is saved. [Save](how-it-works.md#4-save),
   [Language model](models.md#language-model)
+- Each point in a summary with the time it rests on: click it to go to that line of the
+  transcript. A time that isn't a transcript line's is dropped. [Save](how-it-works.md#4-save)
+- Your own notes shown as yours: copied word for word to the end of the summary under **Your
+  notes**, apart from what the model wrote, and left out of what's copied, shared or drafted for
+  other people. [Save](how-it-works.md#4-save)
 - Your own summary instructions, to-do instructions and jargon. [Summaries](settings.md#summaries)
 - Reasoning on or off for each task, for Oatcake's own models and for a server of your own once
   you've said which switch it takes (Ollama or llama.cpp). [Summaries](settings.md#summaries)
@@ -146,6 +151,9 @@ Everything Oatcake does today, with a link to where each is described. Planned w
   [Listening to the recording](how-it-works.md#listening-to-the-recording)
 - **Copy** and **Share**, formatted for documents and mail and as Markdown.
   [Reading and editing](how-it-works.md#reading-and-editing)
+- Web links in a summary or draft show their whole address under the pointer, and ask before
+  opening when their text isn't their address. [Reading and editing](how-it-works.md#reading-and-editing),
+  [Security](security.md)
 - Folders within folders, meetings dragged or moved between them, several at a time; rename, Show
   in Finder, Move to Trash and Undo to put back. A meeting dragged out of Oatcake is its folder, or
   its summary as text. [Organising meetings](how-it-works.md#organising-meetings)

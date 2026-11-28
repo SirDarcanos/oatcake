@@ -503,8 +503,27 @@ struct MeetingView: View {
                 model.openMeeting(rel)
                 return .handled
             }
-            return url.scheme == "https" || url.scheme == "http" ? .systemAction : .discarded
+            // A web link in the summary or the draft doesn't come this way: it goes to openWebLink
+            // with its text. Nothing else here is opened.
+            return .discarded
         })
+    }
+
+    /// A click on a web link in the summary or the draft, which the model wrote from what was said on
+    /// the call. One whose text is its address opens in the browser; any other is asked about first,
+    /// with the whole address in the question (linkClick). Opening isn't the default answer when
+    /// the text names another site or the address hides where it goes.
+    func openWebLink(_ text: String, _ url: URL) {
+        switch linkClick(text: text, url: url) {
+        case .open:
+            NSWorkspace.shared.open(url)
+        case .ask(let question):
+            model.confirm(Confirmation(title: question.title, text: question.text, ok: "Open link", cancel: "Cancel", destructive: question.misleading) {
+                NSWorkspace.shared.open(url)
+            })
+        case .ignore:
+            break
+        }
     }
 
     /// Under the title, and in what Copy and Share take: when it was, how long, and who with.

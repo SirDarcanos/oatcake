@@ -32,7 +32,7 @@ import Testing
         #expect(draft.todo == "- [ ] Send the deck — Jane Doe — due Friday — [00:04]\n- [ ] Book a room\n" && draft.todoProblem == nil)
         let sent = server.requests.map(\.messages)
         #expect(sent.count == 2 && sent[0].system == sent[1].system)
-        #expect(sent[0].user.hasSuffix("Write three bullet points, in French.") && !sent[0].user.contains("Cover every topic"))
+        #expect(sent[0].user.hasSuffix("Write three bullet points, in French.\n" + summaryTimesFormat) && !sent[0].user.contains("Cover every topic"))
         #expect(sent[1].user.contains(#"{"todos": ["#) && server.requests[0].json["response_format"] == nil)
         #expect(sent[1].user.contains("\n\nList only what John Doe agreed to do.\nFor each: task") && !sent[1].user.contains("small talk"))
         let shared = try #require(sent[0].user.range(of: "I will send the deck on Friday.\n\n")).upperBound
@@ -49,7 +49,7 @@ import Testing
         config.llm.reasoning.summary = false
         config.llm.reasoning.todos = true
         _ = try await draftSummary(config, meeting: rel)
-        #expect(server.requests[2].messages.user.hasSuffix(defaultSummaryInstructions))
+        #expect(server.requests[2].messages.user.hasSuffix(defaultSummaryInstructions + "\n" + summaryTimesFormat))
         #expect(server.requests[3].messages.user.hasSuffix(defaultTodoInstructions + "\n" + todosFormat))
         #expect(server.requests[2...].allSatisfy { $0.leavesSampling })
 
@@ -77,7 +77,7 @@ import Testing
         config.summaryInstructions = "Write in Italian."
         let summary = try await draftSummary(config, meeting: rel, only: .summary)
         #expect(server.requests.count == 1 && server.requests[0].json["response_format"] == nil)
-        #expect(server.requests[0].messages.user.hasSuffix("Write in Italian."))
+        #expect(server.requests[0].messages.user.hasSuffix("Write in Italian.\n" + summaryTimesFormat))
         #expect(summary.summary == "## Replacement\nShip on Friday.\n" && summary.todo.isEmpty && summary.todoProblem == nil)
         config.todoInstructions = "List only what John agreed to do."
         let todos = try await draftSummary(config, meeting: rel, only: .todos)
@@ -106,7 +106,7 @@ import Testing
         let asked = { server.requests.last?.messages.user ?? "" }
 
         let draft = try await draftSummary(config, meeting: rel, only: .summary, template: .picked("1:1 I lead"))
-        #expect(asked().hasSuffix("List wins and blockers.") && !asked().contains("Italian"))
+        #expect(asked().hasSuffix("List wins and blockers.\n" + summaryTimesFormat) && !asked().contains("Italian"))
         // Not kept until the summary is written, and not when it can't be (changed meanwhile).
         #expect(try store.read(rel).meta.template == nil)
         #expect(throws: (any Error).self) {
@@ -119,14 +119,14 @@ import Testing
 
         // Written again later (Write summary, names put right): the meeting's own template.
         _ = try await draftSummary(config, meeting: rel)
-        #expect(server.requests.dropLast().last?.messages.user.hasSuffix("List wins and blockers.") == true)
+        #expect(server.requests.dropLast().last?.messages.user.hasSuffix("List wins and blockers.\n" + summaryTimesFormat) == true)
         // Regenerating to-dos leaves it alone.
         try writeRegenerated(.todos, SummaryDraft(summary: "", todo: ""), config: config, meeting: rel, previous: "", template: .picked(nil))
         #expect(try store.read(rel).meta.template == "1:1 I lead")
 
         // Back to the default.
         let plain = try await draftSummary(config, meeting: rel, only: .summary, template: .picked(nil))
-        #expect(asked().hasSuffix("Write in Italian."))
+        #expect(asked().hasSuffix("Write in Italian.\n" + summaryTimesFormat))
         try writeRegenerated(.summary, plain, config: config, meeting: rel, previous: draft.summary, template: .picked(nil))
         meta = try store.read(rel).meta
         #expect(meta.template == nil && meta.recording == "2026-11-09T10-00-00-000Z")
@@ -134,9 +134,9 @@ import Testing
         // A template that has gone since, or has no instructions: the summary instructions, and none is kept.
         try store.setSummaryTemplate(rel, "Deleted since")
         _ = try await draftSummary(config, meeting: rel, only: .summary)
-        #expect(asked().hasSuffix("Write in Italian."))
+        #expect(asked().hasSuffix("Write in Italian.\n" + summaryTimesFormat))
         _ = try await draftSummary(config, meeting: rel, only: .summary, template: .picked("Empty"))
-        #expect(asked().hasSuffix("Write in Italian."))
+        #expect(asked().hasSuffix("Write in Italian.\n" + summaryTimesFormat))
         try writeRegenerated(.summary, plain, config: config, meeting: rel, previous: plain.summary, template: .picked("Empty"))
         #expect(try store.read(rel).meta.template == nil)
     }
@@ -180,7 +180,7 @@ import Testing
         #expect(sent.hasPrefix("Meeting: Weekly sync\nParticipants: John Doe, Jane Doe\n") && sent.contains("WooCommerce"))
         #expect(sent.contains("John Doe's own notes ([mm:ss] is the time into the call):\n- [00:03] Launch budget\n\n"))
         #expect(sent.contains("Transcript ([mm:ss] is the time into the call):\n**[00:00] John Doe:** Morning.") && sent.contains("A budget of 4,000 pounds, and I ship on Friday.\n\n"))
-        #expect(sent.hasSuffix("The summary as it stands:\n\(edited.trimmed)\n\n\(changeTask)\n\nThe change asked for: Add the numbers we agreed."))
+        #expect(sent.hasSuffix("The summary as it stands:\n\(edited.trimmed)\n\n\(changeTask)\n\(changeTimesFormat)\n\nThe change asked for: Add the numbers we agreed."))
         #expect(changeTask.contains("only that change") && changeTask.contains("same '## ' headings") && changeTask.contains("Do not list action items"))
         // The summary's reasoning switch.
         #expect(server.requests[0].json["reasoning_effort"] as? String == "medium")
@@ -308,14 +308,14 @@ import Testing
         #expect(suggestedSummaryTemplate(for: "Another call", in: store.tree(), config: config) == nil)
         #expect(suggestedSummaryTemplate(for: "Weekly sync", in: nil, config: config) == nil)
         try await writeSummary(config, meeting: first)
-        #expect(server.requests.last?.messages.user.hasSuffix("List decisions first.") == true)
+        #expect(server.requests.last?.messages.user.hasSuffix("List decisions first.\n" + summaryTimesFormat) == true)
 
         let second = try saveCall("second", started: "2026-11-17T14:00:00Z", template: nil)
         let latest = try #require(latestMeeting(titled: "Weekly Sync!", in: store.tree()))
         #expect(latest.path == second && latest.summaryTemplate == nil)
         #expect(suggestedSummaryTemplate(for: "Weekly sync", in: store.tree(), config: config) == nil)
         try await writeSummary(config, meeting: second)
-        #expect(server.requests.last?.messages.user.hasSuffix("Use the standard format.") == true)
+        #expect(server.requests.last?.messages.user.hasSuffix("Use the standard format.\n" + summaryTimesFormat) == true)
     }
 
     /// A server of your own is sent as much of a call at once as its context holds, as you've set it:

@@ -72,13 +72,15 @@ extension MeetingView {
     }
 
     /// What Copy and Share take: the tab you're on, as Markdown under the meeting's title and date.
+    /// The summary goes without its "Your notes" section: your notes are yours, and have a tab of
+    /// their own to copy or share from.
     private var shareText: String {
         let part = { (key: FileKey) in forReading(files?[key] ?? "").trimmed }
         var parts = ["# \(meetingTitle(node))", metaLine]
         switch tab {
         case .summary:
             if model.config.todosEnabled, !part(.todos).isEmpty { parts.append("## To-dos\n\n\(part(.todos))") }
-            parts.append(part(.summary))
+            parts.append(withoutYourNotes(forReading(files?[.summary] ?? "")).trimmed)
         case .transcript: parts.append(part(.transcript))
         case .notes: parts.append(part(.notes))
         case .draft: parts.append(part(.draft))

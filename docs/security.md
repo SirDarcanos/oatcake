@@ -10,8 +10,31 @@
   the folder picker. The app itself never records: the recorder app captures audio on its own.
 - Summaries and answers are drawn as Markdown with any HTML shown as text. Links in Ask's answers
   and in a brief to anything but a meeting are shown as text, not made clickable. A web link in a
-  summary or a draft for sharing is a link: clicking it opens your browser (only `http` and `https`
-  addresses).
+  summary or a draft for sharing stays a link, because you paste your own into them, but the model
+  wrote the rest from what was said on the call, so a link's text needn't be where it goes:
+  - Resting the pointer on a link shows its whole address.
+  - A click opens the browser straight away only when the link's text is its address: the same
+    site (whatever the capitals, with or without `www.`), port, page, query and fragment, with or
+    without a slash at the end. The text may leave `https://` off; a scheme it does write has to
+    be the link's.
+  - Any other link asks first, naming the site it opens and showing the whole address (the first
+    400 characters of a longer one), with **Open link** and **Cancel**: text that is words, or a
+    site's name alone when the link goes to a page on it.
+  - Text that is itself another site's address is the dangerous case: the question says both
+    ("Its text says bank.example, but it opens elsewhere.example"), and Return doesn't open it.
+    Only text that is nothing but an address is read this way, not a sentence with one in it,
+    which gets the ordinary question.
+  - An address written to hide where it goes always asks, even when its text matches, and Return
+    doesn't open it: a sign-in name before an `@` (`https://bank.example@elsewhere.example`), a
+    site's name in `%` codes, or a name in another alphabet, whose letters can look like another
+    site's. Each is shown as the site it really opens (`xn--…` for the last). A look-alike in
+    plain letters (`rn` for `m`) can't be told from a real name: the address in the question is
+    there to be read.
+  - Only `http` and `https` addresses are ever opened. Mail, file and other apps' links in a
+    summary do nothing when clicked, as before.
+
+  The rule is `linkClick` in `Sources/OatcakeCore/Links.swift`. It covers a click in Oatcake: a
+  summary copied into another app carries its links with it, as before.
 - Speech models are fetched from pinned commits (see [Speech models](models.md#speech-models)).
 - The language model and the program that runs it are fixed builds. The model's file is checked
   against its SHA-256 when it's downloaded, and again before the model is started whenever the
@@ -28,7 +51,17 @@
 - What's said on a call ends up in front of the model, so its replies are treated as text from a
   stranger: a suggested name is only offered if it was said in the call, to-dos, chapters and
   Ask's first step are held to a fixed shape, a chapter's time is kept only as the time of a line
-  in the transcript, and links are handled as above.
+  in the transcript, a time on a point in a summary is kept only if a line of the transcript
+  starts at it (and dropped otherwise, never moved), and links are handled as above.
+- Your notes are copied into a summary by Oatcake itself, under **Your notes**, never by the
+  model, which isn't shown that section when it changes a summary and can't write one under that
+  heading. The section is left out of whatever takes a summary to other people (Copy Summary,
+  Share, a meeting's summary dragged into another app as text, a draft for sharing) and of a
+  brief. Ask, for the meeting that's open, and the MCP server are given your notes anyway, so they
+  get them once, as `notes.md`; the other meetings Ask finds come without their notes, as before.
+  The section is recognised by its heading and runs to the end of the summary, so text you add
+  below it is treated as your notes too, and a section whose heading you rename is part of the
+  summary again. A meeting's folder dragged out, or opened in another app, has all its files.
 - Updates are installed only from a `latest.json` signed with Oatcake's release key, only if the
   zip matches its checksum, and only if the new app carries the running app's code-signing
   identity (see [Updates](updates.md)).

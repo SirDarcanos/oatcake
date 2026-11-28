@@ -39,11 +39,12 @@ public func folderForRecording(suggested: String, brief: (folder: String, sugges
 }
 
 /// What a brief takes from a meeting: its summary, to-dos and meeting.json, or nil when it has no
-/// summary. Its transcript and notes aren't read.
+/// summary. Its transcript and notes aren't read, so the summary comes without its "Your notes"
+/// section, and without its times in the call, as the to-dos do (briefTodos).
 private func briefFiles(_ meetings: Meetings, _ rel: String) -> (summary: String, todo: String, meta: MeetingMeta)? {
     guard !rel.isEmpty, let dir = try? resolveInside(meetings.root, rel) else { return nil }
     let text = { (file: MeetingFile) in fileInside(meetings.root, dir, file.rawValue).map(readText) ?? "" }
-    let summary = forReading(text(.summary)).trimmed
+    let summary = withoutTimes(withoutYourNotes(forReading(text(.summary)))).trimmed
     guard !summary.isEmpty else { return nil }
     return (summary, text(.todo), fileInside(meetings.root, dir, "meeting.json").flatMap { tryJSON(MeetingMeta.self, $0) } ?? MeetingMeta())
 }

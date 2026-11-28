@@ -66,6 +66,31 @@ import Testing
         #expect(answer.hasSuffix("Question: What was the budget for the offsite?"))
     }
 
+    /// The open meeting's notes are given to the model once, as notes: its summary comes without its
+    /// "Your notes" section. A meeting the search finds is given without its notes, as before.
+    @Test func yourNotesAreGivenOnce() async throws {
+        let meetings = TestMeetings()
+        defer { meetings.remove() }
+        let sync = "Team/2026-11-09 1000 Weekly sync", earlier = "Team/2026-11-02 1000 Weekly sync"
+        try meetings.write(sync, .transcript, "**[12:34] Jane Doe:** I will book the café for the offsite.\n",
+                           meta: #"{"title":"Weekly sync","startedAt":"2026-11-09T10:00:00.000Z","participants":["John Doe","Jane Doe"]}"#)
+        try meetings.write(sync, .summary, "## Offsite\n- Jane Doe books the café. [12:34]\n\n## Your notes\n\n- Ask about the giraffe\n")
+        try meetings.write(sync, .notes, "- Ask about the giraffe\n")
+        try meetings.write(earlier, .summary, "## Offsite\n- The offsite is in March. [03:10]\n\n## Your notes\n\n- Zebra budget?\n",
+                           meta: #"{"title":"Weekly sync","startedAt":"2026-11-02T10:00:00.000Z"}"#)
+        try meetings.write(earlier, .notes, "- Zebra budget?\n")
+        try meetings.write(earlier, .transcript, "**[03:10] Jane Doe:** The offsite is in March.\n")
+        let server = try await StandIn.model { $0.json["response_format"] != nil ? #"{"beyond":true,"search":["offsite"]}"# : "In March [M2 03:10]." }
+        var config = server.config
+        config.outputDir = meetings.root.path
+        _ = try await OatcakeCore.ask(config, meeting: sync, question: "When is the offsite?")
+        let given = try #require(server.requests.last).messages.user
+        #expect(given.contains("Summary:\n## Offsite\n- Jane Doe books the café. [12:34]\n\nJohn Doe's own notes:\n- Ask about the giraffe\n\n"))
+        #expect(given.components(separatedBy: "Ask about the giraffe").count == 2)
+        // Another meeting's notes weren't given before summaries carried them, and still aren't.
+        #expect(given.contains("[M2] Weekly sync") && given.contains("- The offsite is in March. [03:10]") && !given.contains("Zebra") && !given.contains("Your notes"))
+    }
+
     @Test func askFromHome() async throws {
         let meetings = TestMeetings()
         defer { meetings.remove() }

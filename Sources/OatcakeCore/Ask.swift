@@ -214,7 +214,8 @@ func section(_ title: String, _ body: String) -> String? {
 private func openMeetingText(_ config: Config, _ rel: String, _ files: MeetingFiles, question: String, tokens: Int) -> String {
     let before = [
         heading(1, rel, files.meta, note: " (the meeting \(config.myName) has open)"),
-        section("Summary", forReading(files.summary)),
+        // Your notes are given below as notes, once.
+        section("Summary", withoutYourNotes(forReading(files.summary))),
         config.todosEnabled ? section("To-dos ([x] = done)", files.todo) : nil,
         section("\(config.myName)'s own notes", files.notes),
     ].compactMap { $0 }.joined(separator: "\n\n")
@@ -314,7 +315,8 @@ func otherMeetings(_ meetings: Meetings, others: [TreeNode], besides rel: String
         }
         let text = [
             heading(found.count + (rel == nil ? 1 : 2), node.path, files.meta),
-            section("Summary", forReading(files.summary)) ?? "Summary: none was written.",
+            // As before summaries carried your notes: the other meetings' notes aren't given.
+            section("Summary", withoutYourNotes(forReading(files.summary))) ?? "Summary: none was written.",
             todos ? section("To-dos ([x] = done)", files.todo) : nil,
             transcript,
         ].compactMap { $0 }.joined(separator: "\n\n")

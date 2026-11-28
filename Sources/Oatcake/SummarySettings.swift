@@ -32,7 +32,7 @@ extension SettingsView {
         } header: {
             Text("Summary")
         } footer: {
-            Text("What the model writes once it has read the transcript. Change the headings, the level of detail or the language.").settingsHint()
+            Text("What the model writes once it has read the transcript. Change the headings, the level of detail or the language. Each point still comes with its time in the call, and your notes are added at the end.").settingsHint()
         }
         TemplatesSections()
         if model.config.todosEnabled {

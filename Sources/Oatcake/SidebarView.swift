@@ -27,7 +27,8 @@ struct MeetingItem: Codable, Transferable {
         CodableRepresentation(contentType: .oatcakeItem)
         ProxyRepresentation { $0.folder }
         DataRepresentation(exportedContentType: .utf8PlainText) { item in
-            Data(forReading(fileInside(item.root, item.folder, MeetingFile.summary.rawValue).map(readText) ?? "").trimmed.utf8)
+            // Dropped into another app, so without its "Your notes" section, as Copy and Share leave it out.
+            Data(withoutYourNotes(forReading(fileInside(item.root, item.folder, MeetingFile.summary.rawValue).map(readText) ?? "")).trimmed.utf8)
         }
     }
 }

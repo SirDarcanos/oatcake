@@ -154,8 +154,9 @@ that call until it's recorded (for about 30 days), so you can write them ahead a
 When that folder has earlier meetings with a summary, the screen has a **Brief** section too.
 **Write a brief** asks the model on your Mac what was agreed last time and what's still open, in a
 few points each, every point linked to the meeting it comes from. The model gets the summaries and
-to-dos (not the transcripts or your notes) of the latest three meetings that have a summary, looked
-for among the folder's latest eight. A calendar call that goes at the top level, or in a folder
+to-dos (not the transcripts or your notes, so a summary goes without its **Your notes** section
+and its times) of the latest three meetings that have a summary, looked for among the folder's
+latest eight. A calendar call that goes at the top level, or in a folder
 with no meetings yet, gets the latest meetings with its title instead. A brief is only written
 when you ask for one, and **Write it again** replaces it. It's one piece of text to select and
 copy, and web links in it are shown as text. A link to a meeting opens it, and ⌘[ comes back to
@@ -334,8 +335,8 @@ suggestion. No voice is remembered from names nobody checked, and no email addre
 The meeting says it was saved without checking who's who: **Check who's who…** opens this screen for
 it, and **Update meeting** writes its transcript and `meeting.json` again in place, puts the new
 names where the old ones were in its summary and to-dos (as whole words: each "Voice N" stands for
-one voice, so it's an exact swap wherever the model wrote it that way), and leaves your notes and
-its title as they are. Name them while the summary is still being written and it's written again
+one voice, so it's an exact swap wherever the model wrote it that way), and leaves your notes
+(`notes.md`, and the summary's copy of them) and its title as they are. Name them while the summary is still being written and it's written again
 from the named transcript. **Keep these names…** keeps the names it has, once you've confirmed
 that its voice clips are deleted. If a call can't be saved by
 itself, it waits here as usual, and so does one with audio in which no speech was found (so it
@@ -354,10 +355,35 @@ is broken at a pause about every half minute, each part with its own time.
 
 Saving doesn't involve the summary model: the meeting is written straight away with its transcript
 and notes, and its summary and to-dos are written in the background and appear in the meeting when
-they're ready. Your notes steer what the summary focuses on but aren't copied into it. If the
+they're ready. Your notes steer what the summary focuses on. If the
 summary can't be written (the model's download was interrupted, a server of your own that's down),
 the meeting says why in plain words (the raw message is behind Details) and shows **Write summary**
 to try again later.
+
+A summary says where its points come from:
+
+- **Each point has the time it rests on.** Whatever the summary instructions or template, the
+  model is asked to end each point with the time of the transcript line behind it, as `[12:34]`.
+  Click one to go to that line of the transcript, as with a to-do's time. A time is kept only if
+  a line of the transcript starts at it. One that isn't a line's is taken out and its point stays:
+  it's never moved to a line nearby. A model that gives no times leaves a summary without them,
+  and a transcript without times (some imports) isn't asked for any. A time you type into a
+  summary yourself is left as you typed it.
+- **Your notes are shown as yours.** When the summary is written, Oatcake copies `notes.md` as it
+  is then, word for word, to the end of `summary.md` under a **Your notes** heading. The model
+  doesn't write that section, and one it writes under that heading itself is dropped. A meeting
+  with no notes has no section. It's ordinary Markdown: everything from the `## Your notes` line
+  to the end of the file, so write anything of your own above it. Edit or delete it and it stays
+  as you left it until the summary is regenerated.
+
+Your notes are for you, so a summary goes to other people without them. The **Your notes**
+section is left out of what Copy Summary and Share take, of a meeting's summary dragged into
+another app as text, and of what a [draft for sharing](#draft-for-sharing) and a
+[brief](#1-record) are written from. Ask (for the meeting that's open) and the
+[MCP server](settings.md#other-apps-local-mcp-server) are given your notes as the notes
+themselves (`notes.md`), so they get the summary without a second copy; the other meetings Ask
+finds are given without their notes, as before. To pass your notes on, use Copy My Notes or Share
+on the My notes tab. A meeting dragged out as its folder is all its files, as it always was.
 
 With the summary, the model is asked for the call's chapters: its main topics, twelve at most,
 each with the time it starts. A time is kept only as the time of a line in the transcript, and a
@@ -389,9 +415,17 @@ meeting's right-click menu in the list. Those for one tab (**Regenerate Summary*
 Summary…**, **Draft for Sharing…**) are greyed out on a tab they don't apply to, and in the
 right-click menu of a meeting that isn't open. Copy is named for the tab you're on (**Copy Summary**, **Copy Transcript**,
 **Copy My Notes**, **Copy Draft**) and puts that tab (the summary with its
-to-dos, the transcript, your notes or the draft) on the clipboard under the meeting's title and date,
+to-dos and without its **Your notes** section, the transcript, your notes or the draft) on the clipboard under the meeting's title and date,
 formatted for Google Docs, Pages or mail and as Markdown for anything that only takes plain text,
 and **Share** sends the same text with Mail, Messages or another app.
+
+A web link in a summary or a draft is a link, and resting the pointer on it shows its whole
+address. The model wrote the text from what was said on the call, so a link's words needn't match
+where it goes. A link whose text is its address (`example.com/page`, with or without `https://`,
+`www.` or a slash at the end) opens in your browser when clicked. Any other asks first, showing
+the site it opens and the whole address, with **Open link** and **Cancel**. When the text is
+itself another site's address, the question says both, and Return doesn't open it. Only `http`
+and `https` addresses are ever opened.
 
 A meeting with chapters lists them above its transcript, under **Chapters**: each topic with the
 time it starts. Click one to go to that line of the transcript; with saved audio, the player goes
@@ -418,7 +452,9 @@ tab and confirm. With [summary templates](settings.md#summaries) set up, Regener
 lists them: the meeting's summary is written with the one you pick, and the meeting keeps it for
 any summary written of it later. Only that part is asked for and replaced, edits and ticks
 included; the rest of the meeting stays as it is. The old one stays until the new one is ready,
-and stays if it fails or is changed somewhere else meanwhile. Regenerate Summary asks for the
+and stays if it fails or is changed somewhere else meanwhile. A regenerated summary ends with
+your notes as they are now under **Your notes**, whatever was done to that section before.
+Regenerate Summary asks for the
 meeting's chapters again too: the new ones take the place of those in `chapters.md`, and if none
 come back, the ones there stay.
 
@@ -431,7 +467,10 @@ stands, with your edits, and the transcript and your notes, so it can add someth
 said. It's told to make that change and leave the rest as it is, with the same headings and
 style, and not to list to-dos, which stay as they are. It follows the summary's reasoning switch
 and your jargon, but not your summary instructions or a template: the summary keeps the shape it
-has. A call too long for the model to read whole beside its summary is given as
+has. The **Your notes** section isn't the model's to change: it's taken off before the model is
+given the summary and put back exactly as it was, so a request can't reword your notes. A point
+the model adds is asked for with its time, which is checked like any other; times the summary had
+already are kept. A call too long for the model to read whole beside its summary is given as
 [Ask](#5-ask) gives one, the parts of the transcript nearest what you asked for, and Oatcake says
 so when the change arrives.
 
@@ -447,7 +486,8 @@ to-dos again for other people to read, following your
 [draft for sharing instructions](settings.md#summaries), plus anything you ask for that draft alone
 ("shorter, and leave out the budget"). It's given the summary and to-dos as they are, with your
 edits, the meeting's title, its people and your jargon, and nothing else: not the transcript and
-not your notes, so it can't bring back anything you took out of the summary. The draft goes in the meeting's `draft.md` and opens in a **Draft** tab
+not your notes (the summary's **Your notes** section is left out, and so are its times in the
+call, which mean nothing to someone who wasn't on it), so it can't bring back anything you took out of the summary. The draft goes in the meeting's `draft.md` and opens in a **Draft** tab
 (⌘4), which only meetings with a draft have; edit it there, then **Copy** or
 **Share** it. Asking again replaces the draft, edits included, and says so first; the old draft
 stays until the new one is ready, and stays if it fails or is edited meanwhile. Renaming speakers
@@ -497,7 +537,8 @@ nearest folder that's still there. The meeting list's width drags, like the side
 or
 names a "Voice 2": it lists the transcript's speakers, each with their first words, and a field for
 another name. Only that meeting changes: the transcript's labels (never what was said), the names
-in its summary and to-dos, and its people in `meeting.json`. Two names can swap, and giving two
+in its summary and to-dos, and its people in `meeting.json`. Your notes keep your words, in
+`notes.md` and in the summary's **Your notes** section. Two names can swap, and giving two
 speakers one name makes them one, which the sheet says before you choose Rename, since it can't be
 undone; "Several people" stays as it is. The fingerprint saved from that
 call goes with the name, so the next call isn't recognised as the wrong person too. It stays only
