@@ -419,7 +419,11 @@ final class Jobs {
     /// Edit › Undo (⌘Z) after Change Summary…, in the main window's own list of what can be undone,
     /// as Move to Trash is: the change may arrive while another screen is showing.
     private func registerSummaryUndo(_ path: String, from previous: String, to changed: String) {
-        guard let undo = NSApp.windows.first(where: { $0.identifier?.rawValue == "main" })?.undoManager else { return }
+        guard let undo = NSApp.windows.first(where: { $0.identifier?.rawValue == "main" })?.undoManager else {
+            // The window was closed while the model wrote (Oatcake runs on without one): there's no
+            // Undo to offer, and the sheet promised one. Said as a note that stays until it's read.
+            return toast("The summary was changed while Oatcake’s window was closed, so Edit › Undo can’t put the old one back.", isError: true)
+        }
         undo.registerUndo(withTarget: self) { jobs in
             MainActor.assumeIsolated { jobs.putBackSummary(path, previous, inPlaceOf: changed) }
         }
