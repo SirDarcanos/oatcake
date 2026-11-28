@@ -175,6 +175,46 @@ import Testing
         #expect(known.micOffset == 1200.5 && known.systemOffset == 0.2 && known.interrupted == nil)
     }
 
+    /// Pause and Resume are asked for through the recording's folder, and where the recorder says it
+    /// paused is kept: read from its status during the call, and from meta.json once it's over, also
+    /// when the recorder went without finishing.
+    @Test func pausingARecording() throws {
+        let recordings = try folder()
+        defer { try? FileManager.default.removeItem(at: recordings) }
+        let id = "2026-11-10T14-00-00-000Z"
+        let dir = try make(id, in: recordings)
+        #expect(Recordings.pauses(in: dir) == nil)
+        try Recordings.setPaused(dir, true)
+        #expect(try readJSON(PauseRequest.self, dir.appendingPathComponent("pause.json")) == PauseRequest(paused: true))
+        try Recordings.setPaused(dir, false)
+        #expect(try readJSON(PauseRequest.self, dir.appendingPathComponent("pause.json")).paused == false)
+
+        let status = RecorderStatus(state: .recording, elapsed: 90, micOffset: 0.3, systemOffset: 0.1, paused: true, micPauses: [40, 89.7], systemPauses: [40.2, 89.9])
+        try encodeJSON(status).write(to: dir.appendingPathComponent("status.json"), atomically: true, encoding: .utf8)
+        var paused = try #require(Recordings.pauses(in: dir))
+        #expect(paused.mic == [40, 89.7] && paused.system == [40.2, 89.9])
+        // The recorder is killed while paused: its meta.json is written from that status, pauses and all.
+        try Data(count: 3200).write(to: dir.appendingPathComponent("mic.pcm"))
+        Recordings.finishInterrupted(try #require(Recordings.get(id, recordings: recordings)))
+        let meta = try readJSON(RecorderMeta.self, dir.appendingPathComponent("meta.json"))
+        #expect(meta.micPauses == [40, 89.7] && meta.systemPauses == [40.2, 89.9] && meta.micOffset == 0.3 && meta.interrupted == nil)
+        try FileManager.default.removeItem(at: dir.appendingPathComponent("status.json"))
+        paused = try #require(Recordings.pauses(in: dir))
+        #expect(paused.mic == [40, 89.7] && paused.system == [40.2, 89.9])
+
+        // The button follows the recorder: done when its status says what was asked, and given up on
+        // when it hasn't after five seconds.
+        let asked = Date(timeIntervalSince1970: 1_800_000_000)
+        let pause = PauseAsk(paused: true, at: asked), resume = PauseAsk(paused: false, at: asked)
+        let recording = RecorderStatus(state: .recording, elapsed: 90)
+        #expect(pause.outcome(recording, now: asked.addingTimeInterval(0.5)) == .waiting)
+        #expect(pause.outcome(status, now: asked.addingTimeInterval(0.5)) == .done)
+        #expect(pause.outcome(recording, now: asked.addingTimeInterval(5)) == .ignored)
+        #expect(resume.outcome(status, now: asked.addingTimeInterval(4.9)) == .waiting)
+        #expect(resume.outcome(status, now: asked.addingTimeInterval(5)) == .ignored)
+        #expect(resume.outcome(recording, now: asked.addingTimeInterval(60)) == .done)
+    }
+
     /// What waits under Needs review: recorded and processed recordings, and one whose recorder went
     /// without a meta.json that nobody could write, unless it's the call being recorded now.
     @Test func waitingRecordings() throws {

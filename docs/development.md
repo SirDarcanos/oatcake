@@ -80,7 +80,7 @@ microphone and system-audio permissions too.
 - `Sources/OatcakeRecorder/` — system-audio + mic recorder (helper app)
 - `Sources/RecorderContract/` — the files the recorder and Oatcake pass between them, the
   check that the recorder only records for Oatcake, and the recorder's decisions (keeping its
-  tracks lined up, restarting a capture, stopping by itself), where tests can reach them
+  tracks lined up, pausing, restarting a capture, stopping by itself), where tests can reach them
 - `Sources/OatcakeCore/` — recordings, speech pipeline, voiceprints, the language model and its
   download, summaries and templates, meeting folders, renaming speakers, calendar and its private
   address, imports (an audio or video file, Granola, Quill), Ask, updates, the MCP server

@@ -238,6 +238,16 @@ nonisolated(unsafe) private var lastPlaceholder: String?
 let liveStretch = 2 * 60 * sampleRate
 
 /**
+ * The sample at which a track was next paused after `sample`, if it was. The live transcript reads
+ * a track only as far as that in one go: what was said before a pause is finished there (nothing
+ * more of it is coming), and it's never transcribed together with what was said after, which would
+ * make one line of two moments.
+ */
+func nextPause(after sample: Int, in pauses: [Double]) -> Int? {
+    pauses.map { Int(($0 * Double(sampleRate)).rounded()) }.filter { $0 > sample }.min()
+}
+
+/**
  * Transcribes a recording while it's being made, reporting each line as it's finished. Returns once
  * the recorder has finished (meta.json is there) and everything it wrote has been transcribed, the
  * recording has been thrown away, or Oatcake itself has gone.
@@ -259,6 +269,8 @@ public func transcribeLive(_ dir: URL, config: Config = Config.load(), voiceprin
     // Samples of each track already dealt with. The call audio first, so a line of yours that only
     // echoes it is recognised as an echo straight away.
     var done: [(track: LiveTranscriptLine.Track, file: String, samples: Int)] = [(.system, "system.pcm", 0), (.mic, "mic.pcm", 0)]
+    // Where each track was paused, as last read: a status caught missing doesn't lose them.
+    var paused: (mic: [Double], system: [Double]) = ([], [])
     let oatcake = getppid()
     while true {
         guard FileManager.default.exists(dir), getppid() == oatcake else { return }
@@ -267,12 +279,25 @@ public func transcribeLive(_ dir: URL, config: Config = Config.load(), voiceprin
         // A whole stretch read: there's more of the track after it, so it's gone on to straight away.
         var behind = false
         for i in done.indices {
-            let fresh = readPcm(dir.appendingPathComponent(done[i].file), fromSample: done[i].samples, count: liveStretch)
+            // Read before the audio is, so that audio from after a pause is never read without the pause
+            // being known: the recorder says where it paused before it writes anything more.
+            paused = Recordings.pauses(in: dir) ?? paused
+            let pause = nextPause(after: done[i].samples, in: done[i].track == .mic ? paused.mic : paused.system)
+            let reach = min(liveStretch, pause.map { $0 - done[i].samples } ?? liveStretch)
+            let fresh = readPcm(dir.appendingPathComponent(done[i].file), fromSample: done[i].samples, count: reach)
+            // Everything up to a pause is in hand: it's finished, like the end of the recording.
+            let atPause = pause.map { done[i].samples + fresh.count == $0 } ?? false
+            if atPause, fresh.count < sampleRate / 2 {
+                // Too little to hold a word: stepped over, so the next look starts after the pause.
+                done[i].samples += fresh.count
+                behind = true
+                continue
+            }
             guard fresh.count >= sampleRate / 2 else { continue }
             let more = fresh.count == liveStretch
-            behind = behind || more
+            behind = behind || more || atPause
             // Once the recorder has finished, what's left is all there will be: its last words included.
-            let (utterances, consumed) = try await transcriber.transcribeFinished(fresh, last: finished && !more)
+            let (utterances, consumed) = try await transcriber.transcribeFinished(fresh, last: atPause || (finished && !more))
             let offset = Double(done[i].samples) / Double(sampleRate)
             let new = utterances.map { LiveTranscriptLine(track: done[i].track, start: $0.start + offset, end: $0.end + offset, text: $0.text) }
             if let fingerprints, done[i].track == .system, !utterances.isEmpty,
@@ -324,14 +349,44 @@ public struct MicSilence: Sendable {
 
     /// The latest look: the microphone in use (nil for none) and whether nothing is arriving from
     /// it. True when the notification is due now.
-    public mutating func look(device: String?, quiet: Bool, at now: Date) -> Bool {
+    /// While the recording is `paused` nothing is heard from the microphone at all, which isn't the
+    /// microphone being silent: the quiet spell is over, and one after Resume starts from there.
+    public mutating func look(device: String?, quiet: Bool, paused: Bool = false, at now: Date) -> Bool {
         if device != self.device {
             self.device = device
             since = nil
             said = false
         }
-        since = device != nil && quiet ? since ?? now : nil
+        since = device != nil && quiet && !paused ? since ?? now : nil
         guard let since, now.timeIntervalSince(since) >= 30, !said else { return false }
+        said = true
+        return true
+    }
+}
+
+/**
+ * When to say that there's no call audio during a call. `since` is when it went quiet, for the live
+ * screen. The notification comes once for each quiet spell, and only while a calling app has the
+ * microphone: dictating notes on your own, there is no call audio to miss. A pause ends a quiet
+ * spell, as sound does: nothing is heard while paused, so the half minute starts again at Resume.
+ */
+public struct CallSilence: Sendable {
+    /// When the call audio went quiet, while it is.
+    public private(set) var since: Date?
+    private var said = false
+
+    public init() {}
+
+    /// The latest look. True when the notification is due now.
+    public mutating func look(quiet: Bool, paused: Bool = false, callOnMic: Bool, at now: Date) -> Bool {
+        guard quiet, !paused else {
+            since = nil
+            said = false
+            return false
+        }
+        let since = self.since ?? now
+        self.since = since
+        guard now.timeIntervalSince(since) >= 30, !said, callOnMic else { return false }
         said = true
         return true
     }

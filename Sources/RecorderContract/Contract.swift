@@ -16,6 +16,8 @@ public enum RecorderFile {
     public static let meta = "meta.json"
     /// Written by Oatcake: the microphone to record. Re-read once a second.
     public static let mic = "mic.json"
+    /// Written by Oatcake: whether the recording is paused. Re-read five times a second.
+    public static let pause = "pause.json"
     /// The recorder's process ID, while it runs.
     public static let pid = "recorder.pid"
     /// Oatcake's process ID. When that process has been gone for a while the recorder stops by itself.
@@ -49,13 +51,31 @@ public struct MicRequest: Codable, Equatable, Sendable {
     }
 }
 
+/// pause.json: whether Oatcake wants the recording paused. The recorder says in its status when it
+/// is. No file, or one that can't be read, asks for nothing: the recording stays as it is.
+public struct PauseRequest: Codable, Equatable, Sendable {
+    public var paused: Bool
+    public init(paused: Bool) { self.paused = paused }
+}
+
+/// How often the recorder looks at pause.json. Oftener than at anything else: a second is a long
+/// time to go on recording after Pause.
+public let recorderPauseLook: TimeInterval = 0.2
+
 public struct RecorderStatus: Codable, Equatable, Sendable {
     public enum State: String, Codable, Sendable { case starting, recording, stopped, error }
     public var state: State
     /// Why it stopped, in words for the person recording.
     public var error: String?
-    /// Seconds since recording started.
+    /// Seconds recorded so far: the time since recording started, without the time spent paused.
     public var elapsed: Double?
+    /// True while the recording is paused (the state is still `recording`): nothing is being written
+    /// to either track.
+    public var paused: Bool?
+    /// Seconds into each track at which the recording was paused, earliest first: what's either side
+    /// of one wasn't said together, so the live transcript doesn't make one line of it.
+    public var micPauses: [Double]?
+    public var systemPauses: [Double]?
     /// Peak levels (0 to 1) since the last status.
     public var micLevel: Double?
     public var systemLevel: Double?
@@ -67,10 +87,13 @@ public struct RecorderStatus: Codable, Equatable, Sendable {
     public var systemOffset: Double?
 
     public init(state: State, error: String? = nil, elapsed: Double? = nil, micLevel: Double? = nil, systemLevel: Double? = nil, micDevice: MicChoice? = nil,
-                micOffset: Double? = nil, systemOffset: Double? = nil) {
+                micOffset: Double? = nil, systemOffset: Double? = nil, paused: Bool? = nil, micPauses: [Double]? = nil, systemPauses: [Double]? = nil) {
         self.state = state
         self.error = error
         self.elapsed = elapsed
+        self.paused = paused
+        self.micPauses = micPauses
+        self.systemPauses = systemPauses
         self.micLevel = micLevel
         self.systemLevel = systemLevel
         self.micDevice = micDevice
@@ -84,19 +107,26 @@ public struct RecorderMeta: Codable, Equatable, Sendable {
     /// ISO 8601.
     public var startedAt: String
     public var endedAt: String
-    /// Seconds from startedAt to each track's first sample, for lining the two up.
+    /// Seconds from startedAt to each track's first sample, for lining the two up. Time spent paused
+    /// before that sample isn't counted: it isn't in the other track either.
     public var micOffset: Double
     public var systemOffset: Double
     /// Written by Oatcake, not the recorder: the recorder went without finishing and without saying
     /// where a track that has audio starts, so the offsets are a guess.
     public var interrupted: Bool?
+    /// Seconds into each track at which the recording was paused, as in the status; nil when it never was.
+    public var micPauses: [Double]?
+    public var systemPauses: [Double]?
 
-    public init(startedAt: String, endedAt: String, micOffset: Double, systemOffset: Double, interrupted: Bool? = nil) {
+    public init(startedAt: String, endedAt: String, micOffset: Double, systemOffset: Double, interrupted: Bool? = nil,
+                micPauses: [Double]? = nil, systemPauses: [Double]? = nil) {
         self.startedAt = startedAt
         self.endedAt = endedAt
         self.micOffset = micOffset
         self.systemOffset = systemOffset
         self.interrupted = interrupted
+        self.micPauses = micPauses
+        self.systemPauses = systemPauses
     }
 }
 

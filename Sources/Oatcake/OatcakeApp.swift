@@ -207,6 +207,10 @@ private struct RecordingItems: View {
             return nil
         }()
         Button("Record a Call…") { model.newRecording() }.keyboardShortcut("n")
+        // One item, named for what it would do: greyed out when there's nothing to pause, and while
+        // the recorder is still doing what was last asked.
+        Button(recording.paused ? "Resume Recording" : "Pause Recording") { recording.setPaused(!recording.paused) }
+            .disabled(!recording.canPause || recording.pauseAsk != nil)
         Button("Stop Recording…") { model.stopFromMenuBar() }.keyboardShortcut("r", modifiers: [.command, .shift]).disabled(!canStop)
         Divider()
         Button("Join Call") { if let call { NSWorkspace.shared.open(call) } }.disabled(call == nil)

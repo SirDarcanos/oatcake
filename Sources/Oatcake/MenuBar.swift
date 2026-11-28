@@ -1,5 +1,6 @@
-// The menu bar item. While a call is being recorded it shows the running time, with Stop in its
-// menu (which asks first, in Oatcake's window, as the window's own Stop does). Otherwise, it
+// The menu bar item. While a call is being recorded it shows the running time, with Pause (or
+// Resume) and Stop in its menu (Stop asks first, in Oatcake's window, as the window's own Stop
+// does); paused, it says so in place of the red dot. Otherwise, it
 // shows Oatcake's icon, with the time until your next call if enabled in Settings › Calendars.
 //
 // It's drawn by a helper: Oatcake's own program run a second time (with --menu-bar) as a
@@ -17,6 +18,8 @@ final class MenuBarItem {
     typealias Content = MenuBarContent
 
     var stop: () -> Void = {}
+    /// Pause (true) or Resume (false) was chosen.
+    var pause: (Bool) -> Void = { _ in }
     var open: () -> Void = {}
     var record: () -> Void = {}
     var settings: () -> Void = {}
@@ -98,6 +101,8 @@ final class MenuBarItem {
     private func chosen(_ action: MenuBarAction) {
         switch action {
         case .stop: stop()
+        case .pause: pause(true)
+        case .resume: pause(false)
         case .open: open()
         case .record: record()
         case .settings: settings()
@@ -163,7 +168,11 @@ final class StatusItem: NSObject, NSMenuDelegate {
         switch content {
         case .idle:
             (symbol, title, tip, accessibilityLabel) = ("oatcake", "", "Oatcake", "Oatcake")
-        case .recording(let name, let elapsed):
+        case .recording(let name, let elapsed, true):
+            // The word, not only a symbol: a recording left paused by mistake records nothing more.
+            (symbol, title, tip, accessibilityLabel) = ("pause.circle.fill", " Paused" + (elapsed.map { " " + clock($0) } ?? ""),
+                                                       "Oatcake has paused recording “\(name)”", "Oatcake, recording paused" + (elapsed.map { " after \(longDuration($0))" } ?? ""))
+        case .recording(let name, let elapsed, false):
             // What it shows is said too, in words a clock's digits wouldn't be read as.
             (symbol, title, tip, accessibilityLabel) = ("record.circle.fill", elapsed.map { " " + clock($0) } ?? "",
                                                        "Oatcake is recording “\(name)”", "Oatcake, recording" + (elapsed.map { " for \(longDuration($0))" } ?? ""))
@@ -180,11 +189,14 @@ final class StatusItem: NSObject, NSMenuDelegate {
         if button.title != title { button.title = title }
         if button.toolTip != tip { button.toolTip = tip }
         if self.symbol != symbol {
-            // Recording: a red dot. Otherwise Oatcake's own oatcake, beside the time until the next call.
+            // Recording: a red dot. Paused: a pause sign in the menu bar's own colour, as red would say
+            // it's recording. Otherwise Oatcake's own oatcake, beside the time until the next call.
             let recordingDot = NSImage(systemSymbolName: symbol, accessibilityDescription: "Recording")?
                 .withSymbolConfiguration(.init(paletteColors: [.systemRed]))
             recordingDot?.isTemplate = false
-            button.image = symbol == "oatcake" ? oatcakeGlyph : recordingDot
+            let pauseSign = NSImage(systemSymbolName: symbol, accessibilityDescription: "Paused")
+            pauseSign?.isTemplate = true
+            button.image = symbol == "oatcake" ? oatcakeGlyph : symbol == "pause.circle.fill" ? pauseSign : recordingDot
             self.symbol = symbol
         }
         if button.accessibilityLabel() != accessibilityLabel { button.setAccessibilityLabel(accessibilityLabel) }
@@ -206,8 +218,10 @@ final class StatusItem: NSObject, NSMenuDelegate {
             menu.addItem(entry)
         }
         switch content {
-        case .recording(let name, let elapsed):
-            add("Recording “\(name)”\(elapsed.map { " · \(clock($0))" } ?? "")", nil)
+        case .recording(let name, let elapsed, let paused):
+            add("\(paused ? "Paused" : "Recording") “\(name)”\(elapsed.map { " · \(clock($0))" } ?? "")", nil)
+            // Once audio is arriving, as in the window: before that there's nothing to pause.
+            if elapsed != nil { add(paused ? "Resume Recording" : "Pause Recording", paused ? #selector(resumeRecording) : #selector(pauseRecording)) }
             add("Stop Recording…", #selector(stopRecording))
         case .upcoming(let events):
             let now = Date()
@@ -235,6 +249,9 @@ final class StatusItem: NSObject, NSMenuDelegate {
 
     // Oatcake asks before it stops, in its window, so the window comes forward.
     @objc private func stopRecording() { bringOatcakeForward(); send(.stop) }
+    // Nothing is asked first, so Oatcake stays where it is: whatever's in front stays in front.
+    @objc private func pauseRecording() { send(.pause) }
+    @objc private func resumeRecording() { send(.resume) }
     @objc private func openApp() { bringOatcakeForward(); send(.open) }
     @objc private func newRecording() { bringOatcakeForward(); send(.record) }
     @objc private func openSettings() { bringOatcakeForward(); send(.settings) }

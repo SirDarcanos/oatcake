@@ -130,6 +130,21 @@ public enum Recordings {
         try writeAtomic(dir.appendingPathComponent(RecorderFile.mic), try JSONEncoder().encode(MicRequest(uid: uid)))
     }
 
+    /// Asks the recorder to pause, or to carry on. It looks at pause.json five times a second, throws
+    /// away the audio that arrives while paused, and says in its status when it has paused or resumed.
+    public static func setPaused(_ dir: URL, _ paused: Bool) throws {
+        try writeAtomic(dir.appendingPathComponent(RecorderFile.pause), try JSONEncoder().encode(PauseRequest(paused: paused)))
+    }
+
+    /// Where each track of the recording in `dir` was paused, in seconds into the track: from
+    /// meta.json once it's over, from the recorder's status until then. nil when neither can be read.
+    static func pauses(in dir: URL) -> (mic: [Double], system: [Double])? {
+        if let meta = tryJSON(RecorderMeta.self, dir.appendingPathComponent(RecorderFile.meta)) {
+            return (meta.micPauses ?? [], meta.systemPauses ?? [])
+        }
+        return tryJSON(RecorderStatus.self, dir.appendingPathComponent(RecorderFile.status)).map { ($0.micPauses ?? [], $0.systemPauses ?? []) }
+    }
+
     public struct StartOptions: Sendable {
         /// The calendar event this call was started from.
         public var eventId: String?
@@ -256,8 +271,9 @@ public enum Recordings {
      * A recording whose recorder stopped without writing meta.json: it crashed, was killed, or never got
      * past the permission prompt. Writes a meta.json from what's on disk, so the audio it did capture is
      * processed like any other recording (and can be discarded from Needs review if there's nothing).
-     * Where each track starts is in the recorder's last status; a track with audio that it doesn't
-     * give one for is taken as starting with the recording, a guess Who's who mentions.
+     * Where each track starts, and where it was paused, is in the recorder's last status; a track
+     * with audio that it doesn't give a start for is taken as starting with the recording, a guess
+     * Who's who mentions.
      */
     public static func finishInterrupted(_ rec: Recording) {
         let fm = FileManager.default
@@ -270,7 +286,8 @@ public enum Recordings {
         let guessed = (mic == nil && size(rec.dir.appendingPathComponent(RecorderFile.micTrack)) > 0)
             || (system == nil && size(rec.dir.appendingPathComponent(RecorderFile.systemTrack)) > 0)
         let meta = RecorderMeta(startedAt: isoString(rec.startedAt), endedAt: isoString(modified),
-                                micOffset: mic ?? 0, systemOffset: system ?? 0, interrupted: guessed ? true : nil)
+                                micOffset: mic ?? 0, systemOffset: system ?? 0, interrupted: guessed ? true : nil,
+                                micPauses: status?.micPauses, systemPauses: status?.systemPauses)
         if let text = try? encodeJSON(meta) { try? writeAtomic(rec.dir.appendingPathComponent(RecorderFile.meta), text) }
         try? fm.removeItem(at: rec.dir.appendingPathComponent(RecorderFile.pid))
     }
@@ -439,5 +456,30 @@ public enum Recordings {
             if url.lastPathComponent == "meeting.json", isIt(url.deletingLastPathComponent()) { return url.deletingLastPathComponent() }
         }
         return nil
+    }
+}
+
+/**
+ * Pause or Resume has been chosen, and the recorder hasn't yet said that it has. Oatcake says
+ * "Paused" only when the recorder does, so until then the button says it's on its way. The recorder
+ * looks five times a second: one that hasn't followed in five seconds isn't going to (a recorder
+ * from an earlier version of Oatcake, picked up after an update, doesn't know how).
+ */
+public struct PauseAsk: Equatable, Sendable {
+    public enum Outcome: Equatable, Sendable { case waiting, done, ignored }
+
+    public static let patience: TimeInterval = 5
+    /// What was asked for: true to pause, false to carry on.
+    public var paused: Bool
+    public var at: Date
+
+    public init(paused: Bool, at: Date) {
+        self.paused = paused
+        self.at = at
+    }
+
+    public func outcome(_ status: RecorderStatus, now: Date) -> Outcome {
+        if (status.paused == true) == paused { return .done }
+        return now.timeIntervalSince(at) >= Self.patience ? .ignored : .waiting
     }
 }

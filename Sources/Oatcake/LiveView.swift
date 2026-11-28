@@ -67,7 +67,12 @@ struct LiveView: View {
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {
         ToolbarItem(placement: .automatic) {
             HStack(spacing: 8) {
-                if started {
+                if started && model.recording.paused {
+                    // Not red, and nothing pulsing: nothing is being recorded. The clock stands where it stopped.
+                    Image(systemName: "pause.fill").font(.caption).foregroundStyle(.secondary)
+                    Text("Paused").foregroundStyle(.secondary).fontWeight(.semibold)
+                    Text(clock(elapsed)).foregroundStyle(.secondary).monospacedDigit()
+                } else if started {
                     RecDot()
                     Text("Recording").foregroundStyle(.red).fontWeight(.semibold)
                     Text(clock(elapsed)).foregroundStyle(.red).monospacedDigit()
@@ -87,6 +92,20 @@ struct LiveView: View {
                 }
                 .toggleStyle(.button)
                 .help("Show or hide the live transcript")
+            }
+        }
+        // Once audio is arriving, as Stop is. It says what it would do next, and that it's on its way
+        // until the recorder says it has done it: "Paused" is never shown before it's true.
+        if model.recording.canPause {
+            ToolbarItem(placement: .automatic) {
+                let paused = model.recording.paused
+                let asked = model.recording.pauseAsk
+                Button { model.recording.setPaused(!paused) } label: {
+                    Label(asked.map { $0.paused ? "Pausing…" : "Resuming…" } ?? (paused ? "Resume" : "Pause"), systemImage: paused ? "record.circle" : "pause.fill")
+                        .labelStyle(.titleAndIcon)
+                }
+                .disabled(asked != nil)
+                .help(paused ? "Carry on recording" : "Pause recording: nothing is recorded or transcribed until you resume")
             }
         }
         ToolbarItem(placement: .automatic) {
@@ -126,6 +145,15 @@ struct LiveView: View {
         }
         if let error = model.recording.liveNotesError {
             Notice(tone: .red) { Text(error) }.padding(.top, 16)
+        }
+        // Said for as long as it lasts: a recording left paused by mistake records none of what follows.
+        if started && model.recording.paused {
+            Notice(tone: .amber) {
+                Text("Recording is paused").fontWeight(.semibold)
+                Text("Nothing is being recorded or transcribed until you resume. Oatcake keeps the microphone and the call audio open, so macOS still shows its microphone indicator, but throws away what they pick up.")
+                Button("Resume") { model.recording.setPaused(false) }.disabled(model.recording.pauseAsk != nil).padding(.top, 4)
+            }
+            .padding(.top, 16)
         }
         // The recording is about to stop by itself (Settings › General): say so, with the way to stop it stopping.
         if let stoppingAt = model.recording.stoppingAt {
@@ -202,7 +230,7 @@ private struct LiveTranscriptPane: View {
                             Text(namesVoices ? "Click a name to say who it is" : "Names come after the call").font(.caption).foregroundStyle(.secondary)
                         }
                     }
-                    if lines.isEmpty && stopped == nil {
+                    if lines.isEmpty && stopped == nil && !model.recording.paused {
                         Text(waiting(state))
                             .font(.callout).foregroundStyle(.secondary)
                     }
@@ -223,6 +251,9 @@ private struct LiveTranscriptPane: View {
                         }
                     }
                     if let stopped { Text(stopped).font(.callout).foregroundStyle(.red) }
+                    if model.recording.paused && stopped == nil {
+                        Text("Paused. Nothing is transcribed until you resume.").font(.callout).foregroundStyle(.secondary)
+                    }
                     Color.clear.frame(height: 1).id("end")
                 }
                 .padding(16)
@@ -419,6 +450,8 @@ private struct LiveBar: View {
     private var micStatus: (text: String, color: Color, warn: Bool) {
         guard started else { return (model.recording.recorderFailure != nil ? "Not recording." : status.state == .starting ? "Starting…" : "Recording stopped.", .secondary, false) }
         guard let device = status.micDevice else { return ("No microphone found. Connect one to record your side of the call.", .red, true) }
+        // Nothing is being recorded from it just now, so nothing below is true.
+        if model.recording.paused { return ("Recording is paused.", .secondary, false) }
         if let mic = model.config.mic, device.uid != mic.uid {
             return ("\(mic.name) isn’t connected, so this is recording from \(device.name).", .amber, true)
         }

@@ -57,6 +57,53 @@ import Testing
         }
     }
 
+    /// A paused recording hears nothing, which isn't silence: nothing is said about the microphone or
+    /// the call audio while it's paused, and the half minute starts again at Resume.
+    @Test func pausedIsNotSilent() {
+        let start = Date(timeIntervalSince1970: 1_800_000_000)
+        func at(_ seconds: Double) -> Date { start.addingTimeInterval(seconds) }
+        var mic = MicSilence()
+        var call = CallSilence()
+        /// One look at both, `seconds` in: whether each notification is due.
+        func look(quiet: Bool = true, paused: Bool = false, callOnMic: Bool = true, _ seconds: Double) -> (mic: Bool, call: Bool) {
+            (mic.look(device: "headset", quiet: quiet, paused: paused, at: at(seconds)),
+             call.look(quiet: quiet, paused: paused, callOnMic: callOnMic, at: at(seconds)))
+        }
+        // Quiet for twenty seconds, then paused for ten minutes, the recorder giving levels of nothing throughout.
+        #expect(look(0) == (false, false) && look(20) == (false, false))
+        for second in stride(from: 21.0, to: 620, by: 0.5) { #expect(look(paused: true, second) == (false, false)) }
+        #expect(mic.since == nil && call.since == nil)
+        // Resumed, and still quiet: not said on the strength of the pause, nor of the twenty seconds
+        // before it, but half a minute after Resume.
+        #expect(look(620) == (false, false) && mic.since == at(620) && call.since == at(620))
+        #expect(look(649.5) == (false, false))
+        #expect(look(650) == (true, true))
+        #expect(look(651) == (false, false))
+
+        // The microphone's notification comes once a recording, pause or no pause; the call audio's
+        // once for each quiet spell, and a pause ends one.
+        #expect(look(paused: true, 700) == (false, false))
+        #expect(look(701) == (false, false) && look(731) == (false, true))
+        // Sound ends a spell too. With no calling app on the microphone there's no call audio to miss.
+        #expect(look(quiet: false, 740) == (false, false) && call.since == nil)
+        #expect(look(callOnMic: false, 741) == (false, false) && look(callOnMic: false, 771) == (false, false))
+        #expect(call.since == at(741) && look(772) == (false, true))
+    }
+
+    /// The live transcript reads a track only as far as the next place it was paused, so what was said
+    /// before a pause and what was said after it are never one line.
+    @Test func liveTranscriptStopsAtAPause() {
+        let second = sampleRate
+        #expect(nextPause(after: 0, in: []) == nil)
+        #expect(nextPause(after: 0, in: [40, 89.7]) == 40 * second)
+        // Up to the pause is done: the next read goes on to the one after it.
+        #expect(nextPause(after: 40 * second, in: [40, 89.7]) == 1_435_200)
+        #expect(nextPause(after: 39 * second + 1, in: [89.7, 40]) == 40 * second)
+        #expect(nextPause(after: 1_435_200, in: [40, 89.7]) == nil)
+        // A position that isn't a round number of seconds comes back as the sample it was.
+        #expect(nextPause(after: 0, in: [Double(123_457) / Double(second)]) == 123_457)
+    }
+
     /// The live transcript drops a microphone line that only repeats the call audio, and reads in time order.
     @Test func liveLines() {
         let lines = [

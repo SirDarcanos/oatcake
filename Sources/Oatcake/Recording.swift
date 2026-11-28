@@ -1,4 +1,4 @@
-// The call being recorded: starting and stopping the recorder, watching that it's still there and
+// The call being recorded: starting, pausing and stopping the recorder, watching that it's still there and
 // still hearing something, noticing when the call starts and ends, the live transcript, the notes
 // typed during the call, and what the menu bar shows.
 
@@ -89,6 +89,8 @@ final class RecordingController {
     var callQuietSince: Date?
     /// When the recording will stop by itself because the call seems to have ended, once it has said so.
     var stoppingAt: Date?
+    /// Pause or Resume has been chosen and the recorder hasn't said yet that it has.
+    private(set) var pauseAsk: PauseAsk?
     /// Why the notes typed during the call couldn't be saved, until a save works.
     var liveNotesError: String?
     /// Notes typed during each call, kept here so leaving the live view and coming back keeps them.
@@ -119,7 +121,7 @@ final class RecordingController {
     /// The recording is being stopped or cancelled, so the recorder going is expected.
     private var endingLive = false
     private var micSilence = MicSilence()
-    private var callQuietSaid = false
+    private var callSilence = CallSilence()
     /// A look at the calling apps is under way: it's made off the main thread, and can take longer than the timer.
     private var checkingCall = false
     let menuBar = MenuBarItem()
@@ -250,6 +252,7 @@ final class RecordingController {
             Task { @MainActor in
                 guard let live = self.live else { return }
                 self.status = Recordings.status(live)
+                self.followPause()
                 self.trackSilence()
                 self.updateMenuBar()
             }
@@ -327,7 +330,8 @@ final class RecordingController {
         micQuietSince = nil
         callQuietSince = nil
         micSilence = MicSilence()
-        callQuietSaid = false
+        callSilence = CallSilence()
+        pauseAsk = nil
         keepsRecording = false
         withdrawStopWarning()
     }
@@ -403,22 +407,21 @@ final class RecordingController {
 
     /// Silence: after half a minute of it the live screen says so, for as long as it lasts, and
     /// there's a notification: for the call audio once for each quiet spell, for the microphone
-    /// once a recording and once more after a change of microphone (MicSilence says why).
+    /// once a recording and once more after a change of microphone (MicSilence says why). A paused
+    /// recording hears nothing, which isn't silence: nothing is said while it's paused, and the half
+    /// minutes start again at Resume (MicSilence and CallSilence).
     private func trackSilence() {
         guard status.state == .recording, recorderFailure == nil else { return }
         let now = Date()
-        let sayMic = micSilence.look(device: status.micDevice?.uid, quiet: (status.micLevel ?? 0) < 0.001, at: now)
-        let callQuiet = callAudioQuiet
-        let call = callQuiet ? (callQuietSince ?? now) : nil
+        let sayMic = micSilence.look(device: status.micDevice?.uid, quiet: (status.micLevel ?? 0) < 0.001, paused: pausedOrPausing, at: now)
+        // Only while a calling app has the microphone: dictating notes on your own, there is no call audio to miss.
+        let sayCall = callSilence.look(quiet: callAudioQuiet, paused: pausedOrPausing, callOnMic: callOnMic, at: now)
         if micSilence.since != micQuietSince { micQuietSince = micSilence.since }
-        if call != callQuietSince { callQuietSince = call }
-        if !callQuiet { callQuietSaid = false }
+        if callSilence.since != callQuietSince { callQuietSince = callSilence.since }
         if sayMic {
             Reminders.say("Your microphone has been silent for 30 seconds", "Check it isn’t muted, or pick another microphone in Oatcake.", id: "mic-quiet")
         }
-        // Only while a calling app has the microphone: dictating notes on your own, there is no call audio to miss.
-        if let call, now.timeIntervalSince(call) >= 30, !callQuietSaid, callOnMic {
-            callQuietSaid = true
+        if sayCall {
             Reminders.say("No call audio for 30 seconds",
                           "If people are talking, allow Oatcake in System Settings › Privacy & Security › Screen & System Audio Recording.", id: "call-quiet")
         }
@@ -435,6 +438,51 @@ final class RecordingController {
     /// Said when nothing could be recorded, unless the recorder said why.
     private var couldntStart: String {
         "Oatcake couldn’t start recording. Check that it’s allowed in System Settings › Privacy & Security › Microphone and Screen & System Audio Recording, then start again."
+    }
+
+    // MARK: - Pausing
+
+    /// The recorder says it has paused: nothing is being recorded or transcribed.
+    var paused: Bool { status.paused == true }
+
+    /// Paused, or asked to: nothing that speaks up about quiet, or stops a recording for it, does so now.
+    private var pausedOrPausing: Bool { paused || pauseAsk?.paused == true }
+
+    /// Pause and Resume are offered once audio is arriving, as Stop is.
+    var canPause: Bool { live != nil && started && !endingLive }
+
+    /// Pause, or Resume: the recorder is asked through its folder, as for a change of microphone, and
+    /// what Oatcake shows follows what the recorder then says it's doing (followPause).
+    func setPaused(_ paused: Bool) {
+        guard let live, canPause, pauseAsk == nil, paused != self.paused else { return }
+        do {
+            try Recordings.setPaused(live.dir, paused)
+            pauseAsk = PauseAsk(paused: paused, at: Date())
+            if paused {
+                // A paused recording isn't stopped for being quiet: a stop that was on its way is called off.
+                callOverSince = nil
+                withdrawStopWarning()
+            }
+        } catch {
+            toast("Couldn’t \(paused ? "pause" : "resume") the recording: \(error.localizedDescription)", isError: true)
+        }
+    }
+
+    /// With each status: has the recorder done what was asked? One that hasn't after five seconds
+    /// isn't going to. That's said, and the request is taken back, so it can't pause or resume later
+    /// with nobody expecting it.
+    private func followPause() {
+        guard let live, let ask = pauseAsk else { return }
+        switch ask.outcome(status, now: Date()) {
+        case .waiting:
+            break
+        case .done:
+            pauseAsk = nil
+        case .ignored:
+            pauseAsk = nil
+            try? Recordings.setPaused(live.dir, paused)
+            toast(ask.paused ? "Oatcake couldn’t pause the recording. It’s still recording." : "Oatcake couldn’t resume the recording. It’s still paused.", isError: true)
+        }
     }
 
     func confirmStop() {
@@ -555,8 +603,10 @@ final class RecordingController {
         let now = Date()
         guard !apps.isEmpty else {
             callSince = nil
+            // Not while paused: a paused recording stays paused, however quiet it is. The quarter of a
+            // minute starts again at Resume, as callOverSince is cleared here.
             guard live != nil, callSeen, config.autoStop, !keepsRecording, recorderFailure == nil,
-                  status.state == .recording, callAudioQuiet else {
+                  status.state == .recording, !pausedOrPausing, callAudioQuiet else {
                 callOverSince = nil
                 withdrawStopWarning()
                 return
@@ -577,7 +627,8 @@ final class RecordingController {
             callOffered = false
         }
         if live != nil {
-            callSeen = true
+            // A call made while the recording was paused isn't one the recording has had.
+            if !pausedOrPausing { callSeen = true }
             // Stop recording part-way through a call and there's no offer to record it again.
             callOffered = true
         } else if config.callNotice, !callOffered, now.timeIntervalSince(callSince!) >= 4 {
@@ -722,7 +773,7 @@ final class RecordingController {
     func updateMenuBar() {
         // A call that couldn't be recorded isn't shown as one that is.
         if let live, recorderFailure == nil {
-            menuBar.show(.recording(title: live.title, elapsed: status.state == .recording ? status.elapsed ?? 0 : nil))
+            menuBar.show(.recording(title: live.title, elapsed: status.state == .recording ? status.elapsed ?? 0 : nil, paused: paused))
         } else if config.menuBarNextCall && calendar.hasCalendars {
             let now = Date()
             menuBar.show(.upcoming(calendar.events.filter { !$0.allDay && $0.endDate > now }))

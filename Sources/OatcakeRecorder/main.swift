@@ -5,8 +5,10 @@
 //        oatcake-recorder --list-inputs               print the input devices as JSON
 // Writes 16 kHz mono PCM16 to <dir>/mic.pcm and <dir>/system.pcm, status.json
 // once a second, and meta.json on stop. Reads <dir>/mic.json every second for the
-// chosen input, so it can be changed mid-call. The files' names and shapes are
-// RecorderContract's, which Oatcake reads them with.
+// chosen input, so it can be changed mid-call, and <dir>/pause.json five times a
+// second: while that says paused, the audio that arrives is thrown away and nothing
+// is written to either track. The files' names and shapes are RecorderContract's,
+// which Oatcake reads them with.
 //
 // It records only for Oatcake: before anything is captured it asks, on the socket it
 // was given, whether Oatcake wants this recording, having checked by code signature
@@ -492,6 +494,13 @@ func wantedMic() -> String? {
     return (try? JSONDecoder().decode(MicRequest.self, from: data))?.uid
 }
 
+/// The app writes {"paused": true} to pause.json to pause the recording, and false to carry on.
+/// nil when there's no saying (no file yet, or one that can't be read): the recording stays as it is.
+func wantsPause() -> Bool? {
+    guard let data = FileManager.default.contents(atPath: "\(outDir)/\(RecorderFile.pause)") else { return nil }
+    return (try? JSONDecoder().decode(PauseRequest.self, from: data))?.paused
+}
+
 /// Whether the Oatcake that owns this recording is still running. True when there's no saying.
 func ownerIsRunning() -> Bool {
     guard let text = try? String(contentsOfFile: "\(outDir)/\(RecorderFile.owner)", encoding: .utf8),
@@ -517,9 +526,43 @@ do {
 mic.wanted = wantedMic()
 mic.check()
 
-/// Seconds from the start to a track's first sample, once it has one.
+/// Seconds from the start to a track's first sample, once it has one, by the recording's clock.
 @MainActor func offset(_ track: Track) -> Double? {
-    track.writer.firstBufferAt.map { $0.timeIntervalSince(startedAt) }
+    track.writer.firstBufferAt.map { max(0, $0.timeIntervalSince(startedAt)) }
+}
+
+/// The recording's clock, which the two tracks' own clocks are kept in step with (setPaused).
+var clock = RecordingClock()
+
+/// Pauses the recording or carries on with it. The captures stay open either way, so the tracks
+/// can't lose their place to a device that's slow to start again: while paused, the tracks throw
+/// away what arrives. Both are told the same moment, so the same stretch is missing from each.
+@MainActor func setPaused(_ paused: Bool) {
+    let now = Date()
+    if paused {
+        clock.pause(at: now)
+        micTrack.writer.pause(at: now)
+        systemTrack.writer.pause(at: now)
+    } else {
+        clock.resume(at: now)
+        micTrack.writer.resume(at: now)
+        systemTrack.writer.resume(at: now)
+    }
+}
+
+/// Where a track was paused, if it ever was.
+@MainActor func pauses(_ track: Track) -> [Double]? {
+    let pauses = track.writer.pauses
+    return pauses.isEmpty ? nil : pauses
+}
+
+/// The offsets and pauses go in every status too, so a recorder that's killed or crashes still leaves them.
+@MainActor func writeStatus() {
+    writeJSON(RecorderStatus(state: .recording, elapsed: clock.elapsed(since: startedAt, at: Date()),
+                             micLevel: Double(micTrack.writer.takePeak()), systemLevel: Double(systemTrack.writer.takePeak()),
+                             micDevice: mic.device.map { MicChoice(uid: $0.uid, name: $0.name) },
+                             micOffset: offset(micTrack), systemOffset: offset(systemTrack),
+                             paused: clock.isPaused ? true : nil, micPauses: pauses(micTrack), systemPauses: pauses(systemTrack)), to: statusPath)
 }
 
 let iso = ISO8601DateFormatter()
@@ -546,16 +589,26 @@ statusTimer.setEventHandler { MainActor.assumeIsolated {
     case .finish(.oatcakeGone):
         finish(because: "Oatcake wasn’t running, so recording stopped by itself after ten minutes.")
     }
+    // Paused or not: a capture that's kept going through a pause is there the moment it's over.
     mic.wanted = wantedMic()
     mic.check()
     system.check()
-    // The offsets go in every status too, so a recorder that's killed or crashes still leaves them.
-    writeJSON(RecorderStatus(state: .recording, elapsed: Date().timeIntervalSince(startedAt),
-                             micLevel: Double(micTrack.writer.takePeak()), systemLevel: Double(systemTrack.writer.takePeak()),
-                             micDevice: mic.device.map { MicChoice(uid: $0.uid, name: $0.name) },
-                             micOffset: offset(micTrack), systemOffset: offset(systemTrack)), to: statusPath)
+    writeStatus()
 } }
 statusTimer.resume()
+
+// Pause and Resume are looked for oftener than anything else, and said straight away in a status
+// of their own, so Oatcake's window can say "Paused" only once it's true. Everything that stops a
+// recording by itself (above) goes on while it's paused: a recorder that never hears Resume still
+// finishes when Oatcake has been gone ten minutes.
+let pauseTimer = DispatchSource.makeTimerSource(queue: .main)
+pauseTimer.schedule(deadline: .now() + recorderPauseLook, repeating: recorderPauseLook)
+pauseTimer.setEventHandler { MainActor.assumeIsolated {
+    guard let wanted = wantsPause(), wanted != clock.isPaused else { return }
+    setPaused(wanted)
+    writeStatus()
+} }
+pauseTimer.resume()
 
 /// Finishes the recording: meta.json, then a last status. `because` is why it stopped when it
 /// wasn't asked to; Oatcake shows it. meta.json is written before the devices are stopped, which
@@ -563,10 +616,12 @@ statusTimer.resume()
 /// and the offsets would go with it.
 @MainActor func finish(because reason: String? = nil) -> Never {
     statusTimer.cancel()
+    pauseTimer.cancel()
     micTrack.writer.close()
     systemTrack.writer.close()
     writeJSON(RecorderMeta(startedAt: iso.string(from: startedAt), endedAt: iso.string(from: Date()),
-                           micOffset: offset(micTrack) ?? 0, systemOffset: offset(systemTrack) ?? 0),
+                           micOffset: offset(micTrack) ?? 0, systemOffset: offset(systemTrack) ?? 0,
+                           micPauses: pauses(micTrack), systemPauses: pauses(systemTrack)),
               to: "\(outDir)/\(RecorderFile.meta)")
     mic.stop()
     system.stop()

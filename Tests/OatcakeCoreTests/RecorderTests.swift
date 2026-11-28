@@ -70,6 +70,111 @@ import Testing
         #expect(other.closed && other.data.isEmpty && closing.failure == nil)
     }
 
+    /// While the recording is paused a track throws away what arrives, and the pause takes no time in
+    /// it: what's heard after Resume follows straight on, and gaps are still filled by the right amount.
+    @Test func pausedAudioIsLeftOut() {
+        let file = Memory()
+        let track = TrackWriter(output: file)
+        let start = Date(timeIntervalSince1970: 1_000)
+        func at(_ s: Double) -> Date { start.addingTimeInterval(s) }
+        func second(_ value: Int16) -> [Int16] { [Int16](repeating: value, count: 16_000) }
+        append(track, second(1), at: at(1))
+        append(track, second(2), at: at(2))
+        #expect(track.takePeak() > 0 && track.pauses.isEmpty)
+
+        track.pause(at: at(2.5))
+        append(track, second(9), at: at(3))
+        append(track, second(9), at: at(60))
+        // Nothing of it is kept, not even how loud it was; it still shows that the capture is alive.
+        #expect(file.samples.count == 32_000 && track.takePeak() == 0 && track.lastBufferAt == at(60))
+        // Where it was paused: two seconds into the track. Pausing again while paused changes nothing.
+        track.pause(at: at(61))
+        #expect(track.pauses == [2])
+
+        // A minute later it carries on. The first buffer to arrive ends half a second after Resume, so
+        // its first half was heard while paused: only the second half is kept, straight after the
+        // track's first two seconds. The buffer after it is kept whole.
+        track.resume(at: at(62.5))
+        track.resume(at: at(62.7))
+        append(track, [Int16](repeating: 9, count: 8_000) + [Int16](repeating: 3, count: 8_000), at: at(63))
+        append(track, second(4), at: at(64))
+        #expect(file.samples.count == 56_000 && track.elapsed == 3.5)
+        #expect(file.samples[32_000..<40_000].allSatisfy { $0 == 3 } && file.samples[40_000...].allSatisfy { $0 == 4 } && !file.samples.contains(9))
+        // Where the track starts is told by the recording's clock, which a pause after it doesn't move.
+        #expect(track.firstBufferAt == at(1))
+
+        // A change of microphone after the pause: the silence is what the recording's clock says went
+        // by (the track ends nine seconds after its first buffer did), without the minute it was paused.
+        track.markGap()
+        append(track, second(5), at: at(70))
+        #expect(file.samples.count == 144_000 && file.samples[56_000..<128_000].allSatisfy { $0 == 0 })
+
+        // Paused again a second after its last audio, and slow to come back after Resume (two seconds
+        // before its next second of audio starts): the three seconds it missed while recording are
+        // silence, the nine it was paused for are nothing.
+        track.pause(at: at(71))
+        track.resume(at: at(80))
+        // One that arrives at the moment of resuming is all from the pause, and none of it is kept.
+        append(track, second(9), at: at(80))
+        append(track, second(6), at: at(83))
+        #expect(track.pauses == [2, 9])
+        #expect(file.samples.count == 208_000 && file.samples[144_000..<192_000].allSatisfy { $0 == 0 } && file.samples[192_000...].allSatisfy { $0 == 6 })
+    }
+
+    /// Both tracks are paused and resumed at the same moments, so they stay lined up: also when one
+    /// only gets its first audio after the pause, and when the recording is paused before any at all.
+    @Test func tracksStayLinedUpAcrossAPause() {
+        let start = Date(timeIntervalSince1970: 1_000)
+        func at(_ s: Double) -> Date { start.addingTimeInterval(s) }
+        let half = [Int16](repeating: 7, count: 8_000)
+        /// Where a track has got to in the call: where it starts, as meta.json will say, and what's in it.
+        func reached(_ track: TrackWriter) -> Double? { track.firstBufferAt.map { $0.timeIntervalSince(start) + track.elapsed } }
+
+        let system = TrackWriter(output: Memory()), mic = TrackWriter(output: Memory())
+        append(system, half, at: at(0.5))
+        append(system, half, at: at(1))
+        // Paused for half a minute before the microphone (a headset that's slow to start) has given anything.
+        for track in [system, mic] { track.pause(at: at(1)) }
+        append(system, half, at: at(1.5))
+        for track in [system, mic] { track.resume(at: at(31)) }
+        append(system, half, at: at(31.5))
+        append(mic, half, at: at(31.5))
+        // The microphone starts a second and a half into the recording, not thirty-one and a half.
+        #expect(mic.firstBufferAt == at(1.5) && mic.pauses.isEmpty && system.pauses == [1])
+        #expect(reached(mic) == 2 && reached(system) == 2)
+
+        // Paused from the very start to the end: nothing in the track, no start, and nothing to keep apart.
+        let never = Memory()
+        let unheard = TrackWriter(output: never)
+        unheard.pause(at: at(0))
+        append(unheard, half, at: at(5))
+        unheard.close()
+        #expect(never.data.isEmpty && unheard.firstBufferAt == nil && unheard.pauses.isEmpty && unheard.elapsed == 0)
+    }
+
+    /// The recording's clock stands still while it's paused, and never runs backwards.
+    @Test func recordingClockStopsWhilePaused() {
+        let start = Date(timeIntervalSince1970: 1_000)
+        func at(_ s: Double) -> Date { start.addingTimeInterval(s) }
+        var clock = RecordingClock()
+        #expect(!clock.isPaused && clock.elapsed(since: start, at: at(10)) == 10)
+        clock.pause(at: at(10))
+        clock.pause(at: at(15))
+        #expect(clock.isPaused && clock.elapsed(since: start, at: at(300)) == 10 && clock.time(at(300)) == at(10))
+        clock.resume(at: at(310))
+        clock.resume(at: at(320))
+        #expect(!clock.isPaused && clock.elapsed(since: start, at: at(330)) == 30)
+        // Paused the moment it starts, and stopped while still paused: no time at all, not less than none.
+        var whole = RecordingClock()
+        whole.pause(at: start)
+        #expect(whole.elapsed(since: start, at: at(600)) == 0)
+        // The Mac's clock put back during a pause: the pause counts for nothing, not for less.
+        var putBack = RecordingClock()
+        putBack.pause(at: at(10))
+        putBack.resume(at: at(5))
+        #expect(putBack.elapsed(since: start, at: at(20)) == 20 && putBack.elapsed(since: start, at: start.addingTimeInterval(-5)) == 0)
+    }
+
     /// A capture is started again when it isn't running, when its device or format has changed, and
     /// when two seconds go by without audio (three are allowed after it starts).
     @Test func capturesAreRestarted() {

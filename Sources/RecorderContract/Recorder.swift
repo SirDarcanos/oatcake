@@ -20,6 +20,44 @@ public func isRunning(_ pid: pid_t, program name: String) -> Bool {
     return path.withUnsafeBufferPointer { String(cString: $0.baseAddress!) }.hasSuffix("/" + name)
 }
 
+// MARK: - Pausing
+
+/**
+ * The recording's own clock, which stands still while the recording is paused. Times in a recording
+ * (where each track starts, how long it has run, where a gap is filled) are told by it, so a pause
+ * takes no time in either track: what's said after it follows straight on from what was said before.
+ */
+public struct RecordingClock: Sendable {
+    private var pausedFor: TimeInterval = 0
+    private var pausedSince: Date?
+
+    public init() {}
+
+    public var isPaused: Bool { pausedSince != nil }
+
+    public mutating func pause(at now: Date) {
+        if pausedSince == nil { pausedSince = now }
+    }
+
+    public mutating func resume(at now: Date) {
+        guard let since = pausedSince else { return }
+        // Never less than nothing: the Mac's clock can be put back while a recording is paused.
+        pausedFor += max(0, now.timeIntervalSince(since))
+        pausedSince = nil
+    }
+
+    /// A moment by this clock: with the time spent paused before it taken off. While paused, it's the
+    /// moment of pausing.
+    public func time(_ now: Date) -> Date {
+        (pausedSince.map { min($0, now) } ?? now).addingTimeInterval(-pausedFor)
+    }
+
+    /// Seconds recorded from `start` to `now`, without the time spent paused.
+    public func elapsed(since start: Date, at now: Date) -> Double {
+        max(0, time(now).timeIntervalSince(start))
+    }
+}
+
 // MARK: - Tracks
 
 /// Where a track's samples go: its file in the recorder, memory in a test.
@@ -31,8 +69,10 @@ public protocol TrackOutput: AnyObject {
 /**
  * One track, once its audio is 16 kHz mono PCM16. It's lined up with the other track by when its
  * first buffer arrived; after its source changes (another microphone, the call audio started again
- * after a stall) the time that took is filled with silence, so the two stay lined up. Buffers arrive
- * on the audio device's thread; everything else is asked from the main one.
+ * after a stall) the time that took is filled with silence, so the two stay lined up. While the
+ * recording is paused its buffers are thrown away, and the pause takes no time in the track: both
+ * tracks are paused and resumed at the same moments, so they stay lined up across it too. Buffers
+ * arrive on the audio device's thread; everything else is asked from the main one.
  */
 public final class TrackWriter: @unchecked Sendable {
     private let output: TrackOutput
@@ -44,30 +84,54 @@ public final class TrackWriter: @unchecked Sendable {
     private var peak: Float = 0
     private var closed = false
     private var _failure: String?
+    private var clock = RecordingClock()
+    private var _pauses: [Int] = []
+    /// When the recording was last resumed, until the first buffer that ends after it has been taken.
+    private var resumedAt: Date?
 
     public init(output: TrackOutput) { self.output = output }
 
     /// `now` is when the buffer arrived, which is when its last sample was heard.
-    public func append(_ samples: UnsafeBufferPointer<Int16>, at now: Date = Date()) {
+    public func append(_ whole: UnsafeBufferPointer<Int16>, at now: Date = Date()) {
+        lock.lock()
+        defer { lock.unlock() }
+        // A buffer that was already on its way when the recording finished, or after the disk filled.
+        guard !closed, _failure == nil else { return }
+        // Paused: nothing of it is kept, not its samples and not how loud it was. It only shows that
+        // the capture is still alive, so that isn't started again for want of audio.
+        guard !clock.isPaused else {
+            _lastBufferAt = now
+            return
+        }
+        // The first buffer after Resume was partly heard while paused: its last sample is from `now`,
+        // so whatever of it is older than the moment of resuming is left out, like the rest of the pause.
+        var samples = whole
+        if let resumed = resumedAt {
+            let since = Int((now.timeIntervalSince(resumed) * Double(recorderSampleRate)).rounded(.down))
+            let early = min(whole.count, max(0, whole.count - since))
+            guard early < whole.count else {
+                _lastBufferAt = now
+                return
+            }
+            samples = UnsafeBufferPointer(rebasing: whole[early...])
+            resumedAt = nil
+        }
         let count = samples.count
         var bufferPeak: Int16 = 0
         for v in samples {
             let level = v == Int16.min ? Int16.max : abs(v)
             if level > bufferPeak { bufferPeak = level }
         }
-        lock.lock()
-        defer { lock.unlock() }
-        // A buffer that was already on its way when the recording finished, or after the disk filled.
-        guard !closed, _failure == nil else { return }
+        let heard = clock.time(now)
         do {
             if let first = _firstBufferAt {
-                let expected = Int(now.timeIntervalSince(first) * Double(recorderSampleRate)) - count
+                let expected = Int(heard.timeIntervalSince(first) * Double(recorderSampleRate)) - count
                 if gapPending, expected > samplesWritten {
                     try output.write(Data(count: (expected - samplesWritten) * 2))
                     samplesWritten = expected
                 }
             } else {
-                _firstBufferAt = now
+                _firstBufferAt = heard
             }
             gapPending = false
             _lastBufferAt = now
@@ -82,13 +146,42 @@ public final class TrackWriter: @unchecked Sendable {
 
     /// Why this track could no longer be written, once it couldn't.
     public var failure: String? { lock.withLock { _failure } }
+    /// When the first buffer that was kept arrived, by the recording's clock: time spent paused
+    /// before it isn't counted.
     public var firstBufferAt: Date? { lock.withLock { _firstBufferAt } }
+    /// When the last buffer arrived, kept or not, by the Mac's clock.
     public var lastBufferAt: Date? { lock.withLock { _lastBufferAt } }
     /// Seconds of audio written so far.
     public var elapsed: Double { lock.withLock { Double(samplesWritten) / Double(recorderSampleRate) } }
 
     /// The source is changing: pad with silence before the next buffer.
     public func markGap() { lock.withLock { gapPending = true } }
+
+    /// The recording is paused: buffers are thrown away until `resume`. Both tracks are given the
+    /// same `now`, so the same stretch of time is left out of each.
+    public func pause(at now: Date = Date()) {
+        lock.withLock {
+            guard !clock.isPaused else { return }
+            clock.pause(at: now)
+            resumedAt = nil
+            // Not at the very start, where there's nothing before it to keep apart, nor twice in one place.
+            if samplesWritten > 0, _pauses.last != samplesWritten { _pauses.append(samplesWritten) }
+        }
+    }
+
+    /// The recording carries on. The track is lined up afresh by the recording's clock, as after a
+    /// change of source: if its audio is slow to come back, that time is filled with silence.
+    public func resume(at now: Date = Date()) {
+        lock.withLock {
+            guard clock.isPaused else { return }
+            clock.resume(at: now)
+            resumedAt = now
+            gapPending = true
+        }
+    }
+
+    /// Seconds into the track at which the recording was paused, earliest first.
+    public var pauses: [Double] { lock.withLock { _pauses.map { Double($0) / Double(recorderSampleRate) } } }
 
     /// Peak level (0–1) since the last call.
     public func takePeak() -> Float {
