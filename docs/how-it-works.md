@@ -93,7 +93,8 @@ type, newest first, with the words marked; one found by its text shows the line 
 marked, and Escape or a click outside closes search. Search keeps its words and results: open it
 again and ↓ goes on to the next. ⌘F finds words on the tab you're reading, marked wherever they are;
 on the transcript, ⌘G and ⇧⌘G step through the lines with every word. After following a link (a
-to-do's, a citation in Ask, a search result), ⌘[ goes back to where you were and ⌘] forward again.
+to-do's, a citation in Ask or in a brief, a search result), ⌘[ goes back to where you were and ⌘]
+forward again.
 
 The window's commands are in the menus: File (New Folder, Refresh Calendars, Move to Trash), Edit (Find, Search
 Meetings, Ask About Your Meetings, Ask a Saved Question), View (the meeting's tabs, the To-dos page's Open, Done and All,
@@ -110,7 +111,8 @@ bottom of the window fade rather than slide in, and a transcript or Ask jumps to
 scrolling smoothly to it. With **Increase contrast**, the edges of fields and cards are darker, and
 notices and times get an edge of their own. An error's symbol is an octagon, not the warning's
 triangle, so the two differ in more than colour. VoiceOver reads out each note at the bottom of
-the window (an error's note goes when you press it) and says when an answer in Ask is ready, and
+the window (an error's note goes when you press it) and says when an answer in Ask or a brief on
+Record a call is ready, and
 the menu bar item says the time until the next call, or how long a call has been recorded.
 
 By default, closing the window keeps Oatcake running in the background, checking for calls and
@@ -128,6 +130,19 @@ and its **Join the call** button, the open to-dos from the latest earlier meetin
 that has any (ticking one updates its `todo.md`), and takes prep notes, which open the call's
 notes: type them one at a time or paste a list, which becomes a note per line. They're kept for
 that call until it's recorded (for about 30 days), so you can write them ahead and come back.
+
+When that folder has earlier meetings with a summary, the screen has a **Brief** section too.
+**Write a brief** asks the model on your Mac what was agreed last time and what's still open, in a
+few points each, every point linked to the meeting it comes from. The model gets the summaries and
+to-dos (not the transcripts or your notes) of the latest three meetings that have a summary, looked
+for among the folder's latest eight. A calendar call that goes at the top level, or in a folder
+with no meetings yet, gets the latest meetings with its title instead. A brief is only written
+when you ask for one, and **Write it again** replaces it. It's one piece of text to select and
+copy, and web links in it are shown as text. A link to a meeting opens it, and ⌘[ comes back to
+Record a call. Coming back to the call's screen, the brief, the folder it was written for and your
+prep notes are there; a title you had typed isn't. The brief is kept until the call is recorded,
+however that's started, or you quit Oatcake. It's never saved, and isn't carried into the call's
+notes. Choosing another folder clears it.
 
 If you've set up [summary templates](settings.md#summaries), choose one on **Record a call**.
 For a calendar event, Oatcake suggests the template from the latest saved meeting with the same
