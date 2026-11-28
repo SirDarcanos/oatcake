@@ -47,8 +47,6 @@ import Testing
         #expect(knownVoices(file).map(\.name) == ["Jane"] && readText(kept) == "{ not what it should be")
     }
 
-    /// An email address stays with its person: through a rename, into someone who has none when two
-    /// are merged, and away with them when they're forgotten. Remove Email takes only the address.
     /// Rename People in a saved meeting moves that call's fingerprint to the new name. When the name
     /// is only spelt out and it was their one fingerprint, their address goes with it; when the new
     /// name is someone else, it doesn't.
@@ -65,6 +63,8 @@ import Testing
         #expect(emails == ["Jane Doe": "jane.doe@example.com", "Richard Roe": nil])
     }
 
+    /// An email address stays with its person: through a rename, into someone who has none when two
+    /// are merged, and away with them when they're forgotten. Remove Email takes only the address.
     @Test func emailsStayWithThePerson() throws {
         let file = FileManager.default.temporaryDirectory.appendingPathComponent("voiceprints-\(UUID().uuidString).json")
         defer { try? FileManager.default.removeItem(at: file) }
