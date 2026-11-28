@@ -25,6 +25,19 @@ public func earlierMeetings(in tree: TreeNode, folder: String, eventTitle: Strin
     return tree.allMeetings.filter { loose($0.title ?? withoutFolderDate($0.name)) == key }.sorted(by: newestFirst)
 }
 
+/**
+ * The folder Record a call opens on. The screen suggests one (`suggested`: the calendar event's, or
+ * the one selected in the sidebar), and a brief kept for the call was written for the folder chosen
+ * then, which may be another one, picked by hand. Coming back to the screen takes that folder again,
+ * so the brief is still the call's. Not when the screen suggests another folder than it did then
+ * (Record here in a different folder, say): that's a new choice, and it stands. Nor when the brief's
+ * folder has gone (`exists`).
+ */
+public func folderForRecording(suggested: String, brief: (folder: String, suggested: String)?, exists: (String) -> Bool) -> String {
+    guard let brief, brief.suggested == suggested, exists(brief.folder) else { return suggested }
+    return brief.folder
+}
+
 /// What a brief takes from a meeting: its summary, to-dos and meeting.json, or nil when it has no
 /// summary. Its transcript and notes aren't read.
 private func briefFiles(_ meetings: Meetings, _ rel: String) -> (summary: String, todo: String, meta: MeetingMeta)? {

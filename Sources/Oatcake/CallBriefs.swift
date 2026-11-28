@@ -7,6 +7,8 @@ struct CallBrief {
     let id = UUID()
     /// The folder chosen on Record a call when it was asked for: its meetings are what it's written from.
     var folder: String
+    /// The folder that screen had suggested, which may be another: see folderForRecording.
+    var suggested: String
     var text: String?
     var error: String?
     var writing = true
@@ -26,10 +28,10 @@ final class CallBriefs {
 
     /// Writes a call's brief from its `earlier` meetings (their paths, newest first). A brief already
     /// there for the same folder stays until the new one is ready, and if it can't be written.
-    func write(for event: String?, folder: String, earlier: [String], config: Config, downloads: ModelDownloads, meetings: Meetings) {
+    func write(for event: String?, folder: String, suggested: String, earlier: [String], config: Config, downloads: ModelDownloads, meetings: Meetings) {
         let key = PrepNotes.key(event)
         tasks[key]?.cancel()
-        let brief = CallBrief(folder: folder, text: briefs[key].flatMap { $0.folder == folder ? $0.text : nil })
+        let brief = CallBrief(folder: folder, suggested: suggested, text: briefs[key].flatMap { $0.folder == folder ? $0.text : nil })
         briefs[key] = brief
         tasks[key] = Task {
             do {

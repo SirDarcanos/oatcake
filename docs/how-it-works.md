@@ -139,9 +139,10 @@ for among the folder's latest eight. A calendar call that goes at the top level,
 with no meetings yet, gets the latest meetings with its title instead. A brief is only written
 when you ask for one, and **Write it again** replaces it. It's one piece of text to select and
 copy, and web links in it are shown as text. A link to a meeting opens it, and ⌘[ comes back to
-Record a call as it opens for that call: the brief and your prep notes are there, a title or
-folder you had changed isn't. The brief is kept until you record the call or quit Oatcake. It's
-never saved, and isn't carried into the call's notes. Choosing another folder clears it.
+Record a call. Coming back to the call's screen, the brief, the folder it was written for and your
+prep notes are there; a title you had typed isn't. The brief is kept until the call is recorded,
+however that's started, or you quit Oatcake. It's never saved, and isn't carried into the call's
+notes. Choosing another folder clears it.
 
 If you've set up [summary templates](settings.md#summaries), choose one on **Record a call**.
 For a calendar event, Oatcake suggests the template from the latest saved meeting with the same

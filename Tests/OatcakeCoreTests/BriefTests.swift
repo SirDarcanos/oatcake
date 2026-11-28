@@ -54,6 +54,22 @@ import Testing
         #expect(old.count == 9 && old.last == "Old/2026-09-09 1000 Standup" && briefSources(lib, earlier: old).isEmpty)
     }
 
+    /// Coming back to Record a call opens on the folder its brief was written for, when that was
+    /// chosen by hand, so the brief isn't thrown away for being another folder's.
+    @Test func recordACallOpensOnItsBriefsFolder() {
+        let there = { (folder: String) in folder != "Gone" }
+        // No brief, or one written for the folder suggested: the suggestion.
+        #expect(folderForRecording(suggested: "Team", brief: nil, exists: there) == "Team")
+        #expect(folderForRecording(suggested: "Team", brief: ("Team", "Team"), exists: there) == "Team")
+        // A brief written for a folder chosen instead of the one suggested: that folder again.
+        #expect(folderForRecording(suggested: "Team", brief: ("Design", "Team"), exists: there) == "Design")
+        // The screen suggests another folder now (Record here, somewhere else): that one stands.
+        #expect(folderForRecording(suggested: "Hiring", brief: ("Design", "Team"), exists: there) == "Hiring")
+        #expect(folderForRecording(suggested: "Hiring", brief: ("Team", "Team"), exists: there) == "Hiring")
+        // The brief's folder has gone since.
+        #expect(folderForRecording(suggested: "Team", brief: ("Gone", "Team"), exists: there) == "Team")
+    }
+
     /// The model is given each meeting's summary and to-dos under its tag and date, newest first, and
     /// nothing else of the meeting. Its tags come back as links, and its "she" as "they".
     @Test func brief() async throws {

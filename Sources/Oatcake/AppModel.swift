@@ -223,6 +223,9 @@ final class AppModel {
         recording.summaryTemplateForEvent = { [unowned self] title in
             suggestedSummaryTemplate(for: title, in: self.library.tree ?? self.library.meetings.tree(), config: self.config)
         }
+        // The call's brief was for before it. It isn't carried into the call, and one still being
+        // written would keep the language model busy as the call starts.
+        recording.began = { [unowned self] event in self.briefs.forget(event) }
         recording.ended = { [unowned self] rec in self.jobs.progress[rec.id] = JobProgress() }
     }
 

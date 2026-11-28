@@ -16,6 +16,8 @@ struct NewRecordingView: View {
     let event: CalendarEvent?
 
     @ViewState private var folder = topLevel
+    /// The folder the screen opened with, before a brief's folder or a choice of yours took its place.
+    @ViewState private var suggested = topLevel
     @ViewState private var newName = ""
     @ViewState private var title = ""
     @ViewState private var summaryTemplate: String?
@@ -91,7 +93,7 @@ struct NewRecordingView: View {
         .task {
             if !ready {
                 setUp()
-                forgetBriefForAnotherFolder()
+                takeBriefFolder()
                 focus = .title
             }
             await refreshDevices()
@@ -304,6 +306,18 @@ struct NewRecordingView: View {
     /// This call's brief, when it was written for the folder that's chosen.
     private var brief: CallBrief? { model.briefs[event?.id].flatMap { $0.folder == folder ? $0 : nil } }
 
+    /// The screen is made again each time it's come back to (Back from a meeting the brief links to,
+    /// say), on the folder `setUp` suggests. A brief kept for this call may have been written for
+    /// another folder, chosen by hand: that folder is taken again, so the brief is still the call's.
+    private func takeBriefFolder() {
+        suggested = folder
+        let kept = model.briefs[event?.id].map { (folder: $0.folder, suggested: $0.suggested) }
+        folder = folderForRecording(suggested: suggested, brief: kept) {
+            $0 == topLevel || $0 == newFolder || model.library.tree?.find($0)?.kind == .folder
+        }
+        forgetBriefForAnotherFolder()
+    }
+
     /// A brief is written from the chosen folder's meetings, so one written for another folder isn't
     /// this call's any more: it goes, and one still being written is stopped.
     private func forgetBriefForAnotherFolder() {
@@ -332,7 +346,7 @@ struct NewRecordingView: View {
     /// From the meetings as they are when it's asked for, not as they were when the section was drawn.
     private func writeBrief() {
         guard let tree = model.library.tree else { return }
-        model.briefs.write(for: event?.id, folder: folder, earlier: earlier(in: tree), config: model.config,
+        model.briefs.write(for: event?.id, folder: folder, suggested: suggested, earlier: earlier(in: tree), config: model.config,
                            downloads: model.downloads, meetings: model.library.meetings)
     }
 
@@ -463,9 +477,6 @@ struct NewRecordingView: View {
                                                     attendees: event.map { others($0).map(attendeeName) } ?? [],
                                                     summaryTemplate: model.config.summaryTemplate(named: summaryTemplate)?.name,
                                                     calendarIDs: event.map { model.calendar.sourceIDs(for: $0) } ?? []))
-            // The brief was for before the call. It isn't carried into it, and one still being written
-            // would keep the language model busy as the call starts.
-            model.briefs.forget(event?.id)
         } catch {
             self.error = error.localizedDescription
             starting = false
