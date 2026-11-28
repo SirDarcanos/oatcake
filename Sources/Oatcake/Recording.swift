@@ -190,9 +190,10 @@ final class RecordingController {
     /// for it on New recording, who else is invited, and the summary template that screen would
     /// have suggested: nobody is shown it to choose, so it's the one its last meeting had.
     private func startOptions(_ event: CalendarEvent) -> Recordings.StartOptions {
-        .init(eventId: event.id, prep: PrepNotes.load(event.id),
-              attendees: otherAttendees(event, myName: config.myName).map(attendeeName),
-              summaryTemplate: summaryTemplateForEvent(event.title), calendarIDs: calendar.sourceIDs(for: event))
+        let others = otherAttendees(event, myName: config.myName)
+        return .init(eventId: event.id, prep: PrepNotes.load(event.id),
+                     attendees: others.map(attendeeName), attendeeEmails: attendeeEmails(others),
+                     summaryTemplate: summaryTemplateForEvent(event.title), calendarIDs: calendar.sourceIDs(for: event))
     }
 
     /// The link to the call being recorded, when it was started from a calendar event that has one.

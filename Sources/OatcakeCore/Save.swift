@@ -48,7 +48,8 @@ public func leavesOutSavedVoice(_ rec: Recording, _ decisions: [String: Decision
 
 /**
  * Writes the meeting folder (transcript.md, notes.md, meeting.json) into `folder` (relative to the
- * Meetings folder) and saves confirmed voiceprints. Returns the meeting's path. No model is involved:
+ * Meetings folder) and saves confirmed voiceprints, with the email address the call's invite has
+ * for anyone confirmed under their name on it. Returns the meeting's path. No model is involved:
  * the summary and to-dos are written afterwards (writeSummary), so nothing from the call waits on one.
  * `title` replaces the one the recording was started with.
  *
@@ -181,6 +182,21 @@ public func saveMeeting(_ config: Config, _ rec: Recording, decisions: [String: 
             guard let name = rememberedName(s.id), let embedding = s.embedding, s.seconds >= minVoiceprintSeconds, kept.insert(name).inserted else { return nil }
             return (name, embedding)
         }, call: rec.id, file: voiceprints)
+    }
+    // A voice confirmed under the name the invite has for someone gives that person the invite's
+    // address for them. Only a name that was checked (as for fingerprints), never you, and compared
+    // as Who's who's quick picks are: whatever the case and the space around it.
+    if !unchecked, let invited = rec.attendeeEmails, !invited.isEmpty {
+        var byName: [String: String] = [:]
+        for (name, address) in invited.sorted(by: { $0.key < $1.key }) {
+            if let email = inviteEmail(address), byName[name.trimmed.lowercased()] == nil { byName[name.trimmed.lowercased()] = email }
+        }
+        var emails: [String: String] = [:]
+        for s in analysis.speakers {
+            guard let name = rememberedName(s.id), name.lowercased() != myName.lowercased() else { continue }
+            emails[name] = byName[name.lowercased()]
+        }
+        try addVoiceEmails(emails, file: voiceprints)
     }
 
     let info = unchecked ? SavedInfo(meeting: outRel, unchecked: true, names: savedNames) : SavedInfo(meeting: outRel)

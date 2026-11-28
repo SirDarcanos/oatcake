@@ -110,6 +110,15 @@ import Testing
         #expect(Recordings.get("2026-11-11T14-00-00-000Z", recordings: recordings)?.state == .recorded)
         #expect(Recordings.get("2026-11-14T14-00-00-000Z", recordings: recordings) == nil)
         #expect(Recordings.list(recordings: recordings.appendingPathComponent("nowhere")).isEmpty)
+        // The invite's addresses are read beside its names; a call.json written before they were kept still reads.
+        #expect(all.first?.attendeeEmails == nil)
+        let invited = recordings.appendingPathComponent("2026-11-15T14-00-00-000Z")
+        try FileManager.default.createDirectory(at: invited, withIntermediateDirectories: true)
+        try encodeJSON(CallInfo(title: "Weekly sync", startedAt: "2026-11-15T14:00:00.000Z", attendees: ["Jane Doe", "Joe Bloggs"],
+                                attendeeEmails: ["Jane Doe": "jane.doe@example.com"]))
+            .write(to: invited.appendingPathComponent("call.json"), atomically: true, encoding: .utf8)
+        let read = Recordings.get("2026-11-15T14-00-00-000Z", recordings: recordings)
+        #expect(read?.attendees == ["Jane Doe", "Joe Bloggs"] && read?.attendeeEmails == ["Jane Doe": "jane.doe@example.com"])
     }
 
     /// Notes are kept by the recording's ID, which is only ever its start time: nothing else names a folder.

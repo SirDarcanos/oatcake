@@ -41,7 +41,10 @@ flowchart TD
     class guess,summary llm
 ```
 
-Everything runs on this Mac, and nothing from a call is sent anywhere. Silero, Parakeet (or the
+Everything runs on this Mac, and a call's audio, transcript, notes and summary are never sent
+anywhere. (One thing about a person can be, and only if you turn it on: a scrambled form of their
+email address, to Gravatar, to ask for a photo. See [People](settings.md#people).) Silero,
+Parakeet (or the
 Bark or SenseVoice you choose instead), pyannote and WeSpeaker are small speech models (Parakeet
 is 0.6B parameters), run on the Neural Engine
 through [FluidAudio](https://github.com/FluidInference/FluidAudio)'s Core ML builds: they turn
@@ -124,7 +127,9 @@ has finished. **Quit Oatcake** (⌘Q) stops Oatcake and its call checks regardle
 **Record a call**, or click an event under Upcoming. Pick the folder (a calendar event picks the
 folder named like it, or the one its earlier meetings are in, or offers a new one for a recurring
 event); leave the title blank to use the folder's name. The screen shows the event's attendees
-and its **Join the call** button, the open to-dos from the latest earlier meeting in that folder
+(their names, and the email addresses the invite has for them, stay with the recording until it's
+saved, for [Who's who](#3-review-whos-who)) and its **Join the call** button, the open to-dos
+from the latest earlier meeting in that folder
 that has any (ticking one updates its `todo.md`), and takes prep notes, which open the call's
 notes: type them one at a time or paste a list, which becomes a note per line. They're kept for
 that call until it's recorded (for about 30 days), so you can write them ahead and come back.
@@ -268,6 +273,15 @@ summary and the to-dos. **Put Back** undoes leaving one out, and **Undo** a merg
 are saved as "Voice 1", "Voice 2"… The transcript beside it updates as you name voices. Confirmed
 voices with 30+ seconds of speech are saved, so they're recognised next time.
 
+When the call came from a calendar event and you confirm a voice under the name the invite has for
+someone (picked from the invite or typed; capitals and spaces around it don't matter), that
+person also gets the invite's email address for them, as long as Oatcake has a fingerprint for
+them (from this call or an earlier one). It's kept with their fingerprints and nowhere else: not
+in the meeting, and never given to the language model. A later call whose invite has a different
+address for them replaces it.
+[Settings › People](settings.md#people) shows it and can remove it, and it's what **Show photos
+from Gravatar** there asks about, if you turn that on.
+
 ### Saving without Who's who
 
 Settings › General › **After a call** can save each call as soon as it's transcribed, instead of
@@ -277,7 +291,7 @@ names (a closer match than this screen asks for, since nobody is looking), and e
 model guessed from the conversation: a guess, or a match that wasn't sure enough, waits on the
 voice's card as a suggestion. **Save the transcript only** doesn't ask the model for names at all, so
 the call is saved as soon as it's transcribed and only a match that wasn't sure enough waits as a
-suggestion. No voice is remembered from names nobody checked.
+suggestion. No voice is remembered from names nobody checked, and no email address is kept for one.
 
 The meeting says it was saved without checking who's who: **Check who's who…** opens this screen for
 it, and **Update meeting** writes its transcript and `meeting.json` again in place, puts the new

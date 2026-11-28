@@ -88,7 +88,13 @@ struct Voiceprints: Codable {
         var call: String
         var at: String
     }
-    struct Person: Codable { var samples: [Sample] }
+    struct Person: Codable {
+        var samples: [Sample]
+        /// Their address on a calendar invite, from a call where a voice was confirmed under the name
+        /// the invite has for them (addVoiceEmails). Kept in this file and nowhere else: it's what
+        /// Gravatar is asked about, scrambled, when Settings › People has photos turned on.
+        var email: String?
+    }
 
     var model: String
     var people: [String: Person]
@@ -98,7 +104,7 @@ struct Voiceprints: Codable {
     static func load(_ file: URL = Paths.voiceprints) -> Voiceprints {
         guard let prints = tryJSON(Voiceprints.self, file) else { return Voiceprints(model: voiceprintModel, people: [:]) }
         if prints.model == voiceprintModel { return prints }
-        return Voiceprints(model: voiceprintModel, people: prints.people.mapValues { _ in Person(samples: []) })
+        return Voiceprints(model: voiceprintModel, people: prints.people.mapValues { Person(samples: [], email: $0.email) })
     }
 
     /// Best voice match, only when it clears the threshold and beats the runner-up by the margin.
@@ -144,12 +150,14 @@ public struct KnownVoice: Identifiable, Equatable, Sendable {
     /// fingerprints no longer match.
     public var calls: Int
     public var lastSaved: Date?
+    /// Their address from a calendar invite, if a call has given them one.
+    public var email: String?
     public var id: String { name }
 }
 
 public func knownVoices(_ file: URL = Paths.voiceprints) -> [KnownVoice] {
     Voiceprints.load(file).people.map { name, person in
-        KnownVoice(name: name, calls: person.samples.count, lastSaved: person.samples.compactMap { parseISO($0.at) }.max())
+        KnownVoice(name: name, calls: person.samples.count, lastSaved: person.samples.compactMap { parseISO($0.at) }.max(), email: person.email)
     }.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
 }
 
@@ -157,6 +165,7 @@ public func knownVoices(_ file: URL = Paths.voiceprints) -> [KnownVoice] {
  * Renames a person's voice ("John" to "John Smith"). When someone already has the new name, the two
  * become one person with both sets of fingerprints (newest kept), rather than two people with the same
  * voice, which would stop either being recognised. Meetings already saved keep the name they had.
+ * Their email address goes with them; someone they become one with keeps their own, if they have one.
  */
 public func renameVoice(_ name: String, to newName: String, file: URL = Paths.voiceprints) throws {
     let clean = newName.trimmed
@@ -169,6 +178,7 @@ public func renameVoice(_ name: String, to newName: String, file: URL = Paths.vo
     let calls = Set(merged.samples.map(\.call))
     let joining = person.samples.filter { !calls.contains($0.call) }
     merged.samples = Array((merged.samples + joining).sorted { $0.at < $1.at }.suffix(maxSamplesPerPerson))
+    merged.email = merged.email ?? person.email
     prints.people[clean] = merged
     try prints.save(file)
 }
@@ -240,9 +250,46 @@ private func worthRemembering(_ name: String, me: String) -> Bool {
         && clean.range(of: #"^Voice \d+$"#, options: .regularExpression) == nil
 }
 
-/// Forgets a person's voice: Oatcake no longer recognises them or suggests their name.
+/// Forgets a person's voice: Oatcake no longer recognises them or suggests their name. Their email
+/// address goes with the rest.
 public func forgetVoice(_ name: String, file: URL = Paths.voiceprints) throws {
     var prints = Voiceprints.load(file)
     prints.people.removeValue(forKey: name)
+    try prints.save(file)
+}
+
+// MARK: - Email addresses
+
+/// An address from a calendar invite that's worth keeping: one "@" with something either side and no
+/// spaces, trimmed. nil for anything else (a room with no address, a name where the address should be).
+func inviteEmail(_ text: String?) -> String? {
+    guard let email = text?.trimmed, email.utf8.count <= 254, !email.contains(where: { $0.isWhitespace || $0.isNewline }) else { return nil }
+    let parts = email.split(separator: "@", omittingEmptySubsequences: false)
+    return parts.count == 2 && !parts[0].isEmpty && !parts[1].isEmpty ? email : nil
+}
+
+/**
+ * Gives people Oatcake recognises their address from a call's invite: `emails` is by the name each
+ * voice was confirmed under. Only someone already in the file gets one (a name with no voice saved
+ * isn't a person here), and an address from an earlier call gives way to this one. Nothing to
+ * change leaves the file as it is.
+ */
+func addVoiceEmails(_ emails: [String: String], file: URL = Paths.voiceprints) throws {
+    guard !emails.isEmpty else { return }
+    var prints = Voiceprints.load(file)
+    var changed = false
+    for (name, email) in emails where prints.people[name] != nil && prints.people[name]?.email != email {
+        prints.people[name]?.email = email
+        changed = true
+    }
+    if changed { try prints.save(file) }
+}
+
+/// Settings › People › Remove Email: the address goes and the person stays. A later call whose invite
+/// lists them gives it back.
+public func removeVoiceEmail(_ name: String, file: URL = Paths.voiceprints) throws {
+    var prints = Voiceprints.load(file)
+    guard prints.people[name]?.email != nil else { return }
+    prints.people[name]?.email = nil
     try prints.save(file)
 }

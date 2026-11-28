@@ -79,15 +79,25 @@ struct Avatar: View {
     var color: Color?
     /// Read so a colour chosen in Settings shows straight away.
     @AppStorage(colorsChangedKey) private var colorsChanged = 0
+    /// For the photo Gravatar has for someone of this name, when Settings › People shows them (PersonPhotos).
+    @Environment(AppModel.self) private var model: AppModel?
 
     var body: some View {
         let _ = colorsChanged
         let p = person(name, remember: false)
+        let photo = model?.photos.image(for: name)
         Text(p.initial)
             .font(.system(size: size * 0.42, weight: .semibold))
             .foregroundStyle(.white)
             .frame(width: size, height: size)
             .background(Circle().fill(color ?? p.color))
+            // The photo takes the circle's place, rather than lying over it: the colour would show round its edge.
+            .opacity(photo == nil ? 1 : 0)
+            .overlay {
+                if let photo {
+                    Image(nsImage: photo).resizable().interpolation(.high).scaledToFill().frame(width: size, height: size).clipShape(Circle())
+                }
+            }
             // Their colour is claimed once the avatar is on screen, not while it's being drawn.
             .task(id: name) { if remember { rememberColor(name) } }
             // Always beside the name it stands for: read out, its initials would come before it.

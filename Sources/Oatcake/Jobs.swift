@@ -287,6 +287,7 @@ final class Jobs {
         }
         reviewDrafts[rec.id]?.edited = false
         tidySavedRecordings()
+        app.peopleChanged()
         return saved
     }
 
@@ -356,6 +357,7 @@ final class Jobs {
         Reminders.withdrawReadyToCheck(rec.id)
         writeSummary(path)
         tidySavedRecordings()
+        app.peopleChanged()
         return path
     }
 

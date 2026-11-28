@@ -8,6 +8,8 @@ public enum Paths {
     public static let models = data.appendingPathComponent("models", isDirectory: true)
     public static let recordings = data.appendingPathComponent("recordings", isDirectory: true)
     public static let voiceprints = data.appendingPathComponent("voiceprints.json")
+    /// Photos from Gravatar for the people in voiceprints.json, while Settings › People has them turned on (AvatarCache).
+    public static let avatars = data.appendingPathComponent("avatars", isDirectory: true)
     public static let config = data.appendingPathComponent("config.json")
     public static let prep = data.appendingPathComponent("prep.json")
     /// Which call reminders have gone out (SentReminders).
