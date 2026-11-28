@@ -15,7 +15,6 @@ import Testing
         #expect(commaList(" Focus time,Out of office ,\n, Task\n") == ["Focus time", "Out of office", "Task"] && commaList(" , ").isEmpty)
     }
 
-    /// The templates offered for a meeting: those with a name and instructions.
     /// The sentence for the call's chat: Oatcake's own until you've written one.
     @Test func recordingNotice() {
         var config = Config.defaults()
@@ -26,6 +25,7 @@ import Testing
         #expect(config.recordingNoticeText == "This call is recorded for my notes.")
     }
 
+    /// The templates offered for a meeting: those with a name and instructions.
     @Test func summaryTemplateChoices() {
         var config = Config.defaults()
         config.summaryTemplates = [SummaryTemplate(name: "1:1", instructions: "Wins."), SummaryTemplate(name: " ", instructions: "Unnamed."),
