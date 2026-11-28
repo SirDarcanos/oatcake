@@ -20,19 +20,17 @@ import Testing
     /// looking from there. While its parent is still its parent, nothing is said.
     @Test func helperNoticesItsParentGoing() async {
         let said = Locked(false)
-        let same = whenParentChanges(every: 0.05) { said.value = true }
-        await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
-            let once = Locked(false)
-            // No process has this parent, so the first look finds it changed.
-            let gone = whenParentChanges(from: -1, every: 0.05) {
-                if !once.value {
-                    once.value = true
-                    continuation.resume()
-                }
-            }
-            DispatchQueue.global().asyncAfter(deadline: .now() + 30) { gone.cancel() }
-        }
+        let same = whenParentChanges(every: 0.02) { said.value = true }
+        // No process has this parent, so every look finds it changed.
+        let looks = Locked(0)
+        let gone = whenParentChanges(from: -1, every: 0.02) { looks.value += 1 }
+        // Several looks, so the watch on the real parent has looked several times too. A watch that
+        // never looks fails this, where waiting on it for ever would hang the whole run.
+        let giveUp = Date().addingTimeInterval(10)
+        while looks.value < 5, Date() < giveUp { try? await Task.sleep(for: .milliseconds(20)) }
+        gone.cancel()
         same.cancel()
+        #expect(looks.value >= 5)
         #expect(!said.value)
     }
 
