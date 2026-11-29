@@ -47,11 +47,10 @@ struct HomeView: View {
         // The next two only: the rest are under Upcoming in the sidebar.
         let calls = Array(upcoming.prefix(2))
         return ScrollView {
+            // No title of its own: the toolbar says "Home" just above. And no Record a call of its
+            // own: the sidebar's (or Return to the call) is beside it.
             VStack(alignment: .leading, spacing: 0) {
-                // No Record a call of its own: the sidebar's (or Return to the call) is beside it.
-                ColumnTitle(text: "Home")
                 nextCalls(calls, empty: upcoming.isEmpty, next: upcoming.first(where: { $0.startDate > now }), now: now)
-                    .padding(.top, 22)
                 HomeColumns(spacing: 32, stackedSpacing: 28, narrowest: 280 * TextScale.clamped(textScale)) {
                     recentMeetings
                     if model.config.todosEnabled { TodosView(homePreview: true) }

@@ -149,7 +149,8 @@ right-click one to ignore it. The sidebar's **Record a call** button is beside i
 the call** during a call. When a call's folder has earlier meetings with a summary, the call has
 its [brief](#1-record) under it: **Write brief** asks the model on your Mac for it, as Record a
 call does, and once it's written, what was agreed last time sits beside what's still open, each
-point linked to the meeting it comes from. Opening Home never loads the model by itself. Below the
+point linked to the meeting it comes from, as one piece of text to select and copy. Opening Home
+never loads the model by itself. Below the
 calls are your three latest meetings, each with the first line of its summary (**All meetings**
 lists every one), and, when to-dos are enabled, your own open to-dos, the three due soonest, with
 how many you have. Add or tick off to-dos on Home, or choose **View all to-dos** to manage the

@@ -424,15 +424,6 @@ extension View {
     }
 }
 
-/// The title at the top of a page in `pageColumn`: the same size and weight on each.
-struct ColumnTitle: View {
-    let text: String
-    var body: some View {
-        // Selectable, as every page's title is (PageTitle).
-        Text(text).font(.largeTitle.bold()).textSelection(.enabled).accessibilityAddTraits(.isHeader)
-    }
-}
-
 /**
  * A section's heading on Home and a person's page, with how many it has beside it ("Your to-dos 5"),
  * read as one heading ("Your to-dos, 5 to-dos"). Nothing to count, and there's no number. `scale`:
