@@ -72,7 +72,7 @@ struct SidebarView: View {
                         Label("All meetings", systemImage: "tray.full")
                         Spacer()
                         let count = tree.allMeetings.count
-                        if count > 0 { Text("\(count)").foregroundStyle(.secondary).monospacedDigit() }
+                        if count > 0 { Text("\(count)").foregroundStyle(.secondary).monospacedDigit().accessibilityLabel(meetingCount(count)) }
                     }
                     .tag(SidebarItem.folder(""))
                     ForEach(visibleFolders(tree), id: \.node.path) { item in
@@ -305,7 +305,10 @@ struct SidebarView: View {
             Label("To-dos", systemImage: "checkmark.square")
             Spacer()
             if counts.overdue > 0 { Text("\(counts.overdue) overdue").font(.caption.weight(.medium)).foregroundStyle(.red) }
-            if counts.open > 0 { Text("\(counts.open)").foregroundStyle(.secondary).monospacedDigit().help("Open to-dos") }
+            if counts.open > 0 {
+                Text("\(counts.open)").foregroundStyle(.secondary).monospacedDigit().help("Open to-dos")
+                    .accessibilityLabel("\(counts.open) open")
+            }
         }
         .help("To-dos from every meeting")
     }
@@ -396,6 +399,9 @@ struct SidebarView: View {
         ask()
     }
 }
+
+/// A folder's count as VoiceOver reads it: "3 meetings", not a bare "3".
+func meetingCount(_ count: Int) -> String { "\(count) meeting\(count == 1 ? "" : "s")" }
 
 /// Said when nothing is left on the calendar today or tomorrow: under Upcoming, and in the menu bar's menu.
 let noMoreCalls = "No more calls today or tomorrow"
@@ -579,7 +585,7 @@ private struct FolderRow: View {
             }
             Spacer()
             let count = node.meetings.count
-            if count > 0 { Text("\(count)").foregroundStyle(.secondary).monospacedDigit().fixedSize() }
+            if count > 0 { Text("\(count)").foregroundStyle(.secondary).monospacedDigit().fixedSize().accessibilityLabel(meetingCount(count)) }
         }
         .padding(.leading, CGFloat(depth) * 14)
         .background(RoundedRectangle(cornerRadius: 5).fill(dropTarget == node.path ? Color.accentColor.opacity(0.25) : .clear).padding(-3))

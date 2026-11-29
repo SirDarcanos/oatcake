@@ -551,12 +551,16 @@ struct DetailView: View {
                     .navigationTitle("Home")
                     // Nothing to ask about until something is saved.
                     .safeAreaPadding(.bottom, hasMeetings ? 58 : 0)
-                    .overlay(alignment: .bottom) { if hasMeetings { AskBar(path: nil) } }
+                    .overlay(alignment: .bottom) { if hasMeetings { AskBar(path: nil).accessibilitySortPriority(-1) } }
+                    // Read after the page, as it's laid out below it.
+                    .accessibilityElement(children: .contain)
             case .meeting(let path, let jump):
                 if let node = model.library.tree?.find(path), node.kind == .meeting {
                     MeetingView(node: node, jump: jump)
                         .id(path + (jump.map { $0.nonce.uuidString } ?? ""))
-                        .overlay(alignment: .bottom) { AskBar(path: path) }
+                        .overlay(alignment: .bottom) { AskBar(path: path).accessibilitySortPriority(-1) }
+                        // Read after the meeting, as it's laid out below it.
+                        .accessibilityElement(children: .contain)
                 } else {
                     blank
                 }

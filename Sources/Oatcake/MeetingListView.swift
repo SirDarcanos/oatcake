@@ -118,7 +118,8 @@ struct MeetingListRow: View {
             HStack(alignment: .firstTextBaseline, spacing: 5) {
                 Text(date.map { shortDay($0) } ?? m.name).fontWeight(.semibold).lineLimit(1)
                 if let date {
-                    Text("·").foregroundStyle(.tertiary)
+                    // Read out, it was an element of its own between the date and the time.
+                    Text("·").foregroundStyle(.tertiary).accessibilityHidden(true)
                     Text(timeOfDay(date)).foregroundStyle(.secondary).monospacedDigit()
                 }
                 Spacer(minLength: 4)

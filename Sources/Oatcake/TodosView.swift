@@ -181,7 +181,11 @@ struct TodosView: View {
                             Text(group.label).foregroundStyle(group.key == "0" && grouping == .due ? AnyShapeStyle(.red) : AnyShapeStyle(.primary))
                         }
                         Text("\(group.items.count)").foregroundStyle(.secondary)
+                            .accessibilityLabel("\(group.items.count) to-do\(group.items.count == 1 ? "" : "s")")
                     }
+                    // A heading, as a page's sections are elsewhere, so VoiceOver's list of headings has
+                    // the groups. Grouped by owner, the owner's name stays a link to their page.
+                    .modifier(GroupHeading())
                     .font(.scaled(.callout, textScale, weight: .semibold))
                     .padding(.top, 24)
                     .padding(.bottom, 6)
@@ -217,12 +221,15 @@ struct TodosView: View {
                     Text("By owner").tag(Grouping.owner)
                 }
                 .fixedSize()
+                // Named here too: in the toolbar it was read out as its arrows' image ("chevron.popup").
+                .accessibilityLabel("Group by")
                 Picker("Owner", selection: $owner) {
                     Text("Everyone’s").tag(Owner.everyone)
                     Text("Mine").tag(Owner.mine)
                     ForEach(owners.sorted(), id: \.self) { Text("\($0)’s").tag(Owner.named($0)) }
                 }
                 .fixedSize()
+                .accessibilityLabel("Owner")
             }
         }
     }
@@ -428,6 +435,14 @@ struct TodosView: View {
         } catch {
             model.toast(error.localizedDescription, isError: true)
         }
+    }
+}
+
+/// A group's name on the To-dos page, read as one heading ("Overdue, 3 to-dos"). Grouped by owner,
+/// the heading is also the link to their page, which pressing it still opens.
+private struct GroupHeading: ViewModifier {
+    func body(content: Content) -> some View {
+        content.accessibilityElement(children: .combine).accessibilityAddTraits(.isHeader)
     }
 }
 

@@ -363,8 +363,8 @@ struct PageTitle: View {
 }
 
 /// One toast at a time, gone after a couple of seconds. One that says something went wrong is
-/// marked as such, stays longer, runs to several lines if it has to, and goes when it's clicked (or
-/// pressed with VoiceOver). With Reduce Motion it fades rather than slides.
+/// marked as such, stays longer, runs to several lines if it has to, and goes when it's clicked,
+/// pressed with VoiceOver, or Escape is pressed. With Reduce Motion it fades rather than slides.
 struct ToastView: View {
     let text: String
     var isError = false
@@ -384,11 +384,12 @@ struct ToastView: View {
         .shadow(color: .black.opacity(0.15), radius: 8, y: 2)
         .contentShape(RoundedRectangle(cornerRadius: 17))
         .onTapGesture { if isError { dismiss() } }
-        .help(isError ? "Click to dismiss" : "")
+        .help(isError ? "Click or press Escape to dismiss" : "")
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(isError ? .isButton : [])
         .accessibilityHint(isError ? "Dismisses this message" : "")
         .modifier(DismissOnPress(enabled: isError, dismiss: dismiss))
+        .modifier(DismissOnEscape(enabled: isError, dismiss: dismiss))
         .padding(.bottom, 80)
         .transition(reduceMotion ? .opacity : .opacity.combined(with: .move(edge: .bottom)))
     }
@@ -401,6 +402,42 @@ private struct DismissOnPress: ViewModifier {
 
     func body(content: Content) -> some View {
         if enabled { content.accessibilityAction { dismiss() } } else { content }
+    }
+}
+
+/**
+ * Escape dismisses an error's note, as a click does, so it can be put away without the pointer. The
+ * first Escape goes to the note, before whatever Escape would otherwise do in the window (close search,
+ * hide Ask), which the next one then does. Not while an alert or sheet is up: Escape is its Cancel.
+ */
+private struct DismissOnEscape: ViewModifier {
+    let enabled: Bool
+    let dismiss: () -> Void
+    @ViewState private var monitor: Any?
+
+    func body(content: Content) -> some View {
+        content
+            .onChange(of: enabled, initial: true) { watch(enabled) }
+            .onDisappear { watch(false) }
+    }
+
+    private func watch(_ on: Bool) {
+        if let monitor { NSEvent.removeMonitor(monitor) }
+        monitor = nil
+        guard on else { return }
+        let dismiss = dismiss
+        monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
+            // Escape alone: ⌘. and the like are left to whatever else answers them. Only the modifier keys
+            // count; an event can carry other flags (a posted one did).
+            guard event.keyCode == 53, event.modifierFlags.intersection([.command, .option, .control, .shift]).isEmpty,
+                  // A key event names its window; one posted to the app (by an assistive app, say) may not,
+                  // and goes to the key window.
+                  // Not in an alert or sheet (it has the keyboard while it's up), nor in a window that has one.
+                  let window = event.window ?? NSApp.keyWindow, window.isKeyWindow, window.sheetParent == nil,
+                  window.attachedSheet == nil, NSApp.modalWindow == nil else { return event }
+            MainActor.assumeIsolated { dismiss() }
+            return nil
+        }
     }
 }
 
