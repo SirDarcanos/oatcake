@@ -46,7 +46,8 @@ There's nothing to sign in to and no key to paste: the models run on your Mac, a
 fetches them itself, into `~/Library/Application Support/Oatcake/models`. They start downloading
 when you start your first recording: the language model that writes summaries (Qwen3.6 35B-A3B,
 20.5 GB, on a Mac with 32 GB of memory or more; Qwen3.5 4B, 3.0 GB, on one with less) and the speech models
-that write the live transcript and name its voices (about 500 MB in all). With **Name voices
+that write the live transcript and name its voices (about 500 MB in all, and about 100 MB more
+once you list any [jargon](settings.md#summaries)). With **Name voices
 during the call** turned off, the ones that tell voices apart wait until the call is processed;
 with the live transcript turned off, all of them do. The call's screen shows how far the download has got, and Settings › Models
 can start it ahead of time (**Download now**) or stop it. Oatcake checks there's room on the disk

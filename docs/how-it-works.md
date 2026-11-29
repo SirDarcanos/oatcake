@@ -297,7 +297,8 @@ you: telling people is yours to do (see [Before you record](install.md#before-yo
 ## 2. Process
 
 On this Mac, in the background. The speech model (Parakeet unless you've chosen another)
-transcribes both tracks. The call audio is split into
+transcribes both tracks, spelling your [jargon](settings.md#summaries) as you listed it where it
+hears it (not with SenseVoice). The call audio is split into
 voices by FluidAudio's batch diariser (pyannote segmentation, WeSpeaker fingerprints, VBx
 clustering). It runs as a helper process (`Oatcake --analyse`), so a problem there can't take the
 window or a recording in progress with it. Recordings are analysed one at a time (each loads the

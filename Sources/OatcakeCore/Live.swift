@@ -254,8 +254,8 @@ func nextPause(after sample: Int, in pauses: [Double]) -> Int? {
  */
 public func transcribeLive(_ dir: URL, config: Config = Config.load(), voiceprints: URL = Paths.voiceprints,
                            report: @escaping (LiveEvent) -> Void) async throws {
-    report(LiveEvent(stage: SpeechModels.needsDownload(config.asrModel) ? .downloadingModels : .loadingModels))
-    let transcriber = try await SpeechModels.loadTranscriber(config.asrModel)
+    report(LiveEvent(stage: SpeechModels.needsDownload(config.asrModel, jargon: config.jargon) ? .downloadingModels : .loadingModels))
+    let transcriber = try await SpeechModels.loadTranscriber(config.asrModel, jargon: config.jargon)
     // The voice models (about 180 MB of memory) only when voices are named. If they won't load, the
     // transcript goes on without names.
     var fingerprints: OfflineDiarizerManager?

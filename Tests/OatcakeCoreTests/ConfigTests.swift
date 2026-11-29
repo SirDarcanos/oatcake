@@ -239,4 +239,15 @@ import Testing
         #expect(SpeechModels.asrChoice("parakeet-tdt-v3").key == "parakeet-multilingual")
         #expect(SpeechModels.asrChoice("whisper-large").key == SpeechModels.defaultAsr)
     }
+
+    /// Jargon reaches the transcript with the Parakeet-family models only, each term once, and only
+    /// when there's some: with none, the model that listens for it is never loaded or downloaded.
+    @Test func jargonForTheTranscript() {
+        #expect(SpeechModels.spokenJargon([" Akismet ", "akismet", "", "Jane Doe", "  ", "P2", "VIP"]) == ["Akismet", "Jane Doe", "VIP"])
+        for key in ["parakeet-en", "bark-en", "parakeet-multilingual", "parakeet-tdt-v3", "whisper-large"] {
+            #expect(SpeechModels.hearsJargon(key, ["Akismet"]) && !SpeechModels.hearsJargon(key, []) && !SpeechModels.hearsJargon(key, [" ", "P2"]))
+        }
+        #expect(!SpeechModels.hearsJargon("sensevoice", ["Akismet"]))
+        #expect(SpeechModels.pinnedRevisions["FluidInference/\(SpeechModels.jargonDirectory.lastPathComponent)"]?.count == 40)
+    }
 }

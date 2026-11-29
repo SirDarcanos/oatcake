@@ -36,6 +36,39 @@ import Testing
         #expect(whole.map(\.speaker) == ["A"] && whole.map(\.text) == ["大家早上好。"])
     }
 
+    /// Jargon put right in a stretch's text: every word keeps its time, and a term takes the time of
+    /// the words it stands in for.
+    @Test func jargonKeepsWordTimes() {
+        func word(_ text: String, _ start: Double, _ end: Double) -> Word { Word(text: text, start: start, end: end) }
+        let heard = [word("We", 0, 0.2), word("use", 0.2, 0.5), word("a", 0.5, 0.6), word("kismet,", 0.6, 1.1), word("and", 1.3, 1.5), word("Gravitor.", 1.5, 2.1)]
+        let put = respelled(heard, as: "We use Akismet, and Gravatar.")
+        #expect(put.map(\.text) == ["We", "use", "Akismet,", "and", "Gravatar."])
+        #expect(put.map(\.start) == [0, 0.2, 0.5, 1.3, 1.5] && put.map(\.end) == [0.2, 0.5, 1.1, 1.5, 2.1])
+        // Nothing changed: the words as they were.
+        #expect(respelled(heard, as: "We use a kismet, and Gravitor.").map(\.text) == heard.map(\.text))
+
+        // The words put in for a run of misheard ones are one word as far as voices go, so a name
+        // isn't split between two people: here at the start and the end of a stretch, three words
+        // becoming two, with a word said twice in between.
+        let names = [word("jane", 0, 0.4), word("dough", 0.4, 0.9), word("said", 1, 1.2), word("said", 1.2, 1.4), word("ask", 2, 2.2), word("rich", 2.2, 2.4), word("hard", 2.4, 2.6), word("row", 2.6, 3)]
+        let named = respelled(names, as: "Jane Doe said said ask Richard Roe")
+        #expect(named.map(\.text) == ["Jane Doe", "said", "said", "ask", "Richard Roe"])
+        #expect(named.map(\.start) == [0, 1, 1.2, 2, 2.2] && named.map(\.end) == [0.9, 1.2, 1.4, 2.2, 3])
+        let turns = [Turn(start: 0, end: 2.3, speaker: "S1"), Turn(start: 2.3, end: 3, speaker: "S2")]
+        let lines = splitBySpeaker(Utterance(start: 0, end: 3, text: "Jane Doe said said ask Richard Roe", words: named), turns: turns, letters: speakerLetters(turns))
+        // "Richard Roe" straddles the change of voice: it goes whole to whoever was speaking at its middle.
+        #expect(lines.map(\.text) == ["Jane Doe said said ask", "Richard Roe"] && lines.map(\.speaker) == ["A", "B"])
+        // A word of the term that was heard right keeps its own time.
+        #expect(respelled([word("Richard", 2.2, 2.6), word("row", 2.6, 3)], as: "Richard Roe").map(\.start) == [2.2, 2.6])
+
+        // Text that isn't these words with a run swapped (it never should be) still gives back every
+        // word of it once, in order, rather than losing or repeating any.
+        #expect(respelled(heard, as: "Akismet").map(\.text) == ["Akismet"])
+        // No words to take times from: none are made up, and the stretch goes to one voice whole.
+        #expect(respelled([], as: "Akismet").isEmpty)
+        #expect(respelled(heard, as: "Well we use a kismet, and Gravitor. Yes").map(\.text).joined(separator: " ") == "Well we use a kismet, and Gravitor. Yes")
+    }
+
     /// A name is only suggested when it was said: a small model asked for one will sometimes invent it.
     @Test func suggestedNames() async throws {
         let transcript = "John Doe (recorder): Joe Bloggs, where are we with pricing?\nSpeaker A: Nearly there.\nSpeaker B: I agree with Joe Bloggs."
@@ -139,6 +172,9 @@ import Testing
         let finished = RecorderMeta(startedAt: "2026-11-10T14:00:00Z", endedAt: "2026-11-10T14:30:00Z", micOffset: 0.2, systemOffset: 0.1)
         #expect(warnings(finished).isEmpty)
         #expect(warnings(with(finished) { $0.interrupted = true }).count == 1)
+        // A transcript made without the jargon, because its model couldn't be had, says so in review.
+        #expect(warnings(finished, jargonMissed: true).count == 1 && warnings(finished, jargonMissed: true)[0].contains("without your jargon"))
+        #expect(warnings(with(finished) { $0.interrupted = true }, jargonMissed: true).count == 2)
     }
 
     /// A voice with only a few seconds of speech goes to the voice with more that it sounds most like;
