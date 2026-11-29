@@ -63,3 +63,52 @@ final class CallBriefs {
         tasks[key] = nil
     }
 }
+
+// MARK: - A brief as Home and Record a call show it
+
+/// "Brief · from Partner check-in, Thu 26 Nov": over a call's brief, the newest of the meetings it's
+/// written from (`sources`, newest first).
+struct BriefLabel: View {
+    @Environment(AppModel.self) private var model
+    @AppStorage(TextScale.key) private var textScale = 1.0
+    let sources: [String]
+
+    var body: some View {
+        let newest = sources.first.flatMap { model.library.tree?.find($0) }
+        let from = newest.map { m in "from \(meetingTitle(m))\(meetingDate(m).map { ", \(shortDay($0))" } ?? "")" }
+        Text(from.map { "Brief · \($0)" } ?? "Brief")
+            .font(.scaled(.subheadline, textScale, weight: .semibold)).foregroundStyle(.secondary)
+            .accessibilityLabel(from.map { "Brief, \($0)" } ?? "Brief")
+            .accessibilityAddTraits(.isHeader)
+    }
+}
+
+/**
+ * A call's brief as one text, so one drag (or ⌘A in it) selects all of it, both parts and their
+ * headings, and VoiceOver reads it as one. Its two parts are side by side in two columns of that
+ * text, or, where each would be under 200 points, the brief's Markdown as it stands, one part above
+ * the other. One that isn't in the two parts it was asked for is shown whole.
+ */
+struct BriefText: View {
+    @Environment(AppModel.self) private var model
+    @AppStorage(TextScale.key) private var textScale = 1.0
+    let text: String
+    /// How wide it's drawn: always the whole width it's given, whichever way its parts are laid out.
+    @ViewState private var width: CGFloat = 0
+
+    var body: some View {
+        let parts = briefParts(text).flatMap { (width - 28) / 2 < 200 * TextScale.clamped(textScale) ? nil : $0 }
+        SelectableMarkdown(markdown: answerMarkdown(parts.map { "## Agreed last time\n\n\($0.agreed)" } ?? text),
+                           fontSize: 13 * TextScale.clamped(textScale), label: "Brief",
+                           beside: parts.map { answerMarkdown("## Still open\n\n\($0.stillOpen)") })
+            .environment(\.openURL, OpenURLAction { url in
+                // The model's own links go nowhere: only a meeting in the Meetings folder is opened.
+                guard let rel = meetingPath(from: url) else { return .discarded }
+                model.openMeeting(rel, jump: meetingStamp(from: url).map { Jump(tab: .transcript, stamp: $0) })
+                return .handled
+            })
+            // No narrower than nothing: the text alone would ask for 400 points (SelectableMarkdown.narrowest).
+            .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+    }
+}

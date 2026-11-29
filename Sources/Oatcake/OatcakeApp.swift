@@ -670,17 +670,18 @@ struct DetailView: View {
 
     /// An empty folder has its name here, with Record here, rather than leaving most of the window
     /// blank. The middle column then only says the folder is empty, so the button isn't there twice.
+    /// Both in the system's empty-state layout, as Home's first launch is.
     private var blank: some View {
         let folder = model.library.tree.map { $0.find(model.folder) ?? $0 }
         let everything = folder?.path.isEmpty ?? true
         return ZStack {
             if let folder, newestIn(folder, 1).isEmpty {
-                VStack(spacing: 14) {
-                    PageTitle(text: everything ? "All meetings" : baseName(folder.path))
+                // The sidebar's symbol for it.
+                EmptyState(title: everything ? "All meetings" : baseName(folder.path), symbol: everything ? "tray.full" : "folder") {
                     Button { model.newRecording() } label: { Label(everything ? "Record a call" : "Record here", systemImage: "circle.fill") }
                 }
             } else if folder != nil {
-                Text("Select a meeting").foregroundStyle(.secondary)
+                EmptyState(title: "No meeting open", symbol: "doc.text", description: "Select a meeting")
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)

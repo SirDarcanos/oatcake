@@ -87,18 +87,19 @@ Mac's region writes them ("Thu 29 Oct" or "Thu, Oct 29"), on its 12- or 24-hour 
 at the bottom of the window says what just happened; one that says something went wrong stays
 until you click it.
 
-Each person has a page: their avatar and name, how many meetings they were in and how many of
-their to-dos are open, then **Meetings**, newest first, and **To-dos**, the open ones before the
-done. Click a meeting to open it, and tick a to-do as on the To-dos page (⌘Z ticks it back). Click
-someone's name or avatar under a meeting's title, a to-do's owner on the To-dos page, or
-their row on the [People](#people) page to see their page; ⌘[ goes back to where you were. The page
-is made from what the Meetings folder already says (each meeting's people in `meeting.json`, each
-to-do's owner): nothing about anyone is looked up anywhere. Names match whatever their capitals,
-and a note in brackets after one is set aside, as it is under a meeting's title ("Jane Doe (Acme)"
-is Jane Doe). Otherwise "John" and "John Smith" are two people until one is put right, with
-[Rename People](#rename-people) in a meeting. Your own page also has the to-dos under your first
-name alone, as **Mine** has on the To-dos page. A label that isn't one person ("Voice 2") has no
-page.
+Each person has a page: their avatar and name, how many meetings they were in and how many of their
+to-dos are open, then **Meetings**, newest first, each with its folder, its day and the first line
+of its summary as on Home, and **To-dos**, the open ones before the done. Beside each heading is
+how many: their meetings, and their open to-dos. Click a meeting to open it, and tick a to-do as on
+the To-dos page (⌘Z ticks it back). Click someone's name or avatar under a meeting's title, a
+to-do's owner on the To-dos page, or their row on the [People](#people) page to see their page; ⌘[
+goes back to where you were. The page is made from what the Meetings folder already says (each
+meeting's people in `meeting.json`, each to-do's owner): nothing about anyone is looked up
+anywhere. Names match whatever their capitals, and a note in brackets after one is set aside, as it
+is under a meeting's title ("Jane Doe (Acme)" is Jane Doe). Otherwise "John" and "John Smith" are
+two people until one is put right, with [Rename People](#rename-people) in a meeting. Your own page
+also has the to-dos under your first name alone, as **Mine** has on the To-dos page. A label that
+isn't one person ("Voice 2") has no page.
 
 ### People
 
@@ -219,12 +220,13 @@ and its times) of the latest three meetings that have a summary, looked for amon
 latest eight. A calendar call that goes at the top level, or in a folder
 with no meetings yet, gets the latest meetings with its title instead. A brief is only written
 when you ask for one, here or with **Write brief** under the call on Home, and **Write it again**
-replaces it. It's one piece of text to select and
-copy, and web links in it are shown as text. A link to a meeting opens it, and ⌘[ comes back to
-Record a call. Coming back to the call's screen, the brief, the folder it was written for and your
-prep notes are there; a title you had typed isn't. The brief is kept until the call is recorded,
-however that's started, or you quit Oatcake. It's never saved, and isn't carried into the call's
-notes. Choosing another folder clears it.
+replaces it. It's shown as on Home: named after the newest meeting it's written from, with what
+was agreed last time beside what's still open (one above the other in a narrow window). Each is
+text to select and copy, and web links in it are shown as text. A link to a meeting opens it, and
+⌘[ comes back to Record a call. Coming back to the call's screen, the brief, the folder it was
+written for and your prep notes are there; a title you had typed isn't. The brief is kept until the
+call is recorded, however that's started, or you quit Oatcake. It's never saved, and isn't carried
+into the call's notes. Choosing another folder clears it.
 
 If you've set up [summary templates](settings.md#summaries), choose one on **Record a call**.
 For a calendar event, Oatcake suggests the template from the latest saved meeting with the same

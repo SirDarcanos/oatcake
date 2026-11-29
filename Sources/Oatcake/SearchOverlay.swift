@@ -52,10 +52,8 @@ struct SearchOverlay: View {
                     if !rows.isEmpty {
                         list
                     } else if done {
-                        Text("No meetings match “\(search)”.")
-                            .foregroundStyle(.secondary)
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, 18)
+                        // As tall as what's in it, not the window: the panel stays the height of its contents.
+                        EmptyState(title: "Nothing found", symbol: "magnifyingglass", description: "No meetings match “\(search)”.")
                     }
                 }
             }

@@ -106,14 +106,7 @@ struct TodosView: View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .firstTextBaseline) {
                 // With its count, as the To-dos page's groups have theirs, read as one heading.
-                HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    Text(nameless ? "To-dos" : "Your to-dos").font(.title2.bold())
-                    if open > 0 {
-                        Text("\(open)").font(.title2).foregroundStyle(.secondary).monospacedDigit()
-                            .accessibilityLabel("\(open) to-do\(open == 1 ? "" : "s")")
-                    }
-                }
-                .modifier(GroupHeading())
+                SectionHeading(title: nameless ? "To-dos" : "Your to-dos", count: open, counted: "\(open) to-do\(open == 1 ? "" : "s")")
                 Spacer(minLength: 8)
                 Button("View all to-dos") { model.selection = .todos }.buttonStyle(.link)
             }
@@ -171,9 +164,9 @@ struct TodosView: View {
             // Lazy: only the rows in sight are made. Done and All list every to-do there has ever
             // been, and a stack that made them all took seconds to open on a long history.
             LazyVStack(alignment: .leading, spacing: 0) {
-                PageTitle(text: "To-dos")
+                // No "To-dos" above it: the toolbar says that, directly above.
                 Text("\(open.count) open\(overdue.isEmpty ? "" : " · \(overdue.count) overdue")\(sources.isEmpty ? "" : " · from \(sources)"). Ticking one ticks it in its meeting too.")
-                    .foregroundStyle(.secondary).padding(.top, 6)
+                    .foregroundStyle(.secondary)
                 addField.padding(.top, 22)
                 // How adding works, shown whether or not the field has the keyboard.
                 Text("Goes on your own list, as yours unless you name someone: Send the deck - Jane - due Fri, Nov 6. To add one to a meeting, use the to-dos at the top of its summary.")
@@ -201,14 +194,17 @@ struct TodosView: View {
                     ForEach(group.items) { item in row(item, today: today, myName: myName, showOwner: grouping != .owner) }
                 }
                 if groups.isEmpty {
-                    Text(status == .done ? "Nothing ticked off yet." : "No \(status == .all ? "" : "open ")to-dos\(owner == .everyone ? "" : " for this person").")
-                        .foregroundStyle(.secondary).frame(maxWidth: .infinity).padding(.vertical, 40)
+                    let none = status == .done ? "Nothing ticked off yet." : "No \(status == .all ? "" : "open ")to-dos\(owner == .everyone ? "" : " for this person")."
+                    if items.isEmpty {
+                        // None anywhere yet, rather than none that the choices above show.
+                        EmptyState(title: "No to-dos yet", symbol: "checkmark.square", description: "To-dos from your meetings are gathered here, and you can add your own above.")
+                            .frame(maxWidth: .infinity).padding(.top, 24)
+                    } else {
+                        Text(none).foregroundStyle(.secondary).frame(maxWidth: .infinity).padding(.vertical, 40)
+                    }
                 }
             }
-            .padding(.horizontal, 32)
-            .padding(.vertical, 28)
-            .frame(maxWidth: 820, alignment: .leading)
-            .frame(maxWidth: .infinity)
+            .pageColumn()
         }
         .toolbar {
             // What's shown, then how it's arranged.
