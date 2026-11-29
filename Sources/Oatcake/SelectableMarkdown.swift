@@ -141,11 +141,20 @@ private final class AnswerTextView: NSTextView, @preconcurrency NSAccessibilityC
      */
     func height(at width: CGFloat) -> CGFloat {
         guard let container = textContainer, let layout = layoutManager else { return 0 }
+        // The text view sizes itself to its text as that's laid out, and its new size lays the text
+        // out at the view's width (setFrameSize): the height read next was then the height at the
+        // width the view has, whatever width was asked about. A window resized in one step (zoomed,
+        // tiled) kept the text's old height at its new width. Not while a width is being measured.
+        measuring = true
         lay(out: width)
         let height = ceil(layout.usedRect(for: container).height)
+        measuring = false
         if frame.width > 0, frame.width != width { lay(out: frame.width) }
         return height
     }
+
+    /// A width is being asked about (height(at:)), which isn't the view's own.
+    private var measuring = false
 
     /// Laid out at a width. Text blocks (a quote's bar, a code block, a table) keep the width they
     /// were first laid out at when only the container's width changes, so the whole text goes again.
@@ -160,7 +169,7 @@ private final class AnswerTextView: NSTextView, @preconcurrency NSAccessibilityC
 
     override func setFrameSize(_ newSize: NSSize) {
         super.setFrameSize(newSize)
-        lay(out: newSize.width)
+        if !measuring { lay(out: newSize.width) }
     }
 
     override func cancelOperation(_ sender: Any?) {
