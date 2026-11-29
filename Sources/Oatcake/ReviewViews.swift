@@ -19,6 +19,14 @@ private func explain(_ failure: AnalysisFailure?) -> String {
     }
 }
 
+/// Whether trying again could get past the failure. Where `explain` says it won't, Try again isn't offered.
+private func canRetry(_ failure: AnalysisFailure?) -> Bool {
+    switch failure {
+    case .unreadableRecording, .missingAudio: false
+    case .speechModels, .helperStopped, .other, nil: true
+    }
+}
+
 struct ProcessingView: View {
     @Environment(AppModel.self) private var model
     let rec: Recording
@@ -47,9 +55,14 @@ struct ProcessingView: View {
                     }
                     if details { Text(error).font(.system(.caption, design: .monospaced)).textSelection(.enabled).padding(.top, 4) }
                 }
-                HStack {
-                    Button("Try again") { model.jobs.retry(rec) }.buttonStyle(.borderedProminent)
-                    Button("Discard…") { model.jobs.discard(rec) }
+                if canRetry(progress?.failure) {
+                    HStack {
+                        Button("Try again") { model.jobs.retry(rec) }.buttonStyle(.borderedProminent)
+                        Button("Discard…") { model.jobs.discard(rec) }
+                    }
+                } else {
+                    // The one thing left to do, as the notice says. It asks before discarding.
+                    Button("Discard…") { model.jobs.discard(rec) }.buttonStyle(.borderedProminent)
                 }
             } else {
                 VStack(alignment: .leading, spacing: 6) {

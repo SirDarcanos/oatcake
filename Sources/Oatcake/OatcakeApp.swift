@@ -411,8 +411,11 @@ struct ContentView: View {
         // (forgetSavedColumns) and each column starts at the width KeepsWidth kept.
         let sidebarWidth = KeepsWidth(key: "sidebarWidth", range: 200...520, ideal: 260)
         let listWidth = KeepsWidth(key: "meetingListWidth", range: 220...560, ideal: 300)
-        // Below about 420 points a meeting's title wraps a letter to a line.
-        let needed = sidebarWidth.start + listWidth.start + 420
+        // A meeting's column goes no narrower than its summary's text does, inside margins of 40 a
+        // side. The sidebar makes way a few points before that (the dividers have a width too): a
+        // split view that doesn't fit is laid out as wide as its columns, cut off at both edges, and
+        // being no narrower than them would never be found too narrow.
+        let needed = sidebarWidth.start + listWidth.start + SelectableMarkdown.narrowest + 84
         Group {
             if model.listShown {
                 NavigationSplitView(columnVisibility: sidebar(hiddenAs: .doubleColumn, squeezable: true)) {
