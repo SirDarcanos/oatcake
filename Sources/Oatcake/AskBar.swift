@@ -121,8 +121,7 @@ struct AskBar: View {
                 .padding(.leading, 16)
                 .padding(.trailing, 6)
                 .frame(minHeight: 40)
-                .background(.regularMaterial, in: Capsule())
-                .overlay(Capsule().strokeBorder(Color.line))
+                .floatingGlass(in: Capsule())
                 .frame(maxWidth: 560)
             }
             .padding(.horizontal, 24)
@@ -208,6 +207,7 @@ struct AskBar: View {
             // As tall as the conversation, up to 420 points; a short answer isn't put in a tall empty panel.
             .frame(height: min(max(contentHeight, 60), 420))
         }
+        // Not glass: it holds the answers, which are read, and glass let the page show through them.
         .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 14))
         .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(Color.line))
         .shadow(color: .black.opacity(0.15), radius: 16, y: 4)

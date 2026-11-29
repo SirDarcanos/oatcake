@@ -362,6 +362,23 @@ struct PageTitle: View {
                          userInfo: [.announcement: text, .priority: priority.rawValue])
 }
 
+extension View {
+    /**
+     * Oatcake's own controls that float over the page (Ask's field, a toast): Liquid Glass from
+     * macOS 26, as the system's own controls there are. Before macOS 26 they keep what they had: a
+     * material, with a hairline edge (`edge`) and a shadow (`shadow`, its radius and drop).
+     */
+    @ViewBuilder func floatingGlass<S: InsettableShape>(in shape: S, edge: Bool = true, shadow: (radius: CGFloat, y: CGFloat)? = nil) -> some View {
+        if #available(macOS 26, *) {
+            glassEffect(.regular, in: shape)
+        } else {
+            background(.regularMaterial, in: shape)
+                .overlay { if edge { shape.strokeBorder(Color.line) } }
+                .shadow(color: .black.opacity(shadow == nil ? 0 : 0.15), radius: shadow?.radius ?? 0, y: shadow?.y ?? 0)
+        }
+    }
+}
+
 /// One toast at a time, gone after a couple of seconds. One that says something went wrong is
 /// marked as such, stays longer, runs to several lines if it has to, and goes when it's clicked,
 /// pressed with VoiceOver, or Escape is pressed. With Reduce Motion it fades rather than slides.
@@ -380,8 +397,7 @@ struct ToastView: View {
         .padding(.vertical, 8)
         .frame(maxWidth: isError ? 560 : nil)
         // As round as a capsule on one line, and still a tidy box on three.
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 17))
-        .shadow(color: .black.opacity(0.15), radius: 8, y: 2)
+        .floatingGlass(in: RoundedRectangle(cornerRadius: 17), edge: false, shadow: (8, 2))
         .contentShape(RoundedRectangle(cornerRadius: 17))
         .onTapGesture { if isError { dismiss() } }
         .help(isError ? "Click or press Escape to dismiss" : "")
