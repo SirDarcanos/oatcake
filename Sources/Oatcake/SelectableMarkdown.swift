@@ -62,7 +62,7 @@ struct SelectableMarkdown: NSViewRepresentable {
 
     func sizeThatFits(_ proposal: ProposedViewSize, nsView: NSTextView, context: Context) -> CGSize? {
         guard let view = nsView as? AnswerTextView else { return nil }
-        // Offered no width at all, SwiftUI is asking how narrow the text can go. Answered with the
+        // Offered a width of zero, SwiftUI is asking how narrow the text can go. Answered with the
         // width it would like (560), a meeting's column couldn't go under 640 points, and in a
         // window narrower than its columns then needed, they were cut off at both edges.
         let width: CGFloat = switch proposal.width {
