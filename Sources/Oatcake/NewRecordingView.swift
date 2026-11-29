@@ -34,10 +34,8 @@ struct NewRecordingView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 26) {
-                VStack(alignment: .leading, spacing: 6) {
-                    if let event { Label(eventWhen(event), systemImage: "calendar").foregroundStyle(.secondary) }
-                    PageTitle(text: "Record a call")
-                }
+                // No "Record a call" above the form: the toolbar says that, directly above.
+                if let event { Label(eventWhen(event), systemImage: "calendar").foregroundStyle(.secondary) }
                 form
                 if model.config.todosEnabled, !openTodos.isEmpty { previousTodos }
                 if !briefSources.isEmpty || brief != nil { briefSection }

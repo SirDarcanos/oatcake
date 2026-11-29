@@ -22,10 +22,8 @@ struct PersonView: View {
             LazyVStack(alignment: .leading, spacing: 0) {
                 HStack(spacing: 14) {
                     Avatar(name: page.name, size: 44)
-                    VStack(alignment: .leading, spacing: 4) {
-                        ColumnTitle(text: page.name)
-                        if !page.isEmpty { Text(counts(meetings: page.meetings.count, open: open)).foregroundStyle(.secondary) }
-                    }
+                    // No name beside it: the toolbar says whose page this is, directly above.
+                    if !page.isEmpty { Text(counts(meetings: page.meetings.count, open: open)).foregroundStyle(.secondary) }
                 }
                 if model.library.tree == nil {
                     // The Meetings folder is still being read, just after launch: not "nobody of this name".

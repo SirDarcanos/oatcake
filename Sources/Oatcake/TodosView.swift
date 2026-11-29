@@ -164,9 +164,9 @@ struct TodosView: View {
             // Lazy: only the rows in sight are made. Done and All list every to-do there has ever
             // been, and a stack that made them all took seconds to open on a long history.
             LazyVStack(alignment: .leading, spacing: 0) {
-                ColumnTitle(text: "To-dos")
+                // No "To-dos" above it: the toolbar says that, directly above.
                 Text("\(open.count) open\(overdue.isEmpty ? "" : " · \(overdue.count) overdue")\(sources.isEmpty ? "" : " · from \(sources)"). Ticking one ticks it in its meeting too.")
-                    .foregroundStyle(.secondary).padding(.top, 6)
+                    .foregroundStyle(.secondary)
                 addField.padding(.top, 22)
                 // How adding works, shown whether or not the field has the keyboard.
                 Text("Goes on your own list, as yours unless you name someone: Send the deck - Jane - due Fri, Nov 6. To add one to a meeting, use the to-dos at the top of its summary.")

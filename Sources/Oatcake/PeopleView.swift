@@ -49,7 +49,7 @@ struct PeopleView: View {
         let known = everyone.filter { $0.voice != nil }.count
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 0) {
-                ColumnTitle(text: "People")
+                // No "People" above it: the toolbar says that, directly above.
                 // Until the Meetings folder and the voices have been read, just after launch: not "nobody".
                 if model.library.tree != nil, voices != nil {
                     if listed.isEmpty {
@@ -58,7 +58,7 @@ struct PeopleView: View {
                             .frame(maxWidth: .infinity).padding(.top, 24)
                     } else {
                         Text("\(listed.count == 1 ? "1 person" : "\(listed.count) people") from your meetings\(known == 0 ? "" : ", \(known) recognised by voice"). Click someone for their meetings\(todos ? " and to-dos" : "").")
-                            .foregroundStyle(.secondary).padding(.top, 6).padding(.bottom, 14)
+                            .foregroundStyle(.secondary).padding(.bottom, 14)
                         ForEach(listed) { person in
                             if person.id != listed.first?.id { Divider() }
                             row(person, todos: todos)
