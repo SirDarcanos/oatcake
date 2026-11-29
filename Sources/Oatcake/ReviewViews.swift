@@ -138,7 +138,11 @@ final class ClipPlayer: NSObject, AVAudioPlayerDelegate {
     }
 
     nonisolated func audioPlayerDidFinishPlaying(_ player: AVAudioPlayer, successfully flag: Bool) {
+        let identity = ObjectIdentifier(player)
         Task { @MainActor in
+            // Only the clip playing now: one that finished just as another was started mustn't stop
+            // the new one's progress, as RecordingPlayback checks too.
+            guard let player = self.player, ObjectIdentifier(player) == identity else { return }
             self.timer?.invalidate()
             self.playing = nil
         }

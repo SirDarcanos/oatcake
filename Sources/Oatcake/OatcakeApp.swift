@@ -201,7 +201,7 @@ private struct RecordingItems: View {
     var body: some View {
         let recording = model.recording
         // As the live screen's Stop: not before audio has arrived (that's Cancel), nor once the recorder has failed.
-        let canStop = recording.live != nil && recording.recorderFailure == nil && recording.status.state != .starting
+        let canStop = recording.live != nil && recording.recorderFailure == nil && recording.state != .starting
         let call: URL? = {
             if let link = recording.liveCallLink { return link }
             if case .new(let event?) = model.selection { return event.callLink.flatMap(URL.init(string:)) }

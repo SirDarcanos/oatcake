@@ -454,7 +454,7 @@ struct UpcomingStatus {
     @MainActor init(_ e: CalendarEvent, next: CalendarEvent?, now: Date, recording: RecordingController) {
         let minsToNext = next.map { Int(ceil($0.startDate.timeIntervalSince(now) / 60)) } ?? .max
         if recording.live?.eventId == e.id {
-            let starting = recording.status.state != .recording
+            let starting = recording.state != .recording
             (text, color, bold) = starting ? ("Starting…", AnyShapeStyle(.secondary), false) : ("Recording", AnyShapeStyle(.red), true)
         } else if e == next && minsToNext <= 60 {
             (text, color, bold) = ("in \(shortDuration(Double(minsToNext) * 60))", AnyShapeStyle(.tint), true)

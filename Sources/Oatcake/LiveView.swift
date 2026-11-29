@@ -13,9 +13,9 @@ struct LiveView: View {
     @ViewState private var knownVoices: [String] = []
     @ViewState private var paneWidth: CGFloat = 900
 
-    private var status: RecorderStatus { model.recording.status }
+    /// Not the recorder's whole status, which changes twice a second: the clock reads that (LiveClock).
+    private var state: RecorderStatus.State { model.recording.state }
     private var started: Bool { model.recording.started }
-    private var elapsed: Double { status.elapsed ?? 0 }
     private var lines: [LiveLine] { model.recording.liveNotes[rec.id] ?? [] }
 
     var body: some View {
@@ -36,7 +36,7 @@ struct LiveView: View {
                             .help("Copies “\(model.config.recordingNoticeText)” to paste into the call’s chat")
                     }
                     .padding(.top, 10)
-                    notices
+                    LiveNotices(rec: rec)
                     LiveNotes(rec: rec).padding(.top, 24)
                     Text("One point per line. Each is stamped with the time you started typing it, and you can go back and edit any line.")
                         .font(.caption).foregroundStyle(.secondary).padding(.top, 14)
@@ -71,14 +71,14 @@ struct LiveView: View {
                     // Not red, and nothing pulsing: nothing is being recorded. The clock stands where it stopped.
                     Image(systemName: "pause.fill").font(.caption).foregroundStyle(.secondary)
                     Text("Paused").foregroundStyle(.secondary).fontWeight(.semibold)
-                    Text(clock(elapsed)).foregroundStyle(.secondary).monospacedDigit()
+                    LiveClock().foregroundStyle(.secondary)
                 } else if started {
                     RecDot()
                     Text("Recording").foregroundStyle(.red).fontWeight(.semibold)
-                    Text(clock(elapsed)).foregroundStyle(.red).monospacedDigit()
+                    LiveClock().foregroundStyle(.red)
                 } else {
                     Circle().fill(.secondary).frame(width: 7, height: 7)
-                    Text(model.recording.recorderFailure != nil ? "Couldn’t record" : status.state == .starting ? "Starting…" : "Recording stopped").foregroundStyle(.secondary)
+                    Text(model.recording.recorderFailure != nil ? "Couldn’t record" : state == .starting ? "Starting…" : "Recording stopped").foregroundStyle(.secondary)
                 }
             }
             .toolbarStatusPadding()
@@ -114,7 +114,7 @@ struct LiveView: View {
             if model.recording.recorderFailure != nil {
                 Button("Close") { model.recording.cancelRecording(hasNotes: lines.contains { !$0.text.trimmed.isEmpty }) }
                     .help("Close this screen: nothing was recorded")
-            } else if status.state == .starting {
+            } else if state == .starting {
                 Button("Cancel") { model.recording.cancelRecording(hasNotes: lines.contains { !$0.text.trimmed.isEmpty }) }
                     .help("Cancel recording")
             } else {
@@ -126,8 +126,27 @@ struct LiveView: View {
         }
     }
 
-    @ViewBuilder private var notices: some View {
-        if status.state == .starting && model.recording.recorderFailure == nil && Date().timeIntervalSince(rec.startedAt) > 6 {
+}
+
+/**
+ * What the live screen has to say about the recording: it hasn't started, it failed, it's paused, it
+ * will stop by itself, a track has been quiet. Some of it counts time ("silent for 40 seconds"), so it
+ * looks at the clock once a second, on its own: the screen around it isn't drawn again for that.
+ */
+private struct LiveNotices: View {
+    @Environment(AppModel.self) private var model
+    let rec: Recording
+
+    private var started: Bool { model.recording.started }
+
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: 1)) { context in
+            VStack(alignment: .leading, spacing: 0) { notices(now: context.date) }
+        }
+    }
+
+    @ViewBuilder private func notices(now: Date) -> some View {
+        if model.recording.state == .starting && model.recording.recorderFailure == nil && now.timeIntervalSince(rec.startedAt) > 6 {
             Notice(tone: .amber) {
                 Text("Recording hasn’t started yet").fontWeight(.semibold)
                 Text("If macOS is asking whether Oatcake can use the microphone or record system audio, click Allow.")
@@ -140,8 +159,9 @@ struct LiveView: View {
                 Text(failure)
             }
             .padding(.top, 16)
-        } else if status.state == .error {
-            Notice(tone: .red) { Text(status.error ?? "Recording stopped by itself. What was recorded is kept.") }.padding(.top, 16)
+        } else if model.recording.state == .error {
+            // Read only once it has failed, when the status no longer changes.
+            Notice(tone: .red) { Text(model.recording.status.error ?? "Recording stopped by itself. What was recorded is kept.") }.padding(.top, 16)
         }
         if let error = model.recording.liveNotesError {
             Notice(tone: .red) { Text(error) }.padding(.top, 16)
@@ -159,7 +179,7 @@ struct LiveView: View {
         if let stoppingAt = model.recording.stoppingAt {
             Notice(tone: .amber) {
                 Text("The call seems to have ended").fontWeight(.semibold)
-                Text("Recording stops in \(longDuration(stoppingAt.timeIntervalSinceNow.rounded(.up))).")
+                Text("Recording stops in \(longDuration(stoppingAt.timeIntervalSince(now).rounded(.up))).")
                 Button("Keep recording") { model.recording.keepRecording() }.padding(.top, 4)
             }
             .padding(.top, 16)
@@ -173,7 +193,6 @@ struct LiveView: View {
             }
             .font(.callout).foregroundStyle(.secondary).padding(.top, 14)
         }
-        let now = Date()
         if let since = model.recording.micQuietSince, now.timeIntervalSince(since) >= 30 {
             Notice(tone: .amber) {
                 Text("Your microphone has been silent for \(longDuration(now.timeIntervalSince(since)))").fontWeight(.semibold)
@@ -192,6 +211,15 @@ struct LiveView: View {
             }
             .padding(.top, 16)
         }
+    }
+}
+
+/// The call's clock in the toolbar: drawn again with each status from the recorder, on its own.
+private struct LiveClock: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        Text(clock(model.recording.status.elapsed ?? 0)).monospacedDigit()
     }
 }
 
@@ -500,5 +528,5 @@ private struct LiveBar: View {
 
 extension RecordingController {
     /// Audio is arriving: the call's clock is running.
-    var started: Bool { status.state == .recording && recorderFailure == nil }
+    var started: Bool { state == .recording && recorderFailure == nil }
 }
