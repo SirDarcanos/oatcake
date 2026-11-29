@@ -428,7 +428,8 @@ extension View {
 struct ColumnTitle: View {
     let text: String
     var body: some View {
-        Text(text).font(.largeTitle.bold()).accessibilityAddTraits(.isHeader)
+        // Selectable, as every page's title is (PageTitle).
+        Text(text).font(.largeTitle.bold()).textSelection(.enabled).accessibilityAddTraits(.isHeader)
     }
 }
 

@@ -23,7 +23,7 @@ struct PersonView: View {
                 HStack(spacing: 14) {
                     Avatar(name: page.name, size: 44)
                     VStack(alignment: .leading, spacing: 4) {
-                        ColumnTitle(text: page.name).textSelection(.enabled)
+                        ColumnTitle(text: page.name)
                         if !page.isEmpty { Text(counts(meetings: page.meetings.count, open: open)).foregroundStyle(.secondary) }
                     }
                 }
