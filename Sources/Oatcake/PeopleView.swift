@@ -32,6 +32,9 @@ struct PeopleView: View {
     @AppStorage("peopleByName") private var byName = false
     /// The voices Oatcake recognises: nil until they've been read.
     @ViewState private var voices: [KnownVoice]?
+    /// Everyone listed, as last worked out: when the Meetings folder, the voices or your name change,
+    /// not each time the page is drawn (every letter typed into Rename draws it).
+    @ViewState private var everyone: [PersonSummary] = []
     @ViewState private var renaming: KnownVoice?
     @ViewState private var forgetting: KnownVoice?
     /// Who's being merged, and into whom: asked first, as the two can't be told apart again.
@@ -42,9 +45,6 @@ struct PeopleView: View {
 
     var body: some View {
         let todos = model.config.todosEnabled
-        // A label like "Voice 2" is someone different in each meeting, so it isn't a person here.
-        let everyone = people(in: model.library.tree, voices: voices ?? [], items: model.library.todoItems, myName: model.config.myName, todos: todos)
-            .filter { isAPerson($0.name) }
         let listed = byName ? everyone.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending } : everyone
         let known = everyone.filter { $0.voice != nil }.count
         ScrollView {
@@ -83,6 +83,11 @@ struct PeopleView: View {
         }
         // Read off the main thread, and again when a meeting is saved: that's when a voice is learnt.
         .task(id: model.library.diskVersion) { voices = await Task.detached { knownVoices() }.value }
+        .onChange(of: Source(disk: model.library.diskVersion, voices: voices, me: model.config.myName, todos: todos), initial: true) {
+            // A label like "Voice 2" is someone different in each meeting, so it isn't a person here.
+            everyone = people(in: model.library.tree, voices: voices ?? [], items: model.library.todoItems, myName: model.config.myName, todos: todos)
+                .filter { isAPerson($0.name) }
+        }
         .alert("Rename \(renaming?.name ?? "")", isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } })) {
             TextField("Name", text: $draft)
             Button("Rename") {
@@ -123,6 +128,15 @@ struct PeopleView: View {
         } message: {
             Text("Oatcake won’t recognise their voice or suggest their name any more, and their email address goes too. Meetings already saved aren’t changed, so anyone in one stays listed here.")
         }
+    }
+
+    /// What the list is worked out from. A to-do ticked or a meeting saved changes the Meetings
+    /// folder, which is read again and counted in `disk`.
+    private struct Source: Equatable {
+        var disk: Int
+        var voices: [KnownVoice]?
+        var me: String
+        var todos: Bool
     }
 
     /// One person: clicking anywhere but their menu opens their page.
