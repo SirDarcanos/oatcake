@@ -70,7 +70,8 @@ sidebar as well, the sidebar makes way, as in Mail, and comes back when the wind
 it to have it anyway. [Ask](#5-ask) opens as a column down the right of the window, the window's
 full height, with its own part of the toolbar. Beside a meeting in a window too narrow for the
 sidebar, the meeting list, the meeting and Ask (about 1,400 points with the columns at their
-usual widths), the meeting list folds away while Ask is open and comes back when it closes; in
+usual widths), the meeting list folds away while Ask is open and comes back when it closes,
+leaving the meeting where you were reading, with Find and a playing recording as they were; in
 one too narrow even for the sidebar, Ask and the meeting (or Home) beside it, the sidebar makes
 way too.
 

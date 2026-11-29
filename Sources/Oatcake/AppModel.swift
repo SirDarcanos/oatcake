@@ -117,8 +117,16 @@ final class AppModel {
     /// The sidebar chose a screen with the other number of columns: the window's split view, and the
     /// sidebar in it, are made again, and the new sidebar takes the keyboard the old one had.
     @ObservationIgnored var sidebarKeepsKeyboard = false
+    /// Where you are in the meeting that's open, kept by its view as you read. Not watched: it changes
+    /// with every scroll.
+    @ObservationIgnored var meetingPlace: MeetingPlace?
+    /// That place as it was when the meeting list last folded away for Ask, or came back, for the
+    /// meeting's view made again for it to go back to (listMayHaveChanged). Only for that: choosing
+    /// anything (another meeting, a link to a moment) forgets it, and the new view lets go of it.
+    @ObservationIgnored var foldedPlace: MeetingPlace?
     var selection: Selection? {
         didSet {
+            if selection != oldValue { foldedPlace = nil }
             // The window's split view is about to be made again with the other number of columns: what
             // the one before saved mustn't be what the new one opens on (see ContentView).
             if listShown(oldValue, askOpen: ask.open, crowded: askCrowdsList) != listShown { forgetSavedColumns() }
@@ -159,12 +167,15 @@ final class AppModel {
      * The meeting list folds away for Ask's column, or comes back, with the same meeting open. The
      * window's split view is made again for it, and the meeting's view with it: what the split view
      * before saved mustn't be what the new one opens on (see ContentView), and the meeting mustn't
-     * jump again to where a link once took it, off the tab you've gone to since.
+     * jump again to where a link once took it, off the tab you've gone to since. The new view goes
+     * back to where you were instead, with the recording still playing (foldedPlace).
      */
     private func listMayHaveChanged(was: Bool) {
         guard was != listShown else { return }
         forgetSavedColumns()
         if case .meeting(let path, _?) = selection { selection = .meeting(path) }
+        // After the line above, which forgets any place left before.
+        if let place = meetingPlace, place.path == openMeetingPath { foldedPlace = place }
     }
 
     /// The meeting that's open, if one is.

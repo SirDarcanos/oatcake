@@ -97,6 +97,8 @@ extension MeetingView {
             }
             if rows.isEmpty { Text("This meeting has no transcript.").foregroundStyle(.secondary) }
         }
+        // Its lines are what the meeting's scroll view says is showing, for where you are (MeetingPlace).
+        .scrollTargetLayout()
     }
 
     @ViewBuilder private func transcriptTime(_ row: Row) -> some View {

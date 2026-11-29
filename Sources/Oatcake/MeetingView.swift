@@ -30,6 +30,43 @@ enum SaveStatus {
     }
 }
 
+/**
+ * Where you are in a meeting, as its view keeps it while you read (AppModel.meetingPlace). When the
+ * meeting list folds away for Ask, or comes back, the meeting's view is made again, and the new one
+ * goes back here: the same tab and view, Find as it was, the recording still playing, and scrolled
+ * to the same place.
+ */
+struct MeetingPlace {
+    var path: String
+    /// The view that keeps it.
+    var view: UUID
+    var playback: RecordingPlayback
+    var reading: Reading
+    var scroll = ScrollSpot()
+    /// On the transcript, the top line showing once the meeting's heading and first line have gone
+    /// by: its lines are laid out as they come into view, so a distance down it isn't a place in it.
+    var topRow: Int?
+
+    /// The tab, Read or Edit, and Find's words with the line it's on while it's open.
+    struct Reading: Equatable {
+        var tab: MeetingTab
+        var markdown: Bool
+        var find: Find?
+    }
+
+    struct Find: Equatable {
+        var query: String
+        var match: Int
+    }
+
+    /// How far down the scroll view is, past the room at its top for the toolbar, and how tall what's in it is.
+    struct ScrollSpot: Equatable {
+        var offset: CGFloat = 0
+        var inset: CGFloat = 0
+        var height: CGFloat = 0
+    }
+}
+
 enum FileKey: Hashable, CaseIterable {
     case summary, transcript, notes, todos, draft
     var file: MeetingFile {
@@ -88,6 +125,13 @@ struct MeetingView: View {
     @FocusState var findFocused: Bool
     /// This view, as the menus outside it know it.
     @ViewState var viewID = UUID()
+    /// Where the view before this one was, to go back to once the meeting has been read: it was made
+    /// again for the meeting list folding away for Ask, or coming back (MeetingPlace).
+    @ViewState private var restoring: MeetingPlace?
+    /// A transcript line to scroll back to the top, once it's laid out.
+    @ViewState private var restoreRow: Int?
+    /// Only for going back to a distance down the page: nothing here follows it as you scroll.
+    @ViewState private var scrollPosition = ScrollPosition()
     @AppStorage(TextScale.key) private var textScale = 1.0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -142,8 +186,28 @@ struct MeetingView: View {
                     Remembered.markdown = false
                 }
             }
+            var player = playback
+            if jump == nil, let place = model.foldedPlace, place.path == path {
+                // Made again for the meeting list folding or coming back: as you were. Find is set
+                // before the meeting is read, so its words don't count as new ones and go to the first line.
+                player = place.playback
+                playback = player
+                tab = place.reading.tab
+                markdown = place.reading.markdown
+                if let find = place.reading.find {
+                    query = find.query
+                    match = find.match
+                    finding = true
+                }
+                restoring = place
+                // Let go once the view before this one has gone too: it stops its recording as it goes,
+                // unless it's this one's now.
+                DispatchQueue.main.async { if model.foldedPlace?.view == place.view { model.foldedPlace = nil } }
+            }
+            model.meetingPlace = MeetingPlace(path: path, view: viewID, playback: player, reading: reading)
             load()
         }
+        .onChange(of: reading) { keepPlace { $0.reading = reading } }
         .onChange(of: model.library.diskVersion) { load() }
         .onChange(of: model.jobs.summarising.contains(path)) { was, now in
             guard was, !now else { return }
@@ -159,6 +223,42 @@ struct MeetingView: View {
             // Said while you're here; it isn't kept.
             model.jobs.todoProblems.removeValue(forKey: path)
         }
+    }
+
+    // MARK: Where you are
+
+    private var reading: MeetingPlace.Reading {
+        MeetingPlace.Reading(tab: tab, markdown: markdown, find: finding ? MeetingPlace.Find(query: query, match: match) : nil)
+    }
+
+    /// Changes this view's place, while it's the one the app keeps.
+    private func keepPlace(_ change: (inout MeetingPlace) -> Void) {
+        guard var place = model.meetingPlace, place.view == viewID else { return }
+        change(&place)
+        model.meetingPlace = place
+    }
+
+    /// Back to where the view before this one was: the transcript's top line, or as far down the tab
+    /// as it was. The column is a little wider or narrower now, so the text's lines wrap differently:
+    /// the distance is scaled by how much taller or shorter it has become.
+    private func restore(_ place: MeetingPlace) {
+        let lines = tab == .transcript && !markdown
+        if lines {
+            // With the first line still showing there's no top line kept, and the view stays at the
+            // top, title and all: the lines are laid out lazily, so a distance down them (as below)
+            // was seen to land two lines on.
+            if let row = place.topRow, rows.indices.contains(row) { restoreRow = row }
+            return
+        }
+        let was = place.scroll
+        let down = was.offset + was.inset
+        guard down > 1 else { return }
+        // This view's own measure, once its scroll view has said it; until then, the one before's.
+        let measured = model.meetingPlace.flatMap { $0.view == viewID && $0.scroll.height > 0 ? $0.scroll : nil }
+        let scale = was.height <= 0 ? 1 : (measured ?? was).height / was.height
+        // Counted from where the tab rests under the toolbar, as scrollTo(y:) counts it (seen in a
+        // test: with the toolbar's height taken off, it landed that much short).
+        scrollPosition.scrollTo(y: down * scale)
     }
 
     // MARK: Loading and saving
@@ -204,6 +304,11 @@ struct MeetingView: View {
                     arrived = true
                     // Arriving from the To-dos page with a time: jump there once the transcript has loaded.
                     DispatchQueue.main.async { self.jumpTo(stamp) }
+                }
+                if let place = restoring {
+                    restoring = nil
+                    // Once what was read is laid out, as a jump waits for.
+                    DispatchQueue.main.async { self.restore(place) }
                 }
                 // Typed here earlier and not written yet (its save failed, say): it's tried again.
                 if !typed.isEmpty, status == .quiet { saveSoon() }
@@ -433,7 +538,10 @@ struct MeetingView: View {
                         }
                         .padding(.top, 6)
                     }
-                    RecordingPlayerView(url: recordingAudio, playback: playback, chapters: chapters) { model.library.reveal(path) }
+                    RecordingPlayerView(url: recordingAudio, playback: playback, chapters: chapters,
+                                        showInFinder: { model.library.reveal(path) },
+                                        // Handed on to the view made in this one's place (MeetingPlace).
+                                        keepsPlaying: { [model] in model.foldedPlace?.playback === $0 })
                     if granola {
                         Notice(tone: .grey) { Text(granolaNotice(files)) }.padding(.top, 14)
                     }
@@ -481,6 +589,23 @@ struct MeetingView: View {
                 .padding(.bottom, 120)
                 .frame(maxWidth: 760, alignment: .leading)
                 .frame(maxWidth: .infinity)
+            }
+            .scrollPosition($scrollPosition)
+            // Where you are, kept for a view made again in this one's place (MeetingPlace).
+            .onScrollGeometryChange(for: MeetingPlace.ScrollSpot.self) { geometry in
+                MeetingPlace.ScrollSpot(offset: geometry.contentOffset.y, inset: geometry.contentInsets.top, height: geometry.contentSize.height)
+            } action: { _, spot in
+                keepPlace { $0.scroll = spot }
+            }
+            // The transcript's lines (scroll targets); none on the other tabs.
+            .onScrollTargetVisibilityChange(idType: Int.self) { shown in
+                let top = shown.min() ?? 0
+                keepPlace { $0.topRow = top > 0 ? top : nil }
+            }
+            .onChange(of: restoreRow) {
+                guard let row = restoreRow else { return }
+                restoreRow = nil
+                proxy.scrollTo(row, anchor: .top)
             }
             .onChange(of: current) {
                 if let current { withAnimation(reduceMotion ? nil : .default) { proxy.scrollTo(current, anchor: UnitPoint(x: 0, y: 0.33)) } }
