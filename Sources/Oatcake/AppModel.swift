@@ -19,6 +19,8 @@ enum Selection: Equatable {
     case new(CalendarEvent?)
     case live
     case job(String)
+    /// Everyone in your meetings, and everyone whose voice Oatcake recognises.
+    case people
     /// A person's page, by their name: the meetings they were in and the to-dos they own.
     case person(String)
 }
@@ -117,8 +119,8 @@ final class AppModel {
             // The window's split view is about to be made again with the other number of columns: what
             // the one before saved mustn't be what the new one opens on (see ContentView).
             if Self.listShown(oldValue) != listShown { forgetSavedColumns() }
-            // Kept for the next launch: Home, To-dos or a meeting. The other screens don't last, and a
-            // person's page gives way to Home.
+            // Kept for the next launch: Home, To-dos, People or a meeting. The other screens don't last,
+            // and a person's page gives way to Home.
             let screen: String?
             switch selection {
             case .meeting(let path, _):
@@ -126,6 +128,7 @@ final class AppModel {
                 screen = "meeting"
             case .home, .person: screen = "home"
             case .todos: screen = "todos"
+            case .people: screen = "people"
             default: screen = nil
             }
             if let screen { UserDefaults.standard.set(screen, forKey: "lastScreen") }
@@ -397,7 +400,7 @@ final class AppModel {
         return outcomes
     }
 
-    /// Where Oatcake was when it last closed: the folder listed, and Home, To-dos or the meeting that
+    /// Where Oatcake was when it last closed: the folder listed, and Home, To-dos, People or the meeting that
     /// was open (on the tab last chosen). One that has gone since gives way to the nearest folder, or Home.
     private func restorePlace(in tree: TreeNode) {
         let defaults = UserDefaults.standard
@@ -407,6 +410,7 @@ final class AppModel {
         guard selection == nil else { return }
         switch defaults.string(forKey: "lastScreen") {
         case "todos" where config.todosEnabled: selection = .todos
+        case "people": selection = .people
         case "meeting": selection = lastMeeting.map { .meeting($0) } ?? .home
         default: selection = .home
         }
@@ -445,7 +449,7 @@ final class AppModel {
     private func stillThere(_ place: Place) -> Bool {
         switch place.selection {
         case .meeting(let path, _): library.tree?.find(path)?.kind == .meeting
-        case .home: true
+        case .home, .people: true
         case .todos: config.todosEnabled
         case .folder: library.tree?.find(place.folder)?.kind == .folder
         case .live: recording.live != nil
@@ -760,7 +764,7 @@ final class AppModel {
         leave(for: recording.live != nil ? .live : .new(event))
     }
 
-    /// Follows a person's name or avatar (in a meeting, on a to-do, in Settings › People) to their
+    /// Follows a person's name or avatar (in a meeting, on a to-do, on the People page) to their
     /// page, in the main window, which comes forward. Back (⌘[) returns to where you were. The page
     /// is kept by their name without a note in brackets after it, so "Jane Doe (Acme)" and "Jane Doe"
     /// are one place to go back to, as they're one page.

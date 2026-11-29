@@ -143,7 +143,7 @@ extension Voiceprints {
     }
 }
 
-/// A person Oatcake knows by voice, for Settings › People.
+/// A person Oatcake knows by voice, for the People page.
 public struct KnownVoice: Identifiable, Equatable, Sendable {
     public var name: String
     /// Calls their voice was saved from; 0 for a name kept from the Electron version, whose
@@ -190,7 +190,7 @@ public func mergedFingerprints(_ name: String, into other: String, file: URL = P
 }
 
 /**
- * Settings › People › Merge Into: two people Oatcake recognises are one, under `other`'s name, with
+ * People › Merge Into: two people Oatcake recognises are one, under `other`'s name, with
  * both sets of fingerprints (the newest kept, as renaming to a name that's there does). Both have to
  * still be known, so a name forgotten meanwhile isn't quietly renamed instead.
  */
@@ -291,7 +291,7 @@ func addVoiceEmails(_ emails: [String: String], file: URL = Paths.voiceprints) t
     if changed { try prints.save(file) }
 }
 
-/// Settings › People › Remove Email: the address goes and the person stays. A later call whose invite
+/// People › Remove Email: the address goes and the person stays. A later call whose invite
 /// lists them gives it back.
 public func removeVoiceEmail(_ name: String, file: URL = Paths.voiceprints) throws {
     var prints = Voiceprints.load(file)

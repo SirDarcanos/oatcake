@@ -58,3 +58,69 @@ public func personPage(_ name: String, in tree: TreeNode?, items: [TodoItem], my
                       open: theirs.filter { !$0.todo.done }.sorted(by: dueFirst),
                       done: theirs.filter { $0.todo.done }.sorted(by: dueFirst))
 }
+
+/// One person as the People page lists them.
+public struct PersonSummary: Identifiable, Equatable, Sendable {
+    /// One row each: their name as people are told apart by it (personKey), or, for a second voice
+    /// that goes by the same name with another note in brackets after it, that voice's name in full.
+    public var id: String
+    /// Their name as the newest meeting they were in writes it, without what's in brackets after it.
+    /// For someone in no meeting, the name their voice is known by.
+    public var name: String
+    /// How many saved meetings they were in, and when the newest of them was.
+    public var meetings = 0
+    public var lastMet: Date?
+    /// The open to-dos they own. Yours include the ones under your first name alone.
+    public var openTodos = 0
+    /// Their voice, when Oatcake recognises it: what can be renamed, merged or forgotten.
+    public var voice: KnownVoice?
+}
+
+/**
+ * Everyone on the People page: each person named in a saved meeting, and each person Oatcake
+ * recognises by voice, whether or not a saved meeting has them. Whoever was met most recently comes
+ * first; people in no meeting come last, by name. You are one of them, as you have a page like anyone
+ * else's. With `todos` false (to-dos turned off in Settings) nobody has any counted.
+ */
+public func people(in tree: TreeNode?, voices: [KnownVoice], items: [TodoItem], myName: String, todos: Bool = true) -> [PersonSummary] {
+    // The same few names come round in meeting after meeting: each is worked out once.
+    var keys: [String: String] = [:]
+    func key(_ name: String) -> String {
+        if let known = keys[name] { return known }
+        let made = personKey(name)
+        keys[name] = made
+        return made
+    }
+    var found: [String: PersonSummary] = [:]
+    // Newest first, so the first spelling met of a name is the newest meeting's.
+    for meeting in (tree?.allMeetings ?? []).sorted(by: newestFirst) {
+        var counted: Set<String> = [""]
+        for name in meeting.participants where counted.insert(key(name)).inserted {
+            found[key(name), default: PersonSummary(id: key(name), name: plainName(name), lastMet: meetingDate(meeting))].meetings += 1
+        }
+    }
+    for voice in voices where !key(voice.name).isEmpty {
+        let id = key(voice.name)
+        if found[id] != nil, found[id]?.voice == nil {
+            found[id]?.voice = voice
+        } else if found[id] == nil {
+            found[id] = PersonSummary(id: id, name: plainName(voice.name), voice: voice)
+        } else {
+            // "Jane Doe" and "Jane Doe (Acme)" are two voices and one page: the second has a row of
+            // its own, under its name in full, so it can still be merged or forgotten.
+            found["voice " + voice.name] = PersonSummary(id: "voice " + voice.name, name: voice.name.trimmed, voice: voice)
+        }
+    }
+    if todos {
+        let me = key(myName)
+        for item in items where !item.todo.done {
+            let owner = key(item.todo.owner)
+            let whose = owner != me && isMe(item.todo.owner, myName) ? me : owner
+            found[whose]?.openTodos += 1
+        }
+    }
+    return found.values.sorted { a, b in
+        if a.lastMet != b.lastMet { return (a.lastMet ?? .distantPast) > (b.lastMet ?? .distantPast) }
+        return a.name.localizedCaseInsensitiveCompare(b.name) == .orderedAscending
+    }
+}

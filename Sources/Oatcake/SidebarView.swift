@@ -34,7 +34,7 @@ struct MeetingItem: Codable, Transferable {
 }
 
 enum SidebarItem: Hashable {
-    case home, live, todos, job(String), folder(String), meeting(String)
+    case home, live, todos, people, job(String), folder(String), meeting(String)
 }
 
 /// A section's header runs closer to the sidebar's edge than its rows do. This brings a button at the
@@ -56,6 +56,8 @@ struct SidebarView: View {
             if let live = model.recording.live { LiveRow(rec: live).tag(SidebarItem.live) }
             Label("Home", systemImage: "house").tag(SidebarItem.home)
             if model.config.todosEnabled { todosRow.tag(SidebarItem.todos) }
+            Label("People", systemImage: "person.2").tag(SidebarItem.people)
+                .help("Everyone in your meetings, and the voices Oatcake recognises")
             if model.calendar.hasCalendars { upcoming }
             if !model.jobs.list.isEmpty || model.library.importingRecording != nil {
                 Section("Who’s who") {
@@ -178,6 +180,7 @@ struct SidebarView: View {
         case .home, nil: .home
         case .live: .live
         case .todos: .todos
+        case .people: .people
         case .job(let id): .job(id)
         case .meeting(let path, _) where parentOf(path).isEmpty: .meeting(path)
         case .meeting, .folder: .folder(model.folder)
@@ -198,6 +201,7 @@ struct SidebarView: View {
             case .home: model.selection = .home
             case .live: model.selection = .live
             case .todos: model.selection = .todos
+            case .people: model.selection = .people
             case .job(let id): model.selection = .job(id)
             case .folder(let path): model.openFolder(path)
             case .meeting(let path): model.openMeeting(path)

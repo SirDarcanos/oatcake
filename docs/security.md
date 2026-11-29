@@ -108,7 +108,7 @@
   that person's entry in `voiceprints.json` gets the invite's address for them. Never from a name
   the model guessed or one nobody checked, never for you, and only for someone Oatcake has a
   fingerprint for. It's kept there and nowhere else: not in a meeting's files, not in anything
-  given to the language model, and not where the MCP server reads. Settings › People shows it, and
+  given to the language model, and not where the MCP server reads. The People page shows it, and
   **Remove Email** takes it away.
 - Files Oatcake rewrites (meeting Markdown, config, voiceprints, calendar, the calendar address,
   photos from Gravatar)

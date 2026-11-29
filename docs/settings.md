@@ -3,7 +3,7 @@
 Open Settings with ⌘, or choose **Settings…** from Oatcake's menu bar icon. It opens in its own
 window, with a pane for each part of Oatcake; changes apply as you make them. They're stored in
 `~/Library/Application Support/Oatcake/config.json`, apart from connected calendars' names, colours
-and private addresses (see [Calendars](#calendars)) and the voices under [People](#people), which
+and private addresses (see [Calendars](#calendars)) and the voices on the [People](how-it-works.md#people) page, which
 are in `voiceprints.json` beside it. If `config.json` can't be read, Oatcake starts
 on its defaults, says so when it opens, and keeps the file beside it as `config.unreadable.json`. A
 switch that works by notification says so when notifications are turned off for Oatcake in System
@@ -47,7 +47,7 @@ Settings, with **Open notification settings**.
   Calendar › Settings › your calendar › Integrate calendar › “Secret address in iCal format”).
   Any other calendar that gives you an iCal (`.ics`) address starting `https://` or `webcal://`
   works the same way.
-  In the Add or Edit dialog, click the colour dot to open the same swatch picker as in People.
+  In the Add or Edit dialog, click the colour dot to open the same swatch picker as on the People page.
   Repeat for each calendar. **Edit…** changes the name or colour, replaces the
   address if you paste a new one, or removes the calendar. Oatcake keeps any previously connected
   calendar. Private addresses are stored in `private.json`, readable only by your user account,
@@ -125,34 +125,14 @@ Settings, with **Open notification settings**.
 
 ## People
 
-The voices Oatcake recognises. **Rename…** one ("John" to "John Smith") to change the name it
-suggests from now on. **Merge into** (once there are two or more) makes two people one, under the
-name you pick from its menu: both sets of fingerprints are kept, up to the 10 newest, and it asks
-first; renaming to a name that's already there does the same. **Forget…** stops it recognising
-them. Meetings already saved keep the names they were saved with (to change
-one meeting's, use [Rename People](how-it-works.md#rename-people)).
-
-**Show meetings** brings the main window forward on that person's
-[page](how-it-works.md#the-window): the meetings saved with that name, and the to-dos they own.
-Meetings saved under another spelling of the name aren't on it.
-
-Click someone's avatar to choose their colour from the palette's twelve: it's theirs everywhere,
-in avatars and in names in transcripts. Oatcake otherwise gives each first name a colour the first
-time it sees it, so a colour you choose is kept for the full name, and two people called Jane can
-have different ones. **Use the colour Oatcake gave them** goes back to that. Renaming someone takes
-their chosen colour with them, and so does merging them into someone who hasn't one.
-
-Someone's email address is under their name once Oatcake has one for them: it comes from a
-calendar invite, when you confirm their voice in [Who's who](how-it-works.md#3-review-whos-who)
-under the name the invite has for them, and a later invite with a different address replaces it.
-It's kept with their fingerprints in `voiceprints.json`, and never in a meeting. Renaming someone
-keeps it; merging keeps the address of the person merged into, or takes the other's if they have
-none; **Forget…** removes it with everything else. **Remove Email**, in the **⋯** menu beside
-them, removes just the address (the next call whose invite lists them gives it back).
+The people themselves are on the
+[People](how-it-works.md#people) page in the main window, where a voice Oatcake recognises is
+renamed, merged or forgotten, someone's colour is chosen and an email address is removed.
+**Show People** opens it.
 
 - **Show photos from Gravatar** (off to start with): shows a person's photo in place of the
   coloured circle and initial, everywhere their avatar is drawn, when they have an email address
-  and a photo on [Gravatar](https://gravatar.com). For each person here who has an email address,
+  and a photo on [Gravatar](https://gravatar.com). For each person Oatcake recognises who has an email address,
   Oatcake asks gravatar.com for a photo, sending a scrambled form (SHA-256) of the address;
   Gravatar also sees this Mac's internet address and when it asked. Photos are kept on this Mac
   and asked about again every 30 days, and so is "no photo", so the same address isn't asked about

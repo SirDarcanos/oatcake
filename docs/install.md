@@ -57,7 +57,7 @@ first. See [Speech models](models.md#speech-models) and [Language model](models.
 
 Tell the people on the call that you're recording. Oatcake records their side of it, writes down
 what they say and, once you've put a name to a voice, keeps a fingerprint of that voice on your
-Mac so it can recognise them next time (Settings › People lists them, and **Forget…** removes
+Mac so it can recognise them next time (the People page lists them, and **Forget Voice…** removes
 one). When the call came from a calendar event, it also keeps the email address the invite has for
 them, beside the fingerprint (**Remove Email** there removes it); nothing is sent anywhere about
 them unless you turn on **Show photos from Gravatar** ([People](settings.md#people)). Whether

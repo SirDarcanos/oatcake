@@ -98,7 +98,7 @@ extension SwatchColour {
     var swatch: Color { oklch(0.55, 0.15, hue) }
 }
 
-/// The colour you chose for someone in Settings › People (an index into the palette), if you did.
+/// The colour you chose for someone on the People page (an index into the palette), if you did.
 func chosenColor(_ name: String) -> Int? {
     let chosen = (UserDefaults.standard.dictionary(forKey: chosenColorsKey) as? [String: Int]) ?? [:]
     return chosen[fullNameKey(name)].flatMap { hues.indices.contains($0) ? $0 : nil }
@@ -113,8 +113,8 @@ func chooseColor(_ index: Int?, for name: String) {
     UserDefaults.standard.set(UserDefaults.standard.integer(forKey: colorsChangedKey) + 1, forKey: colorsChangedKey)
 }
 
-/// A chosen colour goes with the name when someone is renamed or merged into someone else in Settings ›
-/// People, unless the name they now go by has one. The old name keeps it too: meetings already saved
+/// A chosen colour goes with the name when someone is renamed or merged into someone else on the
+/// People page, unless the name they now go by has one. The old name keeps it too: meetings already saved
 /// still use that name.
 func carryChosenColor(from old: String, to new: String) {
     guard let index = chosenColor(old), chosenColor(new) == nil else { return }
