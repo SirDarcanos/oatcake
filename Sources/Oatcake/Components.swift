@@ -217,9 +217,9 @@ enum NoticeTone {
 }
 
 /**
- * A notice on a page, in a rounded card: a warning or a failure in the band's tones (NoticeTone),
- * with what has happened in bold and the rest in regular, as the band has it; or something to know
- * (grey), or work under way (blue, with a spinner).
+ * A notice on a page, in a rounded card: a warning or a failure in the band's tones (NoticeTone); or
+ * something to know (grey), or work under way (blue, with a spinner). What has happened is in a
+ * heavier weight where the notice's own first line asks for it.
  */
 struct Notice<Content: View>: View {
     enum Tone { case amber, red, grey, blue }
@@ -245,12 +245,9 @@ struct Notice<Content: View>: View {
             } else {
                 ProgressView().controlSize(.small)
             }
-            VStack(alignment: .leading, spacing: 2) {
-                // Its first line in bold. A grey note is only something to know, so none of it is.
-                Group(subviews: content) { lines in
-                    ForEach(lines) { line in line.bold(tone != .grey && line.id == lines.first?.id) }
-                }
-            }
+            // A notice with a headline gives it its own weight: one that is only an error's explanation
+            // (and its Details) would otherwise be bold from end to end.
+            VStack(alignment: .leading, spacing: 2) { content }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .font(tone == .grey ? .callout : .body)
