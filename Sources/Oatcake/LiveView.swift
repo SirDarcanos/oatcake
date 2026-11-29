@@ -141,9 +141,9 @@ private let liveSpace = "live"
 
 /**
  * What the live screen has to say about the recording, as one band across it just above the strip:
- * only the most pressing thing. Something gone wrong comes first (the recorder failed or stopped, the
- * notes couldn't be saved), then: it hasn't started, it's paused, it's about to stop by itself, no
- * call audio, a silent microphone. Some of it counts time ("silent for 40 seconds"), so it looks at the
+ * only the most pressing thing. Something gone wrong comes first (the recorder failed or stopped),
+ * then: it hasn't started, it's paused, it's about to stop by itself, no call audio, a silent
+ * microphone. Notes that couldn't be saved have a band of their own above that one. Some of it counts time ("silent for 40 seconds"), so it looks at the
  * clock once a second, on its own: the screen around it isn't drawn again for that.
  */
 private struct LiveNotices: View {
@@ -153,7 +153,16 @@ private struct LiveNotices: View {
     let textInset: CGFloat
 
     var body: some View {
-        TimelineView(.periodic(from: .now, by: 1)) { context in notice(now: context.date) }
+        TimelineView(.periodic(from: .now, by: 1)) { context in
+            VStack(spacing: 0) {
+                // Above whatever else there is to say, never in its place: when the recorder has failed
+                // the notes are all there is of the call, and they're lost if Oatcake quits unsaved.
+                if let error = model.recording.liveNotesError {
+                    NoticeBand(tone: .failure, title: "Your notes couldn’t be saved", detail: error, textInset: textInset)
+                }
+                notice(now: context.date)
+            }
+        }
     }
 
     @ViewBuilder private func notice(now: Date) -> some View {
@@ -167,8 +176,6 @@ private struct LiveNotices: View {
             } else {
                 NoticeBand(tone: .failure, title: "Recording stopped by itself", detail: "What was recorded is kept.", textInset: textInset)
             }
-        } else if let error = recording.liveNotesError {
-            NoticeBand(tone: .failure, title: "Your notes couldn’t be saved", detail: error, textInset: textInset)
         } else if recording.state == .starting && now.timeIntervalSince(rec.startedAt) > 6 {
             NoticeBand(tone: .warning, symbol: "clock", title: "Recording hasn’t started yet",
                        detail: "If macOS is asking whether Oatcake can use the microphone or record system audio, click Allow.",

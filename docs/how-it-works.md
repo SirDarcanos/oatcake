@@ -280,10 +280,10 @@ couldn't be saved, or names in Who's who. A question asked while another is on s
 that one to be answered.
 
 The call's screen says one thing at a time about the recording, in a band across it just above the
-field, the most pressing first: something gone wrong (the recorder failed or stopped, or your notes
-couldn't be saved), with an octagon and a red tint, then that recording hasn't started, that it's
-paused, that it's about to stop because the call seems to have ended, no call audio, and a silent
-microphone. While the language model downloads during a first call, a quieter line above the
+field, the most pressing first: something gone wrong (the recorder failed or stopped), with an
+octagon and a red tint, then that recording hasn't started, that it's paused, that it's about to
+stop because the call seems to have ended, no call audio, and a silent microphone. If your notes
+couldn't be saved, a second band above it says so, whatever else is showing. While the language model downloads during a first call, a quieter line above the
 field says so.
 
 ### Live transcript
