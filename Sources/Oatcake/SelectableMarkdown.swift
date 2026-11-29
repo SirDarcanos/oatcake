@@ -19,6 +19,9 @@ struct SelectableMarkdown: NSViewRepresentable {
     /// A click on a web link, with the link's text: a summary's and a draft's are checked against
     /// where they go before the browser is opened. Nil: a web link goes the way every other link does.
     var onWebLink: ((_ text: String, _ url: URL) -> Void)?
+    /// Markdown in a second column beside `markdown`, as wide as the first (markdownColumns): still
+    /// one text, so one drag selects across both. Nil: `markdown` alone.
+    var beside: String?
 
     func makeCoordinator() -> Coordinator { Coordinator() }
 
@@ -50,10 +53,12 @@ struct SelectableMarkdown: NSViewRepresentable {
         context.coordinator.webLink = onWebLink
         (view as? AnswerTextView)?.onEscape = onEscape
         view.setAccessibilityLabel(label)
-        let shown = Coordinator.Shown(markdown: markdown, size: fontSize, marks: marks)
+        // A second column is part of what the text is made from (NUL can't be in either).
+        let shown = Coordinator.Shown(markdown: beside.map { "\(markdown)\u{0}\($0)" } ?? markdown, size: fontSize, marks: marks)
         guard context.coordinator.shown != shown else { return }
         context.coordinator.shown = shown
-        view.textStorage?.setAttributedString(markdownText(markdown, fontSize: fontSize, marks: marks))
+        view.textStorage?.setAttributedString(beside.map { markdownColumns(markdown, $0, fontSize: fontSize, marks: marks) }
+                                              ?? markdownText(markdown, fontSize: fontSize, marks: marks))
     }
 
     /// The narrowest the text asks to be. A table that fits in this is as wide as its cells' text
