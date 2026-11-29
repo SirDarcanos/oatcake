@@ -56,9 +56,19 @@ struct SelectableMarkdown: NSViewRepresentable {
         view.textStorage?.setAttributedString(markdownText(markdown, fontSize: fontSize, marks: marks))
     }
 
+    /// The narrowest the text asks to be. A table that fits in this is as wide as its cells' text
+    /// (markdownText), so it's never squeezed.
+    static let narrowest: CGFloat = 400
+
     func sizeThatFits(_ proposal: ProposedViewSize, nsView: NSTextView, context: Context) -> CGSize? {
         guard let view = nsView as? AnswerTextView else { return nil }
-        let width = proposal.width.flatMap { $0.isFinite && $0 > 0 ? $0 : nil } ?? 560
+        // Offered no width at all, SwiftUI is asking how narrow the text can go. Answered with the
+        // width it would like (560), a meeting's column couldn't go under 640 points, and in a
+        // window narrower than its columns then needed, they were cut off at both edges.
+        let width: CGFloat = switch proposal.width {
+        case let offered? where offered.isFinite: offered > 0 ? offered : Self.narrowest
+        default: 560
+        }
         return CGSize(width: width, height: view.height(at: width))
     }
 
@@ -302,7 +312,7 @@ func markdownText(_ markdown: String, fontSize: CGFloat, marks: [String] = []) -
             // sizing wraps a small table's ("Monthl-y").
             let widths = (0..<columns).map { c in (cells.map { ceil($0[c].size().width) }.max() ?? 0) }
             // Its text, each column's padding (8 a side) and line, and the table's own edges.
-            let fixed = widths.reduce(0, +) + CGFloat(columns) * 17 + 2 <= 400
+            let fixed = widths.reduce(0, +) + CGFloat(columns) * 17 + 2 <= SelectableMarkdown.narrowest
             if !fixed { table.setContentWidth(100, type: .percentageValueType) }
             newParagraph()
             for (r, row) in cells.enumerated() {
