@@ -608,6 +608,9 @@ struct MeetingView: View {
                         // Read live state so the binding can return the new text immediately after typing.
                         TextEditor(text: Binding(get: { self.files?[key] ?? "" }, set: { write(key, $0) }))
                             .font(.system(size: 12.5 * scale, design: .monospaced))
+                            // Named for VoiceOver by its file, as the line above it names it: with two on
+                            // the Summary tab, "text area" alone didn't say which was which.
+                            .accessibilityLabel(key.file.rawValue)
                             .scrollDisabled(true)
                             .frame(minHeight: key == .todos ? 70 : 300)
                             .padding(8)
