@@ -74,7 +74,20 @@ final class RecordingController {
     var liveState = LiveTranscriptState.idle
     /// The lines you've said who said during this call, as kept in the recording (live-names.json).
     var liveNames: [LiveName] = []
-    var status = RecorderStatus(state: .starting)
+    /// What the recorder last said: read again twice a second, with its clock and levels. A view that
+    /// reads it is drawn again each time, so only the clock and the meters do: the rest of the window
+    /// reads `state` and `paused`, which change a few times a call.
+    var status = RecorderStatus(state: .starting) {
+        didSet {
+            // Set only when they change: one that's set to what it was already doesn't redraw anything.
+            if state != status.state { state = status.state }
+            if paused != (status.paused == true) { paused = status.paused == true }
+        }
+    }
+    /// Starting, recording, stopped or failed, as `status` last said.
+    private(set) var state = RecorderStatus.State.starting
+    /// The recorder says it has paused: nothing is being recorded or transcribed.
+    private(set) var paused = false
     /// Why the call that's "live" isn't being recorded at all: the recorder never started. The live
     /// screen stays, saying so, until it's closed.
     var recorderFailure: String?
@@ -441,9 +454,6 @@ final class RecordingController {
     }
 
     // MARK: - Pausing
-
-    /// The recorder says it has paused: nothing is being recorded or transcribed.
-    var paused: Bool { status.paused == true }
 
     /// Paused, or asked to: nothing that speaks up about quiet, or stops a recording for it, does so now.
     private var pausedOrPausing: Bool { paused || pauseAsk?.paused == true }
