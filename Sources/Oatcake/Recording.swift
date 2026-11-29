@@ -584,7 +584,7 @@ final class RecordingController {
             if live?.id == id, liveNotesError != nil { liveNotesError = nil }
         } catch {
             // Said on the live screen until a save works: notes that aren't on disk are lost if Oatcake goes.
-            if live?.id == id { liveNotesError = "Your notes couldn’t be saved: \(error.localizedDescription)" }
+            if live?.id == id { liveNotesError = error.localizedDescription }
         }
     }
 

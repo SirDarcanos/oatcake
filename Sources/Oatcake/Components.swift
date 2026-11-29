@@ -327,7 +327,7 @@ struct Meter: View {
                 ForEach(0..<14, id: \.self) { i in
                     RoundedRectangle(cornerRadius: 1)
                         .fill(i < lit ? (i >= 12 ? Color.orange : Color.green) : Color.primary.opacity(0.12))
-                        .frame(width: 4, height: 9)
+                        .frame(width: 5, height: 12)
                 }
             }
         }

@@ -8,8 +8,9 @@ Everything Oatcake does today, with a link to where each is described. Planned w
 - Records your microphone as you and everything the Mac plays (Zoom, Meet, Slack, a browser) as
   the other people, through a small helper app that only records for Oatcake.
   [Record](how-it-works.md#1-record)
-- Notes during the call, one point per line, each stamped with the time you started typing it and
-  editable afterwards. [Record](how-it-works.md#1-record)
+- Notes during the call, typed one point at a time into a field at the bottom of the call's
+  screen and stacking up above it, each stamped with the time you started typing it and editable
+  afterwards. [Record](how-it-works.md#1-record)
 - Prep notes typed or pasted before the call, carried into its notes.
   [Record](how-it-works.md#1-record)
 - The open to-dos from the latest earlier meeting in the same folder on the record screen, to tick
@@ -28,15 +29,15 @@ Everything Oatcake does today, with a link to where each is described. Planned w
 - Microphone choice, following the Mac's or a chosen mic, changeable mid-call without a gap in the
   recording. [Record](how-it-works.md#1-record)
 - Warnings for a silent microphone, no call audio, or a recorder that stopped or never started, on
-  screen and as notifications; what was recorded is kept, and a recording stops by itself before
-  the disk is full. [Record](how-it-works.md#1-record)
+  the call's screen (one at a time, in a band above the field) and as notifications; what was
+  recorded is kept, and a recording stops by itself before the disk is full. [Record](how-it-works.md#1-record)
 - Your microphone and the call audio stay lined up through a change of microphone, a pause, the
   Mac sleeping, or headphones connecting. [Record](how-it-works.md#1-record)
 - **Pause** and **Resume** during a call, on its screen, in the Recording menu and in the menu
   bar: nothing is recorded or transcribed in between, the pause takes no time in the transcript,
   and a paused recording isn't stopped for being quiet. [Record](how-it-works.md#1-record)
 - An offer to record when a calling app starts using the microphone, and an automatic stop when
-  the call ends, with **Keep recording**. [Calls are noticed](how-it-works.md#calls-are-noticed)
+  the call ends, with **Keep recording** and **Stop now**. [Calls are noticed](how-it-works.md#calls-are-noticed)
 - An option to keep call notices working after you close the window. Reopen or quit Oatcake from
   its menu bar icon. [The menu bar](how-it-works.md#the-menu-bar)
 - The running time, **Pause Recording** and **Stop Recording…** in the menu bar, including over

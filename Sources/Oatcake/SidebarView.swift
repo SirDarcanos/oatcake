@@ -533,7 +533,7 @@ private struct LiveRow: View {
         let paused = state == .recording && !failed && model.recording.paused
         let recording = state == .recording && !failed && !paused
         let time = clock(model.recording.status.elapsed ?? 0)
-        let label = failed ? "Couldn’t record" : state == .starting ? "Starting…" : paused ? "Paused · \(time)" : recording ? "Recording · \(time)" : "Recording stopped"
+        let label = failed ? "Couldn’t record" : state == .starting ? "Not recording yet · \(time)" : paused ? "Paused · \(time)" : recording ? "Recording · \(time)" : "Recording stopped"
         return HStack(spacing: 9) {
             if recording {
                 RecDot()
