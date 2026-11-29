@@ -58,6 +58,9 @@ public struct MeetingMeta: Codable, Equatable, Sendable {
     /// The summary template it was last regenerated with, by name (Config.summaryTemplates). nil = the
     /// summary instructions.
     public var template: String?
+    /// Seconds recorded, for a call that was paused: its end minus its start counts the time paused.
+    /// nil for any other meeting, whose length is that.
+    public var length: Double?
     public init() {}
 }
 

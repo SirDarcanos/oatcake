@@ -13,12 +13,16 @@ import Testing
         let event = try #require(events.first)
         let shown: [MenuBarContent] = [.recording(title: "Weekly sync", elapsed: nil, paused: false), .recording(title: "A “quoted”\nname", elapsed: 12.5, paused: false),
                                        .recording(title: "Weekly sync", elapsed: 754, paused: true),
+                                       .recording(title: "Weekly sync", elapsed: 754, paused: false, asking: true),
                                        .upcoming(Array(events.prefix(3))), .upcoming([]), .idle]
         for content in shown {
             let line = String(decoding: MenuBarLink.line(content), as: UTF8.self)
             #expect(line.hasSuffix("\n") && !line.dropLast().contains("\n"))
             #expect(MenuBarLink.read(MenuBarContent.self, String(line.dropLast())) == content)
         }
+        // A line without `asking`, as a helper of the version before writes and reads them, is no request.
+        #expect(MenuBarLink.read(MenuBarContent.self, #"{"recording":{"title":"Weekly sync","elapsed":754,"paused":true}}"#)
+                == .recording(title: "Weekly sync", elapsed: 754, paused: true))
         let chosen: [MenuBarAction] = [.stop, .pause, .resume, .open, .record, .settings, .openEvent(event), .quit]
         for action in chosen {
             #expect(MenuBarLink.read(MenuBarAction.self, String(decoding: MenuBarLink.line(action).dropLast(), as: UTF8.self)) == action)

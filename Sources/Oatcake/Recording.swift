@@ -468,6 +468,8 @@ final class RecordingController {
         do {
             try Recordings.setPaused(live.dir, paused)
             pauseAsk = PauseAsk(paused: paused, at: Date())
+            // The menu bar's Pause says it's on its way now, not at the next status.
+            updateMenuBar()
             if paused {
                 // A paused recording isn't stopped for being quiet: a stop that was on its way is called off.
                 callOverSince = nil
@@ -783,7 +785,8 @@ final class RecordingController {
     func updateMenuBar() {
         // A call that couldn't be recorded isn't shown as one that is.
         if let live, recorderFailure == nil {
-            menuBar.show(.recording(title: live.title, elapsed: status.state == .recording ? status.elapsed ?? 0 : nil, paused: paused))
+            menuBar.show(.recording(title: live.title, elapsed: status.state == .recording ? status.elapsed ?? 0 : nil, paused: paused,
+                                    asking: pauseAsk != nil ? true : nil))
         } else if config.menuBarNextCall && calendar.hasCalendars {
             let now = Date()
             menuBar.show(.upcoming(calendar.events.filter { !$0.allDay && $0.endDate > now }))

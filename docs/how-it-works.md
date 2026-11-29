@@ -239,9 +239,10 @@ Recording menu and the menu bar item's menu too). Nothing is recorded or transcr
 and the call's screen, the sidebar and the menu bar item say **Paused**. A pause takes no time in
 the recording: the call's clock stops, and what's said after Resume follows straight on from what
 was said before, in both tracks at the same place, so they stay lined up. Every time in the
-transcript, the chapters, your notes and the player is a time in the recording, not on the clock.
-Nothing marks where a pause was, so in the saved transcript what was said either side of one can
-share a paragraph.
+transcript, the chapters, your notes and the player is a time in the recording, not on the clock,
+and a meeting's length under its title is the time recorded. Nothing marks where a pause was, but
+the saved transcript starts a new paragraph there. (One stretch of speech that the speech model
+heard as one line across a pause stays one line.)
 
 Pausing doesn't close the microphone or the call audio: the recorder keeps both open, so they're
 there the moment you resume and the tracks can't fall out of step, and throws away what arrives
@@ -321,7 +322,8 @@ switches in Settings › General.
 While a call is being recorded the menu bar shows its running time, with **Pause Recording** and
 **Stop Recording…** (which asks first) in its menu. While it's paused, the red dot gives way to a
 pause sign and the word **Paused**, beside the time recorded so far, and the menu has **Resume
-Recording**. When not recording, the Oatcake icon is there if **Run in the
+Recording**. Until the recorder has done what you chose, the menu says **Pausing…** or
+**Resuming…**, greyed out. When not recording, the Oatcake icon is there if **Run in the
 background** is on or calendar details are shown. **Show my next call in the menu bar** in Settings
 › Calendars › Reminders adds the time until your next call and lists up to six calls today and
 tomorrow (click one to open its Record a call screen). The menu offers **Record a Call…** when not
@@ -420,7 +422,8 @@ suggested again (and the call saved) when Oatcake next opens.
 The meeting is a folder in the folder you picked: `2026-11-05 1400 Weekly sync/` with
 `summary.md`, `todo.md` (action items, as `- [ ] Task — Owner — due Fri, Oct 30 — [12:34]`),
 `transcript.md`, `notes.md` (your own notes, untouched; prep notes have no time) and
-`meeting.json` (title, times, participants), plus `draft.md` once you've written a
+`meeting.json` (title, times, participants, and for a call that was paused its `length`: the
+seconds recorded), plus `draft.md` once you've written a
 [draft for sharing](#draft-for-sharing) and `chapters.md` (the call's topics and the time each
 starts, as `- [12:34] Pricing`) for a call of ten minutes or more. A long turn in the transcript
 is broken at a pause about every half minute, each part with its own time.

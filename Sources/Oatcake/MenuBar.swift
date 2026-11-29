@@ -168,11 +168,11 @@ final class StatusItem: NSObject, NSMenuDelegate {
         switch content {
         case .idle:
             (symbol, title, tip, accessibilityLabel) = ("oatcake", "", "Oatcake", "Oatcake")
-        case .recording(let name, let elapsed, true):
+        case .recording(let name, let elapsed, true, _):
             // The word, not only a symbol: a recording left paused by mistake records nothing more.
             (symbol, title, tip, accessibilityLabel) = ("pause.circle.fill", " Paused" + (elapsed.map { " " + clock($0) } ?? ""),
                                                        "Oatcake has paused recording “\(name)”", "Oatcake, recording paused" + (elapsed.map { " after \(longDuration($0))" } ?? ""))
-        case .recording(let name, let elapsed, false):
+        case .recording(let name, let elapsed, false, _):
             // What it shows is said too, in words a clock's digits wouldn't be read as.
             (symbol, title, tip, accessibilityLabel) = ("record.circle.fill", elapsed.map { " " + clock($0) } ?? "",
                                                        "Oatcake is recording “\(name)”", "Oatcake, recording" + (elapsed.map { " for \(longDuration($0))" } ?? ""))
@@ -218,10 +218,17 @@ final class StatusItem: NSObject, NSMenuDelegate {
             menu.addItem(entry)
         }
         switch content {
-        case .recording(let name, let elapsed, let paused):
+        case .recording(let name, let elapsed, let paused, let asking):
             add("\(paused ? "Paused" : "Recording") “\(name)”\(elapsed.map { " · \(clock($0))" } ?? "")", nil)
-            // Once audio is arriving, as in the window: before that there's nothing to pause.
-            if elapsed != nil { add(paused ? "Resume Recording" : "Pause Recording", paused ? #selector(resumeRecording) : #selector(pauseRecording)) }
+            // Once audio is arriving, as in the window: before that there's nothing to pause. While the
+            // recorder is still doing what was asked, it says so, greyed out, as the window's button does.
+            if elapsed != nil {
+                if asking == true {
+                    add(paused ? "Resuming…" : "Pausing…", nil)
+                } else {
+                    add(paused ? "Resume Recording" : "Pause Recording", paused ? #selector(resumeRecording) : #selector(pauseRecording))
+                }
+            }
             add("Stop Recording…", #selector(stopRecording))
         case .upcoming(let events):
             let now = Date()

@@ -8,8 +8,9 @@ import Foundation
 public enum MenuBarContent: Codable, Equatable, Sendable {
     /// Just the app icon, without recording or calendar details.
     case idle
-    /// `elapsed` is nil until audio arrives. `paused`: the recorder says it has paused.
-    case recording(title: String, elapsed: Double?, paused: Bool)
+    /// `elapsed` is nil until audio arrives. `paused`: the recorder says it has paused. `asking`: Pause
+    /// or Resume has been chosen and the recorder hasn't done it yet (nil is no).
+    case recording(title: String, elapsed: Double?, paused: Bool, asking: Bool? = nil)
     /// Timed events that haven't ended, soonest first.
     case upcoming([CalendarEvent])
 }
