@@ -49,12 +49,13 @@ struct PeopleView: View {
         let known = everyone.filter { $0.voice != nil }.count
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 0) {
-                PageTitle(text: "People")
+                ColumnTitle(text: "People")
                 // Until the Meetings folder and the voices have been read, just after launch: not "nobody".
                 if model.library.tree != nil, voices != nil {
                     if listed.isEmpty {
-                        Text("Nobody yet. People are listed here once a meeting is saved with their names.")
-                            .foregroundStyle(.secondary).frame(maxWidth: .infinity).padding(.vertical, 40)
+                        EmptyState(title: "Nobody yet", symbol: "person.2",
+                                   description: "People are listed here once a meeting is saved with their names.")
+                            .frame(maxWidth: .infinity).padding(.top, 24)
                     } else {
                         Text("\(listed.count == 1 ? "1 person" : "\(listed.count) people") from your meetings\(known == 0 ? "" : ", \(known) recognised by voice"). Click someone for their meetings\(todos ? " and to-dos" : "").")
                             .foregroundStyle(.secondary).padding(.top, 6).padding(.bottom, 14)
@@ -65,10 +66,7 @@ struct PeopleView: View {
                     }
                 }
             }
-            .padding(.horizontal, 32)
-            .padding(.vertical, 28)
-            .frame(maxWidth: 820, alignment: .leading)
-            .frame(maxWidth: .infinity)
+            .pageColumn()
         }
         .toolbar {
             ToolbarItem(placement: .automatic) {

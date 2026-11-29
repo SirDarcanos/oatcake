@@ -63,3 +63,78 @@ final class CallBriefs {
         tasks[key] = nil
     }
 }
+
+// MARK: - A brief as Home and Record a call show it
+
+/// "Brief · from Partner check-in, Thu 26 Nov": over a call's brief, the newest of the meetings it's
+/// written from (`sources`, newest first).
+struct BriefLabel: View {
+    @Environment(AppModel.self) private var model
+    @AppStorage(TextScale.key) private var textScale = 1.0
+    let sources: [String]
+
+    var body: some View {
+        let newest = sources.first.flatMap { model.library.tree?.find($0) }
+        let from = newest.map { m in "from \(meetingTitle(m))\(meetingDate(m).map { ", \(shortDay($0))" } ?? "")" }
+        Text(from.map { "Brief · \($0)" } ?? "Brief")
+            .font(.scaled(.subheadline, textScale, weight: .semibold)).foregroundStyle(.secondary)
+            .accessibilityLabel(from.map { "Brief, \($0)" } ?? "Brief")
+            .accessibilityAddTraits(.isHeader)
+    }
+}
+
+/**
+ * A call's brief: its two parts side by side, each from its own Markdown, or one above the other
+ * where each would be under 200 points; or, when it isn't in the two parts it was asked for, the
+ * whole of it in one. Plain stacks, as a meeting's summary has its text in, so its height follows
+ * the width it's given as the window is resized.
+ */
+struct BriefText: View {
+    @Environment(AppModel.self) private var model
+    @AppStorage(TextScale.key) private var textScale = 1.0
+    let text: String
+    /// How wide it's drawn. Always the whole width it's given, whichever way its parts are laid out,
+    /// so laying them out the other way doesn't change it.
+    @ViewState private var width: CGFloat = 0
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            if let parts = briefParts(text) {
+                if (width - 28) / 2 < 200 * TextScale.clamped(textScale) {
+                    VStack(alignment: .leading, spacing: 12) {
+                        part("Agreed last time", parts.agreed)
+                        part("Still open", parts.stillOpen)
+                    }
+                } else {
+                    HStack(alignment: .top, spacing: 28) {
+                        part("Agreed last time", parts.agreed)
+                        part("Still open", parts.stillOpen)
+                    }
+                }
+            } else {
+                markdown(text, label: "Brief").frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
+            }
+        }
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+    }
+
+    /// No narrower than nothing, so the two share the width equally: the text alone would ask for
+    /// 400 points (SelectableMarkdown.narrowest).
+    private func part(_ title: String, _ text: String) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(title).font(.scaled(.callout, textScale, weight: .bold)).accessibilityAddTraits(.isHeader)
+            if !text.isEmpty { markdown(text, label: title) }
+        }
+        .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func markdown(_ text: String, label: String) -> some View {
+        SelectableMarkdown(markdown: answerMarkdown(text), fontSize: 13 * TextScale.clamped(textScale), label: label)
+            .environment(\.openURL, OpenURLAction { url in
+                // The model's own links go nowhere: only a meeting in the Meetings folder is opened.
+                guard let rel = meetingPath(from: url) else { return .discarded }
+                model.openMeeting(rel, jump: meetingStamp(from: url).map { Jump(tab: .transcript, stamp: $0) })
+                return .handled
+            })
+    }
+}

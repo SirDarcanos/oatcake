@@ -27,7 +27,6 @@ struct NewRecordingView: View {
     @ViewState private var ticked = Set<Int>()
     /// The earlier meetings a brief would be written from, newest first: none, and there's no Brief section.
     @ViewState private var briefSources: [String] = []
-    @AppStorage(TextScale.key) private var textScale = 1.0
     @ViewState private var ready = false
     private enum Field { case title, prep }
     @FocusState private var focus: Field?
@@ -345,6 +344,7 @@ struct NewRecordingView: View {
     private var briefSection: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
+                // Not Home's "Brief · from …": what it's written from is said at the end of this row.
                 SectionLabel(text: "Brief")
                 Spacer()
                 if !briefSources.isEmpty { Text(briefFrom).font(.caption).foregroundStyle(.secondary) }
@@ -371,14 +371,8 @@ struct NewRecordingView: View {
                 }
             }
             if let text = brief?.text {
-                // One piece of text, so the whole brief (or any stretch of it) can be selected and copied.
-                SelectableMarkdown(markdown: answerMarkdown(text), fontSize: 13 * TextScale.clamped(textScale), label: "Brief")
-                    .environment(\.openURL, OpenURLAction { url in
-                        // The model's own links go nowhere: only a meeting in the Meetings folder is opened.
-                        guard let rel = meetingPath(from: url) else { return .discarded }
-                        model.openMeeting(rel, jump: meetingStamp(from: url).map { Jump(tab: .transcript, stamp: $0) })
-                        return .handled
-                    })
+                // Laid out as Home has it: what was agreed last time beside what's still open.
+                BriefText(text: text)
                 if brief?.writing == false, brief?.error == nil {
                     HStack(spacing: 10) {
                         Button("Write it again") { writeBrief() }.disabled(briefSources.isEmpty)

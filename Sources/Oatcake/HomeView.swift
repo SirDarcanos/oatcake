@@ -49,7 +49,7 @@ struct HomeView: View {
         return ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 // No Record a call of its own: the sidebar's (or Return to the call) is beside it.
-                Text("Home").font(.largeTitle.bold()).accessibilityAddTraits(.isHeader)
+                ColumnTitle(text: "Home")
                 nextCalls(calls, empty: upcoming.isEmpty, next: upcoming.first(where: { $0.startDate > now }), now: now)
                     .padding(.top, 22)
                 HomeColumns(spacing: 32, stackedSpacing: 28, narrowest: 280 * TextScale.clamped(textScale)) {
@@ -58,11 +58,7 @@ struct HomeView: View {
                 }
                 .padding(.top, 28)
             }
-            .frame(maxWidth: 800, alignment: .leading)
-            .padding(.horizontal, 24)
-            .padding(.top, 24)
-            .padding(.bottom, 28)
-            .frame(maxWidth: .infinity)
+            .pageColumn()
         }
         .task(id: briefKey(calls)) { await loadBriefPrep(calls) }
     }
@@ -169,14 +165,12 @@ struct HomeView: View {
             }
             ForEach(Array(recent.enumerated()), id: \.element.path) { index, meeting in
                 if index > 0 { Divider() }
-                RecentMeetingRow(meeting: meeting)
+                PageMeetingRow(meeting: meeting)
             }
         }
     }
 
-    private func heading(_ title: String) -> some View {
-        Text(title).font(.title2.bold()).accessibilityAddTraits(.isHeader)
-    }
+    private func heading(_ title: String) -> some View { SectionHeading(title: title) }
 }
 
 /**
@@ -191,8 +185,7 @@ private struct NextCall: View {
     let event: CalendarEvent
     let joinable: Bool
     let prep: CallBriefPrep?
-    /// How wide it's drawn: too narrow, and Join the call is its symbol alone, and the brief's two
-    /// parts go one above the other.
+    /// How wide it's drawn: too narrow, and Join the call is its symbol alone.
     @ViewState private var width: CGFloat = 0
 
     var body: some View {
@@ -269,7 +262,7 @@ private struct NextCall: View {
         if brief != nil || !sources.isEmpty {
             VStack(alignment: .leading, spacing: 8) {
                 HStack(alignment: .firstTextBaseline, spacing: 10) {
-                    briefLabel(sources)
+                    BriefLabel(sources: sources)
                     if brief == nil {
                         Button("Write brief", action: write).buttonStyle(.link)
                             .help("Writes what was agreed last time and what’s still open, with the language model on this Mac")
@@ -297,63 +290,9 @@ private struct NextCall: View {
                     }
                     .font(.scaled(.callout, textScale))
                 }
-                if let text = brief?.text { briefText(text) }
+                if let text = brief?.text { BriefText(text: text) }
             }
         }
-    }
-
-    /// "Brief · from Partner check-in, Thu 26 Nov": the newest of the meetings it's written from.
-    private func briefLabel(_ sources: [String]) -> some View {
-        let newest = sources.first.flatMap { model.library.tree?.find($0) }
-        let from = newest.map { m in "from \(meetingTitle(m))\(meetingDate(m).map { ", \(shortDay($0))" } ?? "")" }
-        return Text(from.map { "Brief · \($0)" } ?? "Brief")
-            .font(.scaled(.subheadline, textScale, weight: .semibold)).foregroundStyle(.secondary)
-            .accessibilityLabel(from.map { "Brief, \($0)" } ?? "Brief")
-            .accessibilityAddTraits(.isHeader)
-    }
-
-    /**
-     * The brief's two parts side by side, each from its own Markdown, or one above the other where
-     * each would be under 200 points; or, when it isn't in the two parts it was asked for, the whole
-     * of it as Record a call shows it. Plain stacks, as Record a call and a meeting's summary have
-     * their text in, so its height follows the width it's given as the window is resized.
-     */
-    @ViewBuilder private func briefText(_ text: String) -> some View {
-        if let parts = briefParts(text) {
-            if (width - 28) / 2 < 200 * TextScale.clamped(textScale) {
-                VStack(alignment: .leading, spacing: 12) {
-                    briefPart("Agreed last time", parts.agreed)
-                    briefPart("Still open", parts.stillOpen)
-                }
-            } else {
-                HStack(alignment: .top, spacing: 28) {
-                    briefPart("Agreed last time", parts.agreed)
-                    briefPart("Still open", parts.stillOpen)
-                }
-            }
-        } else {
-            markdown(text, label: "Brief").frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
-        }
-    }
-
-    /// No narrower than nothing, so the two share the width equally: the text alone would ask for
-    /// 400 points (SelectableMarkdown.narrowest).
-    private func briefPart(_ title: String, _ text: String) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(title).font(.scaled(.callout, textScale, weight: .bold)).accessibilityAddTraits(.isHeader)
-            if !text.isEmpty { markdown(text, label: title) }
-        }
-        .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
-    }
-
-    private func markdown(_ text: String, label: String) -> some View {
-        SelectableMarkdown(markdown: answerMarkdown(text), fontSize: 13 * TextScale.clamped(textScale), label: label)
-            .environment(\.openURL, OpenURLAction { url in
-                // The model's own links go nowhere: only a meeting in the Meetings folder is opened.
-                guard let rel = meetingPath(from: url) else { return .discarded }
-                model.openMeeting(rel, jump: meetingStamp(from: url).map { Jump(tab: .transcript, stamp: $0) })
-                return .handled
-            })
     }
 
     /// From the meetings as they are when it's pressed, for the folder Record a call would open on,
@@ -363,53 +302,6 @@ private struct NextCall: View {
         model.briefs.write(for: event.id, folder: prep.folder, suggested: prep.suggested,
                            earlier: earlierMeetingPaths(in: tree, folder: prep.folder, eventTitle: event.title),
                            config: model.config, downloads: model.downloads, meetings: model.library.meetings)
-    }
-}
-
-/// One of the recent meetings: its folder and title, its day, and its summary's first line. It
-/// opens the meeting.
-private struct RecentMeetingRow: View {
-    @Environment(AppModel.self) private var model
-    @AppStorage(TextScale.key) private var textScale = 1.0
-    let meeting: TreeNode
-
-    var body: some View {
-        let title = meetingTitle(meeting)
-        let folder = parentOf(meeting.path)
-        let date = meetingDate(meeting).map { shortDay($0) }
-        Button { model.openMeeting(meeting.path) } label: {
-            VStack(alignment: .leading, spacing: 3) {
-                HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    name(title, folder).lineLimit(1)
-                    Spacer(minLength: 8)
-                    if let date { Text(date).font(.scaled(.callout, textScale)).foregroundStyle(.secondary).fixedSize() }
-                }
-                // The meeting list's line from the summary, read with the Meetings folder. None yet, and
-                // the row is one line.
-                if !meeting.preview.isEmpty {
-                    Text(meeting.preview).font(.scaled(.caption1, textScale)).foregroundStyle(.secondary).lineLimit(2)
-                        .multilineTextAlignment(.leading)
-                }
-            }
-            .font(.scaled(.body, textScale))
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.vertical, 10)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .help("Open this meeting")
-        // Read as its parts, without the dot between the folder and the title.
-        .accessibilityLabel([folder.isEmpty ? nil : folderPath(folder), folder.isEmpty || !sameAsFolder(title, folder) ? title : nil, date]
-            .compactMap { $0 }.joined(separator: ", "))
-        .accessibilityValue(meeting.preview)
-    }
-
-    /// The folder, then the title where it says something the folder's name doesn't; a meeting at the
-    /// top level has only its title.
-    private func name(_ title: String, _ folder: String) -> Text {
-        guard !folder.isEmpty else { return Text(title).fontWeight(.semibold) }
-        let path = Text(folderPath(folder)).fontWeight(.semibold)
-        return sameAsFolder(title, folder) ? path : path + Text(" · \(title)").foregroundStyle(.secondary)
     }
 }
 

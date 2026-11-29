@@ -187,38 +187,90 @@ struct Chip: View {
     }
 }
 
+/**
+ * A warning or a failure, as a band across a screen has it (NoticeBand) and a card on a page does
+ * (Notice): the system's yellow or red over the window's own colour, a hairline of the same colour
+ * along its edge, and a symbol. A failure always has the octagon, so it differs from a warning in
+ * more than colour.
+ *
+ * Primary text on either is above 6:1 in light and dark (yellow 18% and red 12% over #ececec to
+ * white, and over #1e1e1e to #323232). A card's links (Details, Open Settings) are drawn in its
+ * primary colour too, not the link blue, which is under 4.5:1 on the yellow in a dark window.
+ */
+enum NoticeTone {
+    case warning, failure
+
+    var tint: Color { self == .failure ? .red : .yellow }
+    var opacity: Double { self == .failure ? 0.12 : 0.18 }
+    /// The system's yellow is too light to see as a symbol on its own tint, so a warning's is amber.
+    var symbolColor: Color { self == .failure ? .red : .amber }
+
+    /// What the notice is about (`chosen`: a clock for something timed, a pause sign); a failure's is
+    /// always the octagon.
+    func symbol(_ chosen: String = "exclamationmark.triangle") -> String { self == .failure ? "xmark.octagon" : chosen }
+
+    /// The hairline along its edge. With Increase Contrast it's the edge fields and cards have.
+    func edge(_ contrast: ColorSchemeContrast) -> Color { contrast == .increased ? Color.line : tint.opacity(0.45) }
+
+    /// Its tint over the window's colour, so it's the same whatever it's drawn on.
+    var fill: some View { tint.opacity(opacity).background(Color(nsColor: .windowBackgroundColor)) }
+}
+
+/**
+ * A notice on a page, in a rounded card: a warning or a failure in the band's tones (NoticeTone),
+ * with what has happened in bold and the rest in regular, as the band has it; or something to know
+ * (grey), or work under way (blue, with a spinner).
+ */
 struct Notice<Content: View>: View {
     enum Tone { case amber, red, grey, blue }
     let tone: Tone
     @ViewBuilder var content: Content
     @Environment(\.colorSchemeContrast) private var contrast
 
+    private var shared: NoticeTone? {
+        switch tone {
+        case .amber: .warning
+        case .red: .failure
+        case .grey, .blue: nil
+        }
+    }
+
     var body: some View {
+        let shape = RoundedRectangle(cornerRadius: 8)
         HStack(alignment: .top, spacing: 10) {
-            switch tone {
-            case .amber: Image(systemName: "exclamationmark.triangle").foregroundStyle(Color.amber)
-            case .red: Image(systemName: "xmark.octagon").foregroundStyle(.red)
-            case .grey: Image(systemName: "doc.text").foregroundStyle(.secondary)
-            case .blue: ProgressView().controlSize(.small)
+            if let shared {
+                Image(systemName: shared.symbol()).foregroundStyle(shared.symbolColor)
+            } else if tone == .grey {
+                Image(systemName: "doc.text").foregroundStyle(.secondary)
+            } else {
+                ProgressView().controlSize(.small)
             }
-            VStack(alignment: .leading, spacing: 2) { content }
-                .frame(maxWidth: .infinity, alignment: .leading)
+            VStack(alignment: .leading, spacing: 2) {
+                // Its first line in bold. A grey note is only something to know, so none of it is.
+                Group(subviews: content) { lines in
+                    ForEach(lines) { line in line.bold(tone != .grey && line.id == lines.first?.id) }
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
         .font(tone == .grey ? .callout : .body)
         .foregroundStyle(tone == .grey ? AnyShapeStyle(.secondary) : AnyShapeStyle(.primary))
         .padding(.horizontal, 12)
         .padding(.vertical, 10)
-        .background(RoundedRectangle(cornerRadius: 8).fill(background))
-        // With Increase Contrast the box has an edge: its tint alone hardly stands off the window.
-        .overlay { if contrast == .increased { RoundedRectangle(cornerRadius: 8).strokeBorder(Color.line) } }
-    }
-
-    private var background: Color {
-        switch tone {
-        case .amber: Color.orange.opacity(0.13)
-        case .red: Color.red.opacity(0.09)
-        case .grey: Color.fill
-        case .blue: Color.accentColor.opacity(0.12)
+        .background {
+            if let shared {
+                shared.fill.clipShape(shape)
+            } else {
+                shape.fill(tone == .grey ? Color.fill : Color.accentColor.opacity(0.12))
+            }
+        }
+        .overlay {
+            if let shared {
+                shape.strokeBorder(shared.edge(contrast))
+            } else if contrast == .increased {
+                // With Increase Contrast the box has an edge: its tint alone hardly stands off the window.
+                shape.strokeBorder(Color.line)
+            }
         }
     }
 }
@@ -352,6 +404,142 @@ struct PageTitle: View {
     var body: some View {
         Text(text).font(.system(size: 24, weight: .bold)).tracking(-0.4).textSelection(.enabled)
             .accessibilityAddTraits(.isHeader)
+    }
+}
+
+// MARK: - Home's patterns, on the pages beside it in the sidebar
+
+extension View {
+    /**
+     * The column Home, To-dos, People and a person's page are laid out in, as Home has it: no wider
+     * than 800 points and centred, with the same room above and beside it. Each page's title is then
+     * in the same place, so nothing moves as you go from one to another in the sidebar.
+     */
+    func pageColumn() -> some View {
+        frame(maxWidth: 800, alignment: .leading)
+            .padding(.horizontal, 24)
+            .padding(.top, 24)
+            .padding(.bottom, 28)
+            .frame(maxWidth: .infinity)
+    }
+}
+
+/// The title at the top of a page in `pageColumn`: the same size and weight on each.
+struct ColumnTitle: View {
+    let text: String
+    var body: some View {
+        Text(text).font(.largeTitle.bold()).accessibilityAddTraits(.isHeader)
+    }
+}
+
+/**
+ * A section's heading on Home and a person's page, with how many it has beside it ("Your to-dos 5"),
+ * read as one heading ("Your to-dos, 5 to-dos"). Nothing to count, and there's no number. `scale`:
+ * the text size a person's page has its headings grow with; Home's stay the size they are.
+ */
+struct SectionHeading: View {
+    let title: String
+    var count = 0
+    /// How the number is read out ("5 to-dos").
+    var counted = ""
+    var scale: Double?
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Text(title).font(font(.bold))
+            if count > 0 {
+                Text("\(count)").font(font(.regular)).foregroundStyle(.secondary).monospacedDigit()
+                    .accessibilityLabel(counted)
+            }
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isHeader)
+    }
+
+    private func font(_ weight: Font.Weight) -> Font {
+        scale.map { .scaled(.title2, $0, weight: weight) } ?? .title2.weight(weight)
+    }
+}
+
+/**
+ * A meeting as Home's Recent meetings and a person's page list it: its folder and title, its day,
+ * and its summary's first line. It opens the meeting.
+ */
+struct PageMeetingRow: View {
+    @Environment(AppModel.self) private var model
+    @AppStorage(TextScale.key) private var textScale = 1.0
+    let meeting: TreeNode
+
+    var body: some View {
+        let title = meetingTitle(meeting)
+        let folder = parentOf(meeting.path)
+        let date = meetingDate(meeting).map { shortDay($0) }
+        Button { model.openMeeting(meeting.path) } label: {
+            VStack(alignment: .leading, spacing: 3) {
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    name(title, folder).lineLimit(1)
+                    Spacer(minLength: 8)
+                    if let date { Text(date).font(.scaled(.callout, textScale)).foregroundStyle(.secondary).fixedSize() }
+                }
+                // The meeting list's line from the summary, read with the Meetings folder. None yet, and
+                // the row is one line.
+                if !meeting.preview.isEmpty {
+                    Text(meeting.preview).font(.scaled(.caption1, textScale)).foregroundStyle(.secondary).lineLimit(2)
+                        .multilineTextAlignment(.leading)
+                }
+            }
+            .font(.scaled(.body, textScale))
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.vertical, 10)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .help("Open this meeting")
+        // Read as its parts, without the dot between the folder and the title.
+        .accessibilityLabel([folder.isEmpty ? nil : folderPath(folder), folder.isEmpty || !sameAsFolder(title, folder) ? title : nil, date]
+            .compactMap { $0 }.joined(separator: ", "))
+        .accessibilityValue(meeting.preview)
+    }
+
+    /// The folder, then the title where it says something the folder's name doesn't; a meeting at the
+    /// top level has only its title.
+    private func name(_ title: String, _ folder: String) -> Text {
+        guard !folder.isEmpty else { return Text(title).fontWeight(.semibold) }
+        let path = Text(folderPath(folder)).fontWeight(.semibold)
+        return sameAsFolder(title, folder) ? path : path + Text(" · \(title)").foregroundStyle(.secondary)
+    }
+}
+
+/**
+ * A page or pane with nothing on it, in the system's empty-state layout as Home's first launch has
+ * it: a symbol, the title as heavy as "No meetings yet", what to know in the system's own style, and
+ * what can be done. It's as tall as what's in it, so it sits in a page that scrolls as well as in a
+ * pane of its own.
+ */
+struct EmptyState<Actions: View>: View {
+    let title: String
+    let symbol: String
+    var description = ""
+    @ViewBuilder var actions: Actions
+
+    var body: some View {
+        ContentUnavailableView {
+            Label {
+                Text(title).font(.title.weight(.heavy)).foregroundStyle(.primary).accessibilityAddTraits(.isHeader)
+            } icon: {
+                Image(systemName: symbol)
+            }
+        } description: {
+            if !description.isEmpty { Text(description).frame(maxWidth: 400) }
+        } actions: {
+            actions
+        }
+    }
+}
+
+extension EmptyState where Actions == EmptyView {
+    init(title: String, symbol: String, description: String = "") {
+        self.init(title: title, symbol: symbol, description: description) { EmptyView() }
     }
 }
 

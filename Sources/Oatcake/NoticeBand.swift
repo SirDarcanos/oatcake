@@ -8,11 +8,10 @@ import SwiftUI
  * symbol, what has happened in bold and what to know or do next, and its buttons at the end. It's
  * solid, not glass: it's read, and nothing scrolls under it. The words wrap rather than being cut off.
  *
- * The tints are the system's yellow and red over the window's own colour; primary text on them is
- * above 6:1 in light and dark (yellow 18% and red 12% over #ececec to white, and over #1e1e1e to #323232).
+ * Its tones, and their contrast, are a page's notices' too: see NoticeTone.
  */
 struct NoticeBand<Buttons: View>: View {
-    enum Tone { case warning, failure }
+    typealias Tone = NoticeTone
     let tone: Tone
     /// What it's about (a clock for something timed, a pause sign). A failure always has the octagon,
     /// so it differs from a warning in more than colour.
@@ -30,11 +29,10 @@ struct NoticeBand<Buttons: View>: View {
     private static var gap: CGFloat { 12 }
 
     var body: some View {
-        let tint = tone == .failure ? Color.red : Color.yellow
         HStack(spacing: Self.gap) {
-            Image(systemName: tone == .failure ? "xmark.octagon" : symbol)
+            Image(systemName: tone.symbol(symbol))
                 .font(.title2)
-                .foregroundStyle(tone == .failure ? Color.red : Color.amber)
+                .foregroundStyle(tone.symbolColor)
                 .frame(width: Self.symbolWidth)
                 .accessibilityHidden(true)
             // Not a fixed height: one measured at no width at all would be the screen's least height,
@@ -50,10 +48,8 @@ struct NoticeBand<Buttons: View>: View {
         .padding(.trailing, 20)
         .padding(.vertical, 11)
         .frame(maxWidth: .infinity)
-        // Over the window's colour, so the tint is the same whatever the window is drawn with.
-        .background { tint.opacity(tone == .failure ? 0.12 : 0.18).background(Color(nsColor: .windowBackgroundColor)) }
-        // With Increase Contrast the edge is the one fields and cards have.
-        .overlay(alignment: .top) { (contrast == .increased ? Color.line : tint.opacity(0.45)).frame(height: 1) }
+        .background { tone.fill }
+        .overlay(alignment: .top) { tone.edge(contrast).frame(height: 1) }
         .accessibilityElement(children: .contain)
     }
 }
