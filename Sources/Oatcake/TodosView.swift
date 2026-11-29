@@ -159,7 +159,9 @@ struct TodosView: View {
             .compactMap { $0 }.joined(separator: " and ")
 
         return ScrollView {
-            VStack(alignment: .leading, spacing: 0) {
+            // Lazy: only the rows in sight are made. Done and All list every to-do there has ever
+            // been, and a stack that made them all took seconds to open on a long history.
+            LazyVStack(alignment: .leading, spacing: 0) {
                 PageTitle(text: "To-dos")
                 Text("\(open.count) open\(overdue.isEmpty ? "" : " · \(overdue.count) overdue")\(sources.isEmpty ? "" : " · from \(sources)"). Ticking one ticks it in its meeting too.")
                     .foregroundStyle(.secondary).padding(.top, 6)
