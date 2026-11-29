@@ -38,6 +38,8 @@ said.
   written to contain such words, about a third of 105 were changed ("automatic" to "Automattic",
   "hallway" to an invented surname, "oat cake" the food to "Oatcake"). No setting separates
   them: the one that leaves "automatic" alone also leaves "Automattic" misheard.
+- **Capitals.** A term the speech model spelled right but without its capital ("oatcake") stays
+  as it was written: only words that differ from a term are listened to again.
 - **Its limits.** Synthetic speech, cleaner than a call, and English only: jargon in a call in
   another language with the multilingual model is untested, and the 110M model is English.
 - **One of FluidAudio's defaults is turned off.** With ten terms or fewer it adds a "spotter
