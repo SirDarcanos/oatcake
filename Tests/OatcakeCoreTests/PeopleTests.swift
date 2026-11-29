@@ -146,6 +146,28 @@ import Testing
         #expect(personPage("Jane Doe", in: nil, items: [], myName: "John Doe").isEmpty)
     }
 
+    @Test func thePeoplePageListsEveryoneFromMeetingsAndVoices() throws {
+        let (folder, tree, items) = try library()
+        defer { folder.remove() }
+        let voices = [KnownVoice(name: "Jane Doe", calls: 2, lastSaved: nil, email: "jane@example.com"),
+                      // A second voice going by the same name, and one who's in no saved meeting.
+                      KnownVoice(name: "Jane Doe (Acme)", calls: 1, lastSaved: nil, email: nil),
+                      KnownVoice(name: "Mary Major", calls: 1, lastSaved: nil, email: nil)]
+        let listed = people(in: tree, voices: voices, items: items, myName: "John Doe")
+        // Whoever was met most recently first (by name within one meeting), then those in no meeting.
+        #expect(listed.map(\.name) == ["Jane Doe", "John Doe", "Joe Bloggs", "Jane", "Jane Doe (Acme)", "Mary Major"])
+        #expect(listed.map(\.meetings) == [2, 3, 1, 1, 0, 0])
+        #expect(listed.map(\.lastMet) == ["2026-11-12T09:00:00.000Z", "2026-11-12T09:00:00.000Z", "2026-11-05T14:00:00.000Z", "2026-10-01T10:00:00.000Z", nil, nil]
+            .map { $0.flatMap { parseISO($0) } })
+        // Open to-dos only. Yours include the one under your first name; "Jane" isn't Jane Doe.
+        #expect(listed.map(\.openTodos) == [3, 2, 1, 1, 0, 0])
+        #expect(listed.map { $0.voice?.name } == ["Jane Doe", nil, nil, nil, "Jane Doe (Acme)", "Mary Major"])
+        #expect(Set(listed.map(\.id)).count == listed.count)
+        // To-dos turned off: nobody has any counted. Before the folder is read: only the voices.
+        #expect(people(in: tree, voices: voices, items: items, myName: "John Doe", todos: false).allSatisfy { $0.openTodos == 0 })
+        #expect(people(in: nil, voices: voices, items: [], myName: "John Doe").map(\.name) == ["Jane Doe", "Jane Doe (Acme)", "Mary Major"])
+    }
+
     @Test func todosAreListedEarliestDueFirst() {
         let newer = MeetingTodos(path: "b", title: "B", startedAt: parseISO("2026-11-12T09:00:00.000Z"), todo: "")
         let older = MeetingTodos(path: "a", title: "A", startedAt: parseISO("2026-11-05T09:00:00.000Z"), todo: "")

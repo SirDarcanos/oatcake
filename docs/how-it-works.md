@@ -58,7 +58,7 @@ your own, on your Mac or your network, instead.
 
 With a folder or **All meetings** chosen, or a meeting open, the window is laid out as Mail's is,
 in three columns: the sidebar, the meetings in that folder, and the meeting itself. The other
-screens (Home, To-dos, Record a call, a call being recorded, Who's who, a person's page) have the
+screens (Home, To-dos, People, Record a call, a call being recorded, Who's who, a person's page) have the
 rest of the window to themselves beside the sidebar, with their own name as the window's title.
 One toolbar runs
 across the top: over the meeting list, the folder's name, how many meetings it has, and the search
@@ -69,7 +69,7 @@ window's buttons, hides the sidebar. With the meeting list showing in a window t
 sidebar as well, the sidebar makes way, as in Mail, and comes back when the window is wider; show
 it to have it anyway.
 
-The sidebar has a recording in progress, Home, To-dos, Upcoming, Who's who, folders, and any
+The sidebar has a recording in progress, Home, To-dos, People, Upcoming, Who's who, folders, and any
 meetings at the top level. A one-off call with no folder of its own is saved at the top level;
 drag it onto a folder to file it. **All meetings**, at the top of the Meetings section, lists every
 meeting, whatever folder it's in. A folder lists only its own meetings, and says so when they're all
@@ -85,7 +85,7 @@ Each person has a page: their avatar and name, how many meetings they were in an
 their to-dos are open, then **Meetings**, newest first, and **To-dos**, the open ones before the
 done. Click a meeting to open it, and tick a to-do as on the To-dos page (⌘Z ticks it back). Click
 someone's name or avatar under a meeting's title, a to-do's owner on Home or the To-dos page, or
-**Show meetings** in Settings › People to see their page; ⌘[ goes back to where you were. The page
+their row on the [People](#people) page to see their page; ⌘[ goes back to where you were. The page
 is made from what the Meetings folder already says (each meeting's people in `meeting.json`, each
 to-do's owner): nothing about anyone is looked up anywhere. Names match whatever their capitals,
 and a note in brackets after one is set aside, as it is under a meeting's title ("Jane Doe (Acme)"
@@ -94,7 +94,46 @@ is Jane Doe). Otherwise "John" and "John Smith" are two people until one is put 
 name alone, as **Mine** has on the To-dos page. A label that isn't one person ("Voice 2") has no
 page.
 
-Oatcake opens where it was when it was last closed: Home, To-dos or the meeting that was open (on
+### People
+
+**People**, in the sidebar under To-dos (and in the **Go** menu), lists everyone named in a saved
+meeting and everyone whose voice Oatcake recognises, you among them. Each row has how many
+meetings they were in, when the last one was, how many of their to-dos are open, and their email
+address if Oatcake has one. A waveform at the end of a row marks a voice Oatcake recognises: point
+at it for how many calls it knows that voice from. Whoever you met most recently comes first;
+the menu in the toolbar lists them by name instead. Someone Oatcake recognises who is in no saved
+meeting is listed too, with "No saved meetings".
+
+Click a row for that person's page. The **⋯** menu at the end of a row (or a right-click) has
+the rest:
+
+- **Choose Colour…** picks their colour from the palette's twelve: it's theirs everywhere, in
+  avatars and in names in transcripts. Oatcake otherwise gives each first name a colour the first
+  time it sees it, so a colour you choose is kept for the full name, and two people called Jane
+  can have different ones. **Use the colour Oatcake gave them** goes back to that. Renaming
+  someone takes their chosen colour with them, and so does merging them into someone who hasn't
+  one.
+- **Rename…**, for a voice Oatcake recognises ("John" to "John Smith"), changes the name it
+  suggests from now on.
+- **Merge Into** (once Oatcake recognises two or more) makes two voices one person, under the name
+  you pick from its menu: both sets of fingerprints are kept, up to the 10 newest, and it asks
+  first. Renaming to a name that's already there does the same.
+- **Forget Voice…** stops Oatcake recognising them, and removes their email address.
+- **Remove Email** removes just the address (the next call whose invite lists them gives it back).
+
+Renaming, merging and forgetting change what Oatcake recognises from now on. Meetings already
+saved keep the names they were saved with, so someone renamed here is listed under the old name
+too, for as long as a meeting has it: to change one meeting's, use
+[Rename People](#rename-people). Someone who is only in saved meetings, with no voice kept, has
+only **Show Meetings** and **Choose Colour…**.
+
+Someone's email address comes from a calendar invite, when you confirm their voice in
+[Who's who](#3-review-whos-who) under the name the invite has for them, and a later invite with a
+different address replaces it. It's kept with their fingerprints in `voiceprints.json`, and never
+in a meeting. Renaming someone keeps it; merging keeps the address of the person merged into, or
+takes the other's if they have none.
+
+Oatcake opens where it was when it was last closed: Home, To-dos, People or the meeting that was open (on
 the tab last chosen), with the folder that was listed; or on a recording that was still going.
 Closed on a person's page, it opens on Home. Home
 shows upcoming calls, the same rows as the sidebar's Upcoming (click one for Record a call,
@@ -346,8 +385,8 @@ person also gets the invite's email address for them, as long as Oatcake has a f
 them (from this call or an earlier one). It's kept with their fingerprints and nowhere else: not
 in the meeting, and never given to the language model. A later call whose invite has a different
 address for them replaces it.
-[Settings › People](settings.md#people) shows it and can remove it, and it's what **Show photos
-from Gravatar** there asks about, if you turn that on.
+The [People](#people) page shows it and can remove it, and it's what **Show photos from
+Gravatar** in [Settings › People](settings.md#people) asks about, if you turn that on.
 
 ### Saving without Who's who
 
@@ -571,7 +610,7 @@ speakers one name makes them one, which the sheet says before you choose Rename,
 undone; "Several people" stays as it is. The fingerprint saved from that
 call goes with the name, so the next call isn't recognised as the wrong person too. It stays only
 when the new name is the old one spelt out ("John" → "John Smith") and the voice clearly matches
-their other calls (Settings › People renames a person for the calls that follow; meetings already
+their other calls (the People page renames a person for the calls that follow; meetings already
 saved keep the name they have). A meeting saved without checking
 who's who has **Check who's who…** instead.
 

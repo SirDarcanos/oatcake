@@ -85,8 +85,9 @@ Everything Oatcake does today, with a link to where each is described. Planned w
   voices later. [Saving without Who's who](how-it-works.md#saving-without-whos-who)
 - **Rename People** for a saved meeting: put a wrong name right, name a "Voice 2", swap two
   names or make two speakers one. [Rename People](how-it-works.md#rename-people)
-- People Oatcake recognises listed in Settings, to rename, merge or forget, or to choose their
-  colour. [People](settings.md#people)
+- A People page: everyone in your saved meetings and every voice Oatcake recognises, each a click
+  from their meetings and to-dos, with a voice renamed, merged or forgotten and a colour chosen
+  from there. [People](how-it-works.md#people)
 - The email address a calendar invite has for someone, kept with their voice once you've confirmed
   it's them, and their photo from Gravatar in place of the letter avatar if you turn that on (it's
   off to start with: it sends a scrambled form of each address to gravatar.com).
@@ -138,10 +139,10 @@ Everything Oatcake does today, with a link to where each is described. Planned w
 - Home: upcoming calls with **Join the call**, your next open to-dos to tick off or add to, and
   Ask across every meeting. [The window](how-it-works.md#the-window)
 - A window laid out as Mail's: the sidebar, a folder's meetings and the meeting, or the sidebar
-  and one screen for Home, To-dos, recording and Who's who. It narrows to about half a laptop's
+  and one screen for Home, To-dos, People, recording and Who's who. It narrows to about half a laptop's
   screen, the sidebar making way for the meeting. [The window](how-it-works.md#the-window)
 - A page for each person: the meetings they were in and the to-dos they own, a click away from
-  their name in a meeting, on a to-do or in Settings › People. It's made from the Meetings folder
+  their name in a meeting, on a to-do or on the People page. It's made from the Meetings folder
   alone; nothing about anyone is looked up. [The window](how-it-works.md#the-window)
 - Each meeting a folder of Markdown (`summary.md`, `todo.md`, `transcript.md`, `notes.md`) and
   `meeting.json` in a Meetings folder you choose, kept in step with Finder.

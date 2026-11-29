@@ -180,6 +180,7 @@ private struct GoItems: View {
         Divider()
         Button("Home") { model.showWindow(); model.selection = .home }
         Button("To-dos") { model.showWindow(); model.selection = .todos }.disabled(!model.config.todosEnabled)
+        Button("People") { model.showWindow(); model.selection = .people }
         Button("All Meetings") { model.showWindow(); model.openFolder("") }
     }
 }
@@ -399,7 +400,7 @@ struct ContentView: View {
     var body: some View {
         @Bindable var model = model
         // Laid out as Mail is: folders, the meetings in the one chosen, and the meeting. Home, To-dos,
-        // a recording, Who's who and a person's page have nothing to do with the meeting list, so they
+        // People, a recording, Who's who and a person's page have nothing to do with the meeting list, so they
         // sit beside the sidebar alone. A three-column split view can't hide only its middle column, so
         // the window has a three-column one while the list shows and a two-column one otherwise. (The
         // list and the meeting split inside a two-column one's right-hand pane would share out every
@@ -558,6 +559,8 @@ struct DetailView: View {
                 }
             case .todos:
                 if model.config.todosEnabled { TodosView().navigationTitle("To-dos") } else { blank }
+            case .people:
+                PeopleView().navigationTitle("People")
             case .person(let name):
                 // Made again for another person: what one page was showing (a to-do just ticked) isn't the next one's.
                 PersonView(name: name).id(personKey(name))
