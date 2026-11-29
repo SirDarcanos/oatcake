@@ -85,8 +85,9 @@ struct AskBar: View {
             Divider()
             Button("Edit Saved Questions…") { showSettingsPane(.summaries, openSettings) }
         } label: {
-            // Named on the image too, as a menu is read out by its image's name.
-            Image(systemName: "bookmark").accessibilityLabel("Saved questions")
+            // The symbol's own description is what's read out as the menu's (it was "bookmark", beside the
+            // menu's name), so the image is made with the description to give.
+            Image(nsImage: NSImage(systemSymbolName: "bookmark", accessibilityDescription: "Saved questions") ?? NSImage())
         }
         .menuStyle(.borderlessButton)
         .menuIndicator(.hidden)
