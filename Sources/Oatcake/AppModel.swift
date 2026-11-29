@@ -359,13 +359,18 @@ final class AppModel {
                 self.jobs.pending = pending
                 self.jobs.unchecked = unchecked
                 self.library.setTodos(todos, items: items)
-            }
-            if !placeRestored, let tree = library.tree {
-                placeRestored = true
-                restorePlace(in: tree)
-            } else if let tree {
-                // nil: the same tree as before, so nothing has gone.
-                keepPlace(previous: previous, tree: tree)
+                // In the same transaction as the read it follows. Set after it, under another, the
+                // screen being put back was sometimes never shown: SwiftUI brings the window up to
+                // date with the first transaction before it takes a change under a second, and does
+                // that while the change is being announced, before it's made. The pane was worked
+                // out again then, from the screen as it still was, and not again afterwards.
+                if !self.placeRestored, let tree = self.library.tree {
+                    self.placeRestored = true
+                    self.restorePlace(in: tree)
+                } else if let tree {
+                    // nil: the same tree as before, so nothing has gone.
+                    self.keepPlace(previous: previous, tree: tree)
+                }
             }
             jobs.startWaiting()
             jobs.updateBadge()
