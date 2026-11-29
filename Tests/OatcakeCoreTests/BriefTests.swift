@@ -70,6 +70,47 @@ import Testing
         #expect(folderForRecording(suggested: "Team", brief: ("Gone", "Team"), exists: there) == "Team")
     }
 
+    /// Record a call, and Home's brief for a call, start from the folder named like the call, or the
+    /// one its latest meeting of the same name is in. Failing both, a recurring call gets a new
+    /// folder and a one-off goes at the top level.
+    @Test func whereACallGoes() throws {
+        let meetings = TestMeetings()
+        defer { meetings.remove() }
+        try meetings.write(sync("11-09"), .summary, "- Agreed.\n", meta: meta("Weekly sync", "11-09"))
+        try meetings.write("Clients/2026-11-10 1400 Partner check-in", .summary, "- Signed.\n", meta: meta("Partner check-in", "11-10"))
+        try meetings.write("2026-11-10 1600 Budget review", .summary, "- Agreed.\n", meta: meta("Budget review", "11-10"))
+        let tree = Meetings(root: meetings.root).tree()
+        // The folder named like it, case and punctuation aside.
+        #expect(suggestedFolder(forCall: "TEAM!", recurring: false, in: tree) == .existing("Team"))
+        // The folder its latest meeting of the same name is in, which may be the top level.
+        #expect(suggestedFolder(forCall: "Weekly sync", recurring: true, in: tree) == .existing("Team"))
+        #expect(suggestedFolder(forCall: "partner check-in", recurring: false, in: tree) == .existing("Clients"))
+        #expect(suggestedFolder(forCall: "Budget review", recurring: true, in: tree) == .topLevel)
+        // Nothing like it yet: a new folder, named without the characters a folder can't have.
+        #expect(suggestedFolder(forCall: "John & Jane 1:1", recurring: true, in: tree) == .new("John & Jane 1-1"))
+        #expect(suggestedFolder(forCall: "Coffee", recurring: false, in: tree) == .topLevel)
+        // The Meetings folder not read yet.
+        #expect(suggestedFolder(forCall: "Team", recurring: true, in: nil) == .new("Team"))
+        #expect(suggestedFolder(forCall: "Team", recurring: false, in: nil) == .topLevel)
+    }
+
+    /// Home shows a brief's two parts side by side, split at the headings the model writes them under.
+    @Test func briefsTwoParts() {
+        let link = "[Weekly sync · Nov 9](Team/2026-11-09%201000%20Weekly%20sync)"
+        let brief = "## Agreed last time\n- The offsite is in March \(link).\n- The budget stays.\n\n## Still open\n- John Doe owes the deck \(link).\n"
+        #expect(briefParts(brief) == BriefParts(agreed: "- The offsite is in March \(link).\n- The budget stays.", stillOpen: "- John Doe owes the deck \(link)."))
+        // A heading of any level, in any case, with a colon after it, and the parts in either order.
+        #expect(briefParts("### STILL OPEN:\n- Nothing noted.\n# Agreed last time\n- Done.") == BriefParts(agreed: "- Done.", stillOpen: "- Nothing noted."))
+        // Any other heading stays in the part it's under.
+        #expect(briefParts("## Agreed last time\n### Offsite\n- March.\n## Still open\nNothing noted.") == BriefParts(agreed: "### Offsite\n- March.", stillOpen: "Nothing noted."))
+        // Not the brief that was asked for: it's shown whole.
+        #expect(briefParts("## Agreed last time\n- The offsite is in March.") == nil)
+        #expect(briefParts("Here's your brief.\n\n## Agreed last time\n- March.\n## Still open\n- The deck.") == nil)
+        #expect(briefParts("- Agreed last time: March.\n- Still open: the deck.") == nil)
+        #expect(briefParts("#Agreed last time\n- March.\n#Still open\n- The deck.") == nil)
+        #expect(briefParts("") == nil)
+    }
+
     /// The model is given each meeting's summary and to-dos under its tag and date, newest first, and
     /// nothing else of the meeting: not the summary's "Your notes" section, or its times in the call.
     /// Its tags come back as links, and its "she" as "they".
