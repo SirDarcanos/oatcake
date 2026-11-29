@@ -95,7 +95,7 @@ public func saveMeeting(_ config: Config, _ rec: Recording, decisions: [String: 
     let named = analysis.lines.compactMap { line -> Line? in
         nameOf(line.speaker).map { Line(speaker: $0, start: line.start, end: line.end, text: line.text) }
     }
-    let paragraphs = mergeRuns(named)
+    let paragraphs = mergeRuns(named, pauses: recordingPauses(rec.dir))
     var participants: [String] = []
     // You recorded a call, so you were on it. A file that was imported may be of anyone: you're in it
     // when one of its voices was named, or merged, as you.
@@ -146,10 +146,17 @@ public func saveMeeting(_ config: Config, _ rec: Recording, decisions: [String: 
         var recording: String
         var template: String?
         var calendarIDs: [UUID]?
+        var length: Double?
     }
+    // A call that was paused ran longer by the clock than was recorded: how long it is, under its
+    // title, is what was recorded. Saved again (naming voices later) after its tracks have gone, the
+    // length it was saved with stays.
+    let length = recordingPauses(rec.dir).isEmpty ? nil
+        : recordedLength(rec.dir) ?? tryJSON(MeetingMeta.self, out.appendingPathComponent("meeting.json"))?.length
     try writeAtomic(out.appendingPathComponent("meeting.json"),
                     try encodeJSON(Meta(title: title, startedAt: analysis.startedAt, endedAt: analysis.endedAt,
-                                        participants: participants, recording: rec.id, template: template, calendarIDs: rec.calendarIDs)) + "\n")
+                                        participants: participants, recording: rec.id, template: template, calendarIDs: rec.calendarIDs,
+                                        length: length)) + "\n")
 
     // Naming voices later: the summary and to-dos say the new names where they said the old ones.
     if existing != nil, let before = Recordings.savedInfo(rec.dir)?.names {
@@ -356,11 +363,15 @@ private let longestParagraph = 30.0
 /**
  * Consecutive lines from one speaker read as one paragraph. A long turn breaks at a pause about every
  * half minute, so each part has its own time to jump to (lines arrive split at pauses already).
+ * `pauses` are where the recording was paused, in seconds from its start: a pause takes no time in
+ * the recording, so what's either side of one can look like one sentence, but wasn't said together.
  */
-func mergeRuns(_ lines: [Line]) -> [Line] {
+func mergeRuns(_ lines: [Line], pauses: [Double] = []) -> [Line] {
     var out: [Line] = []
     for l in lines {
-        if let last = out.last, last.speaker == l.speaker, l.start - last.end < 3, l.end - last.start <= longestParagraph {
+        // A line's ends are where its words are, so a pause between two lines can fall a little inside either.
+        let pausedBetween = { (last: Line) in pauses.contains { $0 > last.end - 0.5 && $0 < l.start + 0.5 } }
+        if let last = out.last, last.speaker == l.speaker, l.start - last.end < 3, l.end - last.start <= longestParagraph, !pausedBetween(last) {
             out[out.count - 1].text += " " + l.text
             out[out.count - 1].end = l.end
         } else {
@@ -368,6 +379,13 @@ func mergeRuns(_ lines: [Line]) -> [Line] {
         }
     }
     return out
+}
+
+/// Where a recording was paused, in seconds from its start (each track's pauses moved by where that
+/// track starts). None for one that never was, or whose meta.json can't be read.
+func recordingPauses(_ dir: URL) -> [Double] {
+    guard let meta = tryJSON(RecorderMeta.self, dir.appendingPathComponent(RecorderFile.meta)) else { return [] }
+    return (meta.micPauses ?? []).map { $0 + meta.micOffset } + (meta.systemPauses ?? []).map { $0 + meta.systemOffset }
 }
 
 /// "- [12:34] point", or "- point" for a prep note written before the call.

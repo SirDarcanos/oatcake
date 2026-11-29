@@ -78,6 +78,17 @@ func writeWav(_ url: URL, _ samples: ArraySlice<Float>) throws {
     try data.write(to: url)
 }
 
+/// How long a recording's audio runs, in seconds: to the end of whichever track ends later, each placed
+/// where meta.json says it starts. Time spent paused isn't in it. nil when neither track can be read.
+func recordedLength(_ dir: URL) -> Double? {
+    let meta = tryJSON(RecorderMeta.self, dir.appendingPathComponent(RecorderFile.meta))
+    let ends = [(RecorderFile.micTrack, meta?.micOffset ?? 0), (RecorderFile.systemTrack, meta?.systemOffset ?? 0)].compactMap { name, offset -> Double? in
+        guard let bytes = (try? FileManager.default.attributesOfItem(atPath: dir.appendingPathComponent(name).path))?[.size] as? Int64, bytes >= 2 else { return nil }
+        return max(0, offset.isFinite ? offset : 0) + Double(bytes / 2) / Double(sampleRate)
+    }
+    return ends.max()
+}
+
 /**
  * A recording's two tracks as one file to listen to: mixed to mono, each placed where meta.json
  * says it starts, as AAC in an .m4a. Read and written half a minute at a time, so an afternoon's

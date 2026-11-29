@@ -534,7 +534,8 @@ struct MeetingView: View {
     /// The meeting's day, time and length.
     private var when: [String] {
         let date = parseISO(meta.startedAt) ?? meetingDate(node)
-        let length = parseISO(meta.endedAt).flatMap { end in parseISO(meta.startedAt).map { end.timeIntervalSince($0) } }
+        // What was recorded, for a call that was paused; otherwise its end minus its start.
+        let length = meta.length ?? parseISO(meta.endedAt).flatMap { end in parseISO(meta.startedAt).map { end.timeIntervalSince($0) } }
         return [date.map { longDay($0) }, date.map { timeOfDay($0) }, length.map(longDuration)].compactMap { $0 }
     }
 

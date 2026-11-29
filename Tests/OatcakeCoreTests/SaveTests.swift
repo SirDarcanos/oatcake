@@ -188,6 +188,61 @@ import Testing
         #expect(paragraphs[0].text == "Part 1. Part 2. Part 3.")
     }
 
+    /// A call that was paused: what's either side of a pause stays in two paragraphs, and its length
+    /// is what was recorded, not its end minus its start.
+    @Test func aPausedCallKeepsItsPausesApart() throws {
+        let tmp = FileManager.default.temporaryDirectory.appendingPathComponent("oatcake-save-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: tmp) }
+        var config = Config.defaults()
+        config.myName = "John Doe"
+        config.outputDir = tmp.appendingPathComponent("Meetings").path
+        // Forty minutes of silence isn't made into an .m4a.
+        config.keepAudio = false
+        let dir = tmp.appendingPathComponent("rec")
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        // 60 minutes by the clock, 20 of them paused: 40 minutes recorded. The pause was 600 s into the
+        // microphone's track, which starts 2 s into the recording, and 601 s into the call's, which
+        // starts 1 s in: both at 602 s in the recording. Jane's two lines either side of it are 1 s apart.
+        try encodeJSON(RecorderMeta(startedAt: "2026-11-10T14:00:00.000Z", endedAt: "2026-11-10T15:00:00.000Z", micOffset: 2, systemOffset: 1,
+                                    micPauses: [600], systemPauses: [601]))
+            .write(to: dir.appendingPathComponent(RecorderFile.meta), atomically: true, encoding: .utf8)
+        for (name, seconds) in [(RecorderFile.micTrack, 2398.0), (RecorderFile.systemTrack, 2399.0)] {
+            FileManager.default.createFile(atPath: dir.appendingPathComponent(name).path, contents: Data(count: Int(seconds * Double(sampleRate)) * 2))
+        }
+        let lines = [Line(speaker: "A", start: 590, end: 601.8, text: "So the launch moves to"), Line(speaker: "A", start: 602.8, end: 606, text: "Thursday, then."),
+                     Line(speaker: "A", start: 606.5, end: 609, text: "Agreed.")]
+        let analysis = Analysis(title: "Call", startedAt: "2026-11-10T14:00:00.000Z", endedAt: "2026-11-10T15:00:00.000Z", lines: lines,
+                                speakers: [SpeakerInfo(id: "A", seconds: 19, embedding: nil, suggestion: nil, quotes: [])],
+                                echoLinesRemoved: 0, me: nil, warnings: [], embeddingModel: voiceprintModel)
+        try encodeJSON(analysis).write(to: dir.appendingPathComponent("analysis.json"), atomically: true, encoding: .utf8)
+        let rec = Recording(id: "2026-11-10T14-00-00-000Z", dir: dir, title: "Call", folder: "", startedAt: Date(), state: .processed)
+
+        let path = try saveMeeting(config, rec, decisions: ["A": .name("Jane Doe")], folder: "")
+        let files = try Meetings(root: config.meetingsRoot).read(path)
+        // The pause splits the first two lines; the last two, after it, are one paragraph as before.
+        #expect(parseTranscript(files.transcript).map(\.text) == ["So the launch moves to", "Thursday, then. Agreed."])
+        #expect(files.meta.length == 2400)
+
+        // Not paused: no length is written, and the clock's is used.
+        try encodeJSON(RecorderMeta(startedAt: "2026-11-10T14:00:00.000Z", endedAt: "2026-11-10T15:00:00.000Z", micOffset: 2, systemOffset: 1))
+            .write(to: dir.appendingPathComponent(RecorderFile.meta), atomically: true, encoding: .utf8)
+        let again = try saveMeeting(config, with(rec) { $0.id = "2026-11-10T14-00-00-001Z" }, decisions: ["A": .name("Jane Doe")], folder: "")
+        let unpaused = try Meetings(root: config.meetingsRoot).read(again)
+        #expect(unpaused.meta.length == nil)
+        #expect(parseTranscript(unpaused.transcript).map(\.text) == ["So the launch moves to Thursday, then. Agreed."])
+    }
+
+    @Test func noParagraphAcrossAPause() {
+        let lines = [Line(speaker: "A", start: 0, end: 4, text: "One."), Line(speaker: "A", start: 5, end: 8, text: "Two."), Line(speaker: "A", start: 9, end: 10, text: "Three.")]
+        #expect(mergeRuns(lines).map(\.text) == ["One. Two. Three."])
+        #expect(mergeRuns(lines, pauses: [4.5]).map(\.text) == ["One.", "Two. Three."])
+        // A pause just inside the end of a line, or the start of the next, is still between them.
+        #expect(mergeRuns(lines, pauses: [3.7]).map(\.text) == ["One.", "Two. Three."])
+        #expect(mergeRuns(lines, pauses: [8.6]).map(\.text) == ["One. Two.", "Three."])
+        // One well inside a line isn't between it and the next.
+        #expect(mergeRuns(lines, pauses: [2]).map(\.text) == ["One. Two. Three."])
+    }
+
     /// A voice merged into one that's left out goes with it: neither is in the meeting, and neither is remembered.
     @Test func mergedIntoALeftOutVoice() throws {
         let tmp = FileManager.default.temporaryDirectory.appendingPathComponent("oatcake-save-\(UUID().uuidString)")
