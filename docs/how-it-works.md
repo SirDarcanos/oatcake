@@ -317,6 +317,10 @@ an obviously made-up name, a different one every time ("Mystery Guest", "Captain
 The transcript follows each new line while you're at its end. Scroll up to read back and it stays
 where you are, with **Jump to latest** to take you back down.
 
+Each line has its speaker's avatar beside it, as a meeting's transcript does: their photo from
+Gravatar if [Settings › People](settings.md#people) has those turned on, or else their initial. A
+voice with no name yet has a plain one.
+
 Click a line's name to say who said it: the menu lists the people Oatcake knows by voice and the
 people on the calendar invite. Oatcake follows that voice for the rest of the call, and fills in
 the earlier lines that sound like it too. Naming a line someone else when Oatcake had put a known

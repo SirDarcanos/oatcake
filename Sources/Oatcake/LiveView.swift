@@ -293,19 +293,33 @@ private struct LiveTranscriptPane: View {
                                     .font(.callout).foregroundStyle(.secondary)
                             }
                             ForEach(lines) { line in
-                                VStack(alignment: .leading, spacing: 2) {
-                                    HStack {
-                                        if line.track == .mic {
-                                            Text(myName).fontWeight(.semibold).foregroundStyle(mine)
-                                        } else if namesVoices {
-                                            speaker(line, myName: myName, color: line.speaker.flatMap { colors[$0] })
-                                        } else {
-                                            Text(callPlaceholder(for: rec.id, lineAt: line.start)).fontWeight(.semibold).foregroundStyle(.secondary)
-                                        }
-                                        Text(clock(line.start)).foregroundStyle(.secondary).monospacedDigit()
+                                HStack(alignment: .top, spacing: 8) {
+                                    // Whose line it is, as a meeting's transcript shows them: their photo
+                                    // from Gravatar when Settings › People has those on (Avatar), or their
+                                    // initial. A voice with no name yet has nobody's.
+                                    if line.track == .mic {
+                                        Avatar(name: myName, size: 24, remember: false)
+                                    } else if namesVoices, let name = line.speaker {
+                                        Avatar(name: name, size: 24, remember: false)
+                                    } else {
+                                        Image(systemName: "person.fill").font(.system(size: 11)).foregroundStyle(.secondary)
+                                            .frame(width: 24, height: 24).background(Circle().fill(Color.fill))
+                                            .accessibilityHidden(true)
                                     }
-                                    .font(.scaled(.caption1, textScale))
-                                    Text(line.text).font(.scaled(.callout, textScale)).textSelection(.enabled)
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        HStack {
+                                            if line.track == .mic {
+                                                Text(myName).fontWeight(.semibold).foregroundStyle(mine)
+                                            } else if namesVoices {
+                                                speaker(line, myName: myName, color: line.speaker.flatMap { colors[$0] })
+                                            } else {
+                                                Text(callPlaceholder(for: rec.id, lineAt: line.start)).fontWeight(.semibold).foregroundStyle(.secondary)
+                                            }
+                                            Text(clock(line.start)).foregroundStyle(.secondary).monospacedDigit()
+                                        }
+                                        .font(.scaled(.caption1, textScale))
+                                        Text(line.text).font(.scaled(.callout, textScale)).textSelection(.enabled)
+                                    }
                                 }
                             }
                             if let stopped { Text(stopped).font(.callout).foregroundStyle(.red) }
