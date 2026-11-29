@@ -192,6 +192,41 @@ import Testing
         #expect(missing.hasPrefix("I couldn’t find a meeting in the “Clients” folder that matches.") && noMatch.requests.count == 1)
     }
 
+    /// This meeting: only the open meeting is read, in one request, though other meetings have what's
+    /// asked about and the model would reach for them. It's what a conversation starts on beside a
+    /// meeting, and it widens to All meetings once none is open.
+    @Test func thisMeetingScope() async throws {
+        let meetings = TestMeetings()
+        defer { meetings.remove() }
+        let sync = "Team/2026-11-09 1000 Weekly sync", earlier = "Team/2026-11-02 1000 Weekly sync"
+        try meetings.write(sync, .transcript, "**[12:34] Jane Doe:** I will book the café for the offsite.\n",
+                           meta: #"{"title":"Weekly sync","startedAt":"2026-11-09T10:00:00.000Z","participants":["John Doe","Jane Doe"]}"#)
+        try meetings.write(earlier, .transcript, "**[03:10] Jane Doe:** The offsite budget is five thousand.\n",
+                           meta: #"{"title":"Weekly sync","startedAt":"2026-11-02T10:00:00.000Z","participants":["John Doe","Jane Doe"]}"#)
+        let lib = Meetings(root: meetings.root)
+        #expect(AskScope.thisMeeting.narrowed(lib.tree().allMeetings).isEmpty && AskScope.thisMeeting.label == "This meeting")
+
+        let server = try await StandIn.model {
+            $0.json["response_format"] != nil ? #"{"beyond":true,"search":["offsite budget"]}"# : "Jane Doe is booking it [M1 12:34]."
+        }
+        var config = server.config
+        config.outputDir = meetings.root.path
+        let answer = try await OatcakeCore.ask(config, meeting: sync, question: "What was the offsite budget?", meetings: lib, scope: .thisMeeting)
+        #expect(answer == "Jane Doe is booking it [12:34](Team/2026-11-09%201000%20Weekly%20sync#12:34).")
+        let read = try #require(server.requests.last).messages.user
+        #expect(server.requests.count == 1 && read.hasPrefix("[M1] Weekly sync") && read.contains("I will book the café"))
+        #expect(!read.contains("[M2]") && !read.contains("five thousand"))
+
+        // From Home there's nothing it could read, and the model isn't asked.
+        let fromHome = try await OatcakeCore.ask(config, meeting: nil, question: "What was the offsite budget?", meetings: lib, scope: .thisMeeting)
+        #expect(fromHome.hasPrefix("There’s no meeting open to ask about.") && server.requests.count == 1)
+
+        // Where a conversation starts, and what each choice becomes away from a meeting.
+        #expect(AskScope.starting(meetingOpen: true) == .thisMeeting && AskScope.starting(meetingOpen: false) == .everything)
+        #expect(AskScope.thisMeeting.withoutOpenMeeting == .everything && AskScope.everything.withoutOpenMeeting == .everything)
+        #expect(AskScope.folder("Team").withoutOpenMeeting == .folder("Team") && AskScope.person("Jane Doe").withoutOpenMeeting == .person("Jane Doe"))
+    }
+
     /// The people Ask's pop-up offers: those in the most meetings first, then A–Z, without you. A
     /// name twice in a meeting counts once, whatever its capitals. For one meeting, its participants.
     @Test func peopleToAskAbout() {

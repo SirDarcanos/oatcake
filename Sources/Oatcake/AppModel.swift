@@ -100,8 +100,11 @@ final class AppModel {
     var meetingRequest: MeetingRequest?
     /// What the open meeting last said it can do, for the menus outside it. See `meetingInView`.
     var meetingShowing: OpenMeeting?
-    /// Bumped by Edit › Ask About Your Meetings: the Ask field takes the keyboard.
-    var askRequest = 0
+    /// The window is too narrow for the sidebar, the meeting list, a meeting and Ask's column at once
+    /// (ContentView): while Ask is open beside a meeting, the list folds away to make room.
+    var askCrowdsList = false {
+        didSet { listMayHaveChanged(was: listShown(selection, askOpen: ask.open, crowded: oldValue)) }
+    }
     /// Rename… for a meeting, from any of its menus: the window asks for the new title.
     var renaming: TreeNode?
     /// Search (⌥⌘F, or its button over the meeting list) is open over the window.
@@ -114,11 +117,21 @@ final class AppModel {
     /// The sidebar chose a screen with the other number of columns: the window's split view, and the
     /// sidebar in it, are made again, and the new sidebar takes the keyboard the old one had.
     @ObservationIgnored var sidebarKeepsKeyboard = false
+    /// Where you are in the meeting that's open, kept by its view as you read. Not watched: it changes
+    /// with every scroll.
+    @ObservationIgnored var meetingPlace: MeetingPlace?
+    /// That place as it was when the meeting list last folded away for Ask, or came back, for the
+    /// meeting's view made again for it to go back to (listMayHaveChanged). Only for that: choosing
+    /// anything (another meeting, a link to a moment) forgets it, and the new view lets go of it.
+    @ObservationIgnored var foldedPlace: MeetingPlace?
     var selection: Selection? {
         didSet {
+            if selection != oldValue { foldedPlace = nil }
             // The window's split view is about to be made again with the other number of columns: what
             // the one before saved mustn't be what the new one opens on (see ContentView).
-            if Self.listShown(oldValue) != listShown { forgetSavedColumns() }
+            if listShown(oldValue, askOpen: ask.open, crowded: askCrowdsList) != listShown { forgetSavedColumns() }
+            // This meeting has nothing to read away from a meeting, and the menu doesn't offer it there.
+            if openMeetingPath == nil, ask.scope != ask.scope.withoutOpenMeeting { ask.scope = ask.scope.withoutOpenMeeting }
             // Kept for the next launch: Home, To-dos, People or a meeting. The other screens don't last,
             // and a person's page gives way to Home.
             let screen: String?
@@ -138,14 +151,53 @@ final class AppModel {
             }
         }
     }
-    /// A folder or All meetings chosen, or a meeting open: the meeting list is beside it.
-    var listShown: Bool { Self.listShown(selection) }
+    /// A folder or All meetings chosen, or a meeting open: the meeting list is beside it, unless Ask
+    /// is open beside the meeting in a window without room for the list as well.
+    var listShown: Bool { listShown(selection, askOpen: ask.open, crowded: askCrowdsList) }
 
-    private static func listShown(_ selection: Selection?) -> Bool {
+    private func listShown(_ selection: Selection?, askOpen: Bool, crowded: Bool) -> Bool {
         switch selection {
-        case .folder, .meeting: true
+        case .folder: true
+        case .meeting: !(askOpen && crowded)
         default: false
         }
+    }
+
+    /**
+     * The meeting list folds away for Ask's column, or comes back, with the same meeting open. The
+     * window's split view is made again for it, and the meeting's view with it: what the split view
+     * before saved mustn't be what the new one opens on (see ContentView), and the meeting mustn't
+     * jump again to where a link once took it, off the tab you've gone to since. The new view goes
+     * back to where you were instead, with the recording still playing (foldedPlace).
+     */
+    private func listMayHaveChanged(was: Bool) {
+        guard was != listShown else { return }
+        forgetSavedColumns()
+        if case .meeting(let path, _?) = selection { selection = .meeting(path) }
+        // After the line above, which forgets any place left before.
+        if let place = meetingPlace, place.path == openMeetingPath { foldedPlace = place }
+    }
+
+    /// The meeting that's open, if one is.
+    var openMeetingPath: String? {
+        if case .meeting(let path, _) = selection { path } else { nil }
+    }
+
+    /// Ask's column can show here: on Home once a meeting is saved, or beside a meeting.
+    var canAsk: Bool {
+        switch selection {
+        case .home, nil: !(library.tree?.allMeetings.isEmpty ?? true)
+        case .meeting(let path, _): library.tree?.find(path)?.kind == .meeting
+        default: false
+        }
+    }
+
+    /// Ask's column is showing in the window.
+    var askShown: Bool { ask.open && canAsk }
+
+    /// The Ask button, and Edit › Ask About Your Meetings (⌘L): Ask's column opens, or closes.
+    func toggleAsk() {
+        if askShown { ask.open = false } else { ask.show(meetingOpen: openMeetingPath != nil) }
     }
 
     /// The folder the middle column lists.
@@ -226,6 +278,10 @@ final class AppModel {
         library.whenTrashed = { [unowned self] paths in
             self.jobs.tidySavedRecordings()
             self.edits.discard(paths)
+        }
+        // Ask opening or closing beside a meeting can fold the meeting list away or bring it back.
+        ask.openChanged = { [unowned self] was in
+            self.listMayHaveChanged(was: self.listShown(self.selection, askOpen: was, crowded: self.askCrowdsList))
         }
         calendar.changed = { [unowned self] in self.recording.updateMenuBar() }
         calendar.recordingEvent = { [unowned self] in self.recording.live?.eventId }

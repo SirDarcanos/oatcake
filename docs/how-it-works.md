@@ -67,7 +67,13 @@ done at the right. What doesn't fit goes in the toolbar's » menu. The window ca
 720 points, about half a laptop's screen. **View › Hide Sidebar** (⌃⌘S), or the button beside the
 window's buttons, hides the sidebar. With the meeting list showing in a window too narrow for the
 sidebar as well, the sidebar makes way, as in Mail, and comes back when the window is wider; show
-it to have it anyway.
+it to have it anyway. [Ask](#5-ask) opens as a column down the right of the window, the window's
+full height, with its own part of the toolbar. Beside a meeting in a window too narrow for the
+sidebar, the meeting list, the meeting and Ask (about 1,400 points with the columns at their
+usual widths), the meeting list folds away while Ask is open and comes back when it closes,
+leaving the meeting where you were reading, with Find and a playing recording as they were; in
+one too narrow even for the sidebar, Ask and the meeting (or Home) beside it, the sidebar makes
+way too.
 
 The sidebar has a recording in progress, Home, To-dos, People, Upcoming, Who's who, folders, and any
 meetings at the top level. A one-off call with no folder of its own is saved at the top level;
@@ -653,35 +659,44 @@ who's who has **Check who's who…** instead.
 
 ## 5. Ask
 
-Use **Ask about your meetings…** at the bottom of Home to search across saved meetings without opening
-one first ("when did Jane Doe first raise the launch date?"). On a meeting page, Ask starts with
-that call, so you can ask "what did we decide about hiring?" without naming the meeting. The model
+Choose **Ask** at the right of the toolbar, on Home or a meeting, or press ⌘L: Ask opens in a column
+down the right of the window, with the keyboard in its field at the bottom, and the page stays in
+view beside it. From Home, ask across saved meetings without opening one first ("when did Jane Doe
+first raise the launch date?"). Beside a meeting, Ask starts with that call alone, so you can ask
+"what did we decide about hiring?" without naming the meeting. The model
 gets the open call’s summary, to-dos, notes and transcript (or the closest parts of a long transcript).
 If the question reaches beyond the open call, Oatcake also searches other meetings and favours ones
 in the same folder. From Home it searches the whole library without favouring a folder. Search results
 include summaries, to-dos and matching transcript lines. The model never opens a file or runs
 anything itself. Answers link to the meetings they
-draw on, and a time in an answer opens the transcript at that moment. An answer is one piece of
+draw on, and a time in an answer opens the transcript at that moment, on another meeting if that's
+where it is. The line it goes to is marked with a tint, and the time's chip in the answer is filled
+in, until you click another or start a new chat. An answer is one piece of
 text: select any stretch of it, or all of it, and copy. Web links in an answer are shown as text,
 not made clickable. Follow-ups continue the same conversation as you move between Home and meetings.
-Choose **New chat** to start over. **Stop** ends an answer early, and Esc or **Hide** puts the
-chat away. The first question about a call takes longest, while the model reads it; follow-ups
-about the same call are quicker.
+Choose **New chat** to start over. **Stop** ends an answer early. The toggle at the top right of
+the column, ⌘L or Escape closes it; the conversation is still there when you open it again. It
+shows on Home and beside a meeting; drag its edge to make it wider or narrower, and it keeps that
+width. The first question about a call takes longest, while the model reads it; follow-ups about
+the same call are quicker.
 
-**What Ask looks through.** The pop-up beside the Ask field says which other meetings a question
-may draw on: **All meetings** to start with, one folder (**Folder: Clients**) or one person
-(**Person: Jane Doe**). A folder takes in the folders inside it. A person's meetings are the ones
-that list them as a participant, whatever the capitals. The meeting you have open is read first
-whichever you choose; from Home, only the folder's or the person's meetings are searched. The
-folder offered is the open meeting's, or from Home the one the meeting list last showed. The
-people offered are the others in the open meeting, or from Home the twelve people in the most
-meetings. The choice lasts for the conversation, as you move between meetings, and **New chat**
-puts it back to **All meetings**. If nothing is saved in the folder or with the person, a
-question from Home is told so without the model being asked; one about an open meeting is
-answered from that meeting alone.
+**What Ask looks through.** The menu under Ask's title says which meetings a question may draw
+on: **This meeting** (only the meeting you have open), one folder (**Folder: Clients**), **All
+meetings** or one person (**Person: Jane Doe**). A conversation starts on **This meeting** beside
+a meeting and on **All meetings** from Home, and **New chat** starts again the same way. A folder
+takes in the folders inside it. A person's meetings are the ones that list them as a participant,
+whatever the capitals. The meeting you have open is read first whichever you choose; from Home,
+only the folder's or the person's meetings are searched. The folder offered is the open meeting's,
+or from Home the one the meeting list last showed. The people offered are the others in the open
+meeting, or from Home the twelve people in the most meetings. The choice lasts for the
+conversation, as you move between meetings; going to Home with **This meeting** chosen changes it
+to **All meetings**, as there's no meeting open to read. If nothing is saved in the folder or with
+the person, a question from Home is told so without the model being asked; one about an open
+meeting is answered from that meeting alone.
 
 **Saved questions.** A question you ask often can be kept under a name in
 [Settings › Summaries](settings.md#summaries). Pick one from the bookmark button on the Ask field
-at any time, from **Edit › Ask a Saved Question**, or from a new chat, where yours are listed by
-name above Oatcake's own suggestions. Picking one asks it straight away, about the meeting that's
-open or from Home. **Edit Saved Questions…** in the bookmark's menu opens Settings on them.
+at any time, from **Edit › Ask a Saved Question** (which opens Ask's column to show the answer), or
+from a new chat, where yours are listed by name above Oatcake's own suggestions. Picking one asks
+it straight away, about the meeting that's open or from Home. **Edit Saved Questions…** in the
+bookmark's menu opens Settings on them.
