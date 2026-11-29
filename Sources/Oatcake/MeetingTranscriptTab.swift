@@ -58,8 +58,17 @@ extension MeetingView {
         recordingAudio != nil && chapter.at < playback.duration
     }
 
+    /// The line a time in an answer was clicked for, marked while Ask is open (where its chip, filled
+    /// in, says which). The same line a jump to that time goes to.
+    private func cited(_ rows: [Row]) -> Int? {
+        guard let cited = model.ask.activeCitation, cited.path == path, model.askShown else { return nil }
+        let at = seconds(cited.stamp)
+        return rows.lastIndex { ($0.at ?? .infinity) <= at } ?? (rows.first?.at == nil ? nil : 0)
+    }
+
     private func paragraphs(_ rows: [Row], current: Int?) -> some View {
-        LazyVStack(alignment: .leading, spacing: 2) {
+        let citedRow = cited(rows)
+        return LazyVStack(alignment: .leading, spacing: 2) {
             ForEach(Array(rows.enumerated()), id: \.offset) { i, row in
                 // A long turn is several paragraphs: the ones after the first show only their time.
                 let continued = i > 0 && row.speaker != nil && rows[i - 1].speaker == row.speaker
@@ -81,7 +90,9 @@ extension MeetingView {
                 .padding(.horizontal, 10)
                 .padding(.vertical, continued ? 3 : 7)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(RoundedRectangle(cornerRadius: 8).fill(i == flash || i == current ? Color.orange.opacity(0.16) : .clear))
+                // Find's line first; then the cited one, which the jump to it would otherwise flash in orange.
+                .background(RoundedRectangle(cornerRadius: 8).fill(i == current ? Color.orange.opacity(0.16)
+                    : i == citedRow ? Color.accentColor.opacity(0.14) : i == flash ? Color.orange.opacity(0.16) : .clear))
                 .id(i)
             }
             if rows.isEmpty { Text("This meeting has no transcript.").foregroundStyle(.secondary) }

@@ -3,8 +3,9 @@
 // every question is answered from the words that were said. The model is first asked whether the
 // question reaches beyond that meeting. If it does, or if asked from Home, Oatcake searches for
 // the names and topics the model gives and adds what it finds: summaries, to-dos and the transcript
-// lines that match. The other meetings can be narrowed to one folder's or one person's (AskScope).
-// The model never opens a file or runs anything: it only sees the text it's handed.
+// lines that match. The other meetings can be narrowed to one folder's or one person's, or left out
+// so only the open meeting is read (AskScope). The model never opens a file or runs anything: it
+// only sees the text it's handed.
 
 import Foundation
 
@@ -26,6 +27,20 @@ public enum AskScope: Equatable, Hashable, Sendable {
     case folder(String)
     /// The meetings one person took part in, going by the participants each meeting.json lists.
     case person(String)
+    /// None of the others: only the meeting that's open is read.
+    case thisMeeting
+
+    /// What a conversation starts on: the open meeting alone, as that's what a question asked
+    /// beside it is most often about, or every meeting when none is open.
+    public static func starting(meetingOpen: Bool) -> AskScope {
+        meetingOpen ? .thisMeeting : .everything
+    }
+
+    /// What it becomes with no meeting open. This meeting would have nothing to read, so it widens
+    /// to every meeting; the others don't depend on a meeting being open.
+    public var withoutOpenMeeting: AskScope {
+        self == .thisMeeting ? .everything : self
+    }
 
     /// What Ask's pop-up calls it.
     public var label: String {
@@ -33,12 +48,14 @@ public enum AskScope: Equatable, Hashable, Sendable {
         case .everything: "All meetings"
         case .folder(let path): "Folder: \(folderName(path))"
         case .person(let name): "Person: \(name.trimmed)"
+        case .thisMeeting: "This meeting"
         }
     }
 
     /// Those of `meetings` it takes in.
     func narrowed(_ meetings: [TreeNode]) -> [TreeNode] {
         switch self {
+        case .thisMeeting: return []
         case .everything: return meetings
         // "" is the Meetings folder itself.
         case .folder(let path): return path.isEmpty ? meetings : meetings.filter { $0.path.hasPrefix(path + "/") }
@@ -55,12 +72,14 @@ public enum AskScope: Equatable, Hashable, Sendable {
         case .everything: "There are no saved meetings to search yet."
         case .folder(let path): "There are no saved meetings in the “\(folderName(path))” folder. Choose All meetings to look through everything."
         case .person(let name): "There are no saved meetings that \(name.trimmed) took part in. Choose All meetings to look through everything."
+        case .thisMeeting: thisMeetingClosed
         }
     }
 
     /// Said in place of an answer, from Home, when none of its meetings has the words searched for.
     var nothingFound: String {
         switch self {
+        case .thisMeeting: thisMeetingClosed
         case .everything: "I couldn’t find a saved meeting that matches. Try adding a name, meeting title or topic."
         case .folder(let path):
             "I couldn’t find a meeting in the “\(folderName(path))” folder that matches. Try adding a name, meeting title or topic, or choose All meetings to look through everything."
@@ -71,6 +90,10 @@ public enum AskScope: Equatable, Hashable, Sendable {
 }
 
 private func folderName(_ path: String) -> String { (path as NSString).lastPathComponent }
+
+/// This meeting chosen with none open. The app widens it to All meetings when you leave a meeting
+/// (withoutOpenMeeting), so this is only said if a question gets past that.
+private let thisMeetingClosed = "There’s no meeting open to ask about. Open one, or choose All meetings to look through everything."
 
 
 /**
@@ -126,8 +149,8 @@ private let otherMeetingsCount = 5
 
 /**
  * Answers from the open meeting and, when needed, other meetings. Without an open meeting, searches
- * the library. `scope` narrows the other meetings to one folder's or one person's: the open meeting
- * is read all the same. `history` is what has been asked and answered so far. `meetings` is the
+ * the library. `scope` narrows the other meetings to one folder's or one person's, or to none: the
+ * open meeting is read all the same. `history` is what has been asked and answered so far. `meetings` is the
  * app's own, so what it keeps for search is there for each question. The Markdown answer links to
  * the meetings it cites (see citationLinks).
  */

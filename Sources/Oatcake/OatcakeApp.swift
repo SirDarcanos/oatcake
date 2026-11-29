@@ -156,10 +156,11 @@ private struct FindItems: View {
         Button("Find Previous") { model.request(.findPrevious) }.keyboardShortcut("g", modifiers: [.command, .shift])
             .disabled(!(open?.canFindNext ?? false))
         Button("Search Meetings") { model.searchMeetings() }.keyboardShortcut("f", modifiers: [.command, .option])
-        // Ask's field is on Home and under a meeting, once there's a meeting to ask about.
+        // Ask's column opens on Home and beside a meeting, once there's a meeting to ask about. The
+        // item closes it too, and says so.
         let asking = model.selection == .home || open != nil
         let nothingToAsk = !asking || (model.library.tree?.allMeetings.isEmpty ?? true)
-        Button("Ask About Your Meetings") { model.showWindow(); model.askRequest += 1 }.keyboardShortcut("l")
+        Button(model.askShown ? "Hide Ask" : "Ask About Your Meetings") { model.showWindow(); model.toggleAsk() }.keyboardShortcut("l")
             .disabled(nothingToAsk)
         // The same questions as the menu on Ask's field (Settings › Summaries).
         let saved = model.config.askQuestionChoices
@@ -391,11 +392,29 @@ struct ContentView: View {
     @ViewState private var keepTitle = false
     /// The sidebar is showing, in either layout: hidden in one, it stays hidden in the other.
     @AppStorage("sidebarShown") private var sidebarShown = true
-    /// The window is too narrow for the sidebar, the meeting list and a meeting that can be read.
-    @ViewState private var tooNarrow = false
-    /// The three-column layout's sidebar is out of the way for lack of room, as in Mail: it comes back
-    /// when there's room again (unless it was hidden on purpose), or when it's shown on purpose.
+    /// What the window's width has room for beside the sidebar.
+    @ViewState private var room = Room()
+    /// The sidebar is out of the way for lack of room, as in Mail: it comes back when there's room
+    /// again (unless it was hidden on purpose), or when it's shown on purpose.
     @ViewState private var squeezed = false
+
+    /// Measured against the window's whole width, Ask's column or not: whether Ask is open doesn't
+    /// change the window's width, so it couldn't be what tells this to look again.
+    private struct Room: Equatable {
+        /// The meeting list and a meeting that can be read.
+        var list = true
+        /// Those and Ask's column: four columns with the sidebar.
+        var listAndAsk = true
+        /// A meeting (or Home) that can be read, and Ask's column.
+        var ask = true
+    }
+
+    /// The window is too narrow for the sidebar beside the columns it has now. Without the meeting
+    /// list or Ask's column, the sidebar stays: the window is no narrower than it and a screen.
+    private var tooNarrow: Bool {
+        if model.listShown { return !room.list }
+        return model.askShown && !room.ask
+    }
 
     var body: some View {
         @Bindable var model = model
@@ -412,14 +431,20 @@ struct ContentView: View {
         // (forgetSavedColumns) and each column starts at the width KeepsWidth kept.
         let sidebarWidth = KeepsWidth(key: "sidebarWidth", range: 200...520, ideal: 260)
         let listWidth = KeepsWidth(key: "meetingListWidth", range: 220...560, ideal: 300)
+        // At their narrowest, Ask and a meeting fit the narrowest window (720) once the sidebar has made way.
+        let askWidth = KeepsWidth(key: "askWidth", range: 230...480, ideal: 320, inspector: true)
         // A meeting's column goes no narrower than its summary's text does, inside margins of 40 a
         // side. The sidebar makes way a few points before that (the dividers have a width too): a
         // split view that doesn't fit is laid out as wide as its columns, cut off at both edges, and
         // being no narrower than them would never be found too narrow.
-        let needed = sidebarWidth.start + listWidth.start + SelectableMarkdown.narrowest + 84
+        let page = SelectableMarkdown.narrowest + 84
+        let needed = sidebarWidth.start + listWidth.start + page
+        // Ask's column and its divider.
+        let ask = askWidth.start + 1
+        let neededBesideAsk = sidebarWidth.start + page + ask
         Group {
             if model.listShown {
-                NavigationSplitView(columnVisibility: sidebar(hiddenAs: .doubleColumn, squeezable: true)) {
+                NavigationSplitView(columnVisibility: sidebar(hiddenAs: .doubleColumn)) {
                     SidebarView().modifier(sidebarWidth)
                 } content: {
                     MeetingListView().modifier(listWidth)
@@ -434,8 +459,29 @@ struct ContentView: View {
                 }
             }
         }
-        .onGeometryChange(for: Bool.self) { $0.size.width < needed } action: { tooNarrow = $0; squeezed = $0 }
+        // Ask's column, on the split view rather than in its detail column: Apple's inspector is the
+        // window's full height there, with a section of the toolbar of its own over it for Ask's
+        // title and buttons. (Inside a navigation structure it sits under the toolbar instead.) The
+        // group hands it to whichever split view is showing.
+        .inspector(isPresented: Binding(get: { model.askShown }, set: { shown in
+            if shown {
+                model.ask.show(meetingOpen: model.openMeetingPath != nil)
+            } else if model.askShown {
+                model.ask.open = false
+            }
+        })) {
+            AskInspector().modifier(askWidth)
+        }
+        .onGeometryChange(for: Room.self) { geometry in
+            let width = geometry.size.width
+            return Room(list: width >= needed, listAndAsk: width >= needed + ask, ask: width >= neededBesideAsk)
+        } action: { now in
+            room = now
+            if model.askCrowdsList == now.listAndAsk { model.askCrowdsList = !now.listAndAsk }
+            squeezed = tooNarrow
+        }
         .onChange(of: model.listShown) { squeezed = tooNarrow }
+        .onChange(of: model.askShown) { squeezed = tooNarrow }
         // Search is modal: while it's open, the window behind it can't be worked through accessibility either.
         .accessibilityHidden(model.searching)
         .overlay { if model.searching { SearchOverlay() } }
@@ -473,12 +519,12 @@ struct ContentView: View {
     }
 
     /// The sidebar shown or hidden. The two layouts name a hidden sidebar differently: with the list,
-    /// the two columns left are the list and the meeting; without it, only the screen is left.
-    /// `squeezable`: the three-column layout, whose sidebar makes way when the window is too narrow.
-    private func sidebar(hiddenAs hidden: NavigationSplitViewVisibility, squeezable: Bool = false) -> Binding<NavigationSplitViewVisibility> {
+    /// the two columns left are the list and the meeting; without it, only the screen is left. In
+    /// either, it makes way when the window is too narrow for the columns beside it (tooNarrow).
+    private func sidebar(hiddenAs hidden: NavigationSplitViewVisibility) -> Binding<NavigationSplitViewVisibility> {
         // Read when asked, not when the binding was made: an older binding is still answered after
         // the sidebar has made way, and would take that for the person hiding it.
-        let shown = { sidebarShown && !(squeezable && squeezed) }
+        let shown = { sidebarShown && !squeezed }
         return Binding(get: { shown() ? .all : hidden }, set: { visibility in
             let showing = visibility != hidden && visibility != .detailOnly
             // The split view hands back what it was given; only a change is the person's own.
@@ -509,6 +555,9 @@ private struct KeepsWidth: ViewModifier {
     let key: String
     let range: ClosedRange<CGFloat>
     let ideal: CGFloat
+    /// Ask's column, an inspector rather than one of the split view's own. Its width is kept here as
+    /// theirs is, so it's the same in either split view whatever the system saves of it.
+    var inspector = false
     /// The window's split view last resized its columns by moving a divider.
     @ViewState private var dividerMoved = false
 
@@ -518,8 +567,8 @@ private struct KeepsWidth: ViewModifier {
         return range.contains(saved) ? saved : ideal
     }
 
-    func body(content: Content) -> some View {
-        content
+    @ViewBuilder func body(content: Content) -> some View {
+        let kept = content
             // A divider dragged moves it; a window resized doesn't. The split view moves its dividers
             // itself too, as it lays out its columns (seen in a test), so a width is kept only while
             // the mouse is being dragged as well.
@@ -531,7 +580,11 @@ private struct KeepsWidth: ViewModifier {
                 guard dividerMoved, NSApp.currentEvent?.type == .leftMouseDragged, range.contains(width) else { return }
                 UserDefaults.standard.set(Double(width), forKey: key)
             }
-            .navigationSplitViewColumnWidth(min: range.lowerBound, ideal: start, max: range.upperBound)
+        if inspector {
+            kept.inspectorColumnWidth(min: range.lowerBound, ideal: start, max: range.upperBound)
+        } else {
+            kept.navigationSplitViewColumnWidth(min: range.lowerBound, ideal: start, max: range.upperBound)
+        }
     }
 }
 
@@ -540,8 +593,6 @@ private struct KeepsWidth: ViewModifier {
 struct DetailView: View {
     @Environment(AppModel.self) private var model
 
-    private var hasMeetings: Bool { !(model.library.tree?.allMeetings.isEmpty ?? true) }
-
     var body: some View {
         Group {
             switch model.selection {
@@ -549,18 +600,28 @@ struct DetailView: View {
             case .home, nil:
                 HomeView()
                     .navigationTitle("Home")
-                    // Nothing to ask about until something is saved.
-                    .safeAreaPadding(.bottom, hasMeetings ? 58 : 0)
-                    .overlay(alignment: .bottom) { if hasMeetings { AskBar(path: nil).accessibilitySortPriority(-1) } }
-                    // Read after the page, as it's laid out below it.
-                    .accessibilityElement(children: .contain)
+                    // At the toolbar's trailing end, once there's something saved to ask about; a
+                    // meeting's own toolbar has its own. Not while Ask is open: its toggle closes it.
+                    .toolbar {
+                        if model.canAsk && !model.askShown {
+                            if #available(macOS 26, *) { ToolbarSpacer(.flexible) }
+                            ToolbarItem(placement: .automatic) { AskButton() }
+                        }
+                    }
             case .meeting(let path, let jump):
                 if let node = model.library.tree?.find(path), node.kind == .meeting {
-                    MeetingView(node: node, jump: jump)
+                    let meeting = MeetingView(node: node, jump: jump)
                         .id(path + (jump.map { $0.nonce.uuidString } ?? ""))
-                        .overlay(alignment: .bottom) { AskBar(path: path).accessibilitySortPriority(-1) }
-                        // Read after the meeting, as it's laid out below it.
-                        .accessibilityElement(children: .contain)
+                    if model.listShown {
+                        meeting
+                    } else {
+                        // The list folded away for Ask, and its folder's name with it: the meeting names
+                        // the window (the Window menu, Mission Control), but not in the toolbar, where its
+                        // tabs lead as they do beside the list.
+                        meeting
+                            .navigationTitle(meetingTitle(node))
+                            .toolbar(removing: .title)
+                    }
                 } else {
                     blank
                 }

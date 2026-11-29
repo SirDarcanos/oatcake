@@ -13,7 +13,8 @@ describes the menus.
 | ⇧⌘N | New folder | File › New Folder |
 | ⌘R | Refresh calendars | File › Refresh Calendars |
 | ⌥⌘F | Search every meeting | Edit › Search Meetings |
-| ⌘L | Ask about your meetings, on Home or in a meeting | Edit › Ask About Your Meetings |
+| ⌘L | Open Ask's column, with the keyboard in its field, on Home or in a meeting; close it again | Edit › Ask About Your Meetings (Hide Ask while it's open) |
+| Escape | Close Ask's column, wherever the keyboard is | |
 | ⌘[ and ⌘] | Back and Forward, after following a to-do's link, a citation in Ask, a search result, a link in a summary or a person's name | Go › Back, Go › Forward |
 | ⌘+, ⌘- and ⌘0 | Bigger text, smaller text and actual size | View |
 | ⌃⌘S | Hide or show the sidebar | View › Hide Sidebar |
@@ -22,9 +23,8 @@ describes the menus.
 
 The sidebar’s Record a call button shows ⌘N, and so does Record a Call… in Oatcake’s menu in the
 macOS menu bar, beside ⌘, for Settings. They work while that menu is open; neither is a
-system-wide shortcut. The Ask field shows ⌘L until it has the keyboard. Hover over a button or
-icon to see its key: Start recording, Stop, Save, Cancel, the new folder icon and the calendar
-refresh icon say it there.
+system-wide shortcut. Hover over a button or icon to see its key: Start recording, Stop, Save,
+Cancel, Ask, the new folder icon and the calendar refresh icon say it there.
 
 Go › Home, To-dos, People and All Meetings, Recording › Pause Recording (Resume Recording while paused),
 Join Call, Show Live Notes and Copy Recording Notice, and Help › Oatcake Help (these pages) have
@@ -38,7 +38,7 @@ no keys of their own.
 | ⇧⌘D | Open the Draft for Sharing setup from Summary or Draft | Meeting or **⋯** › Draft for Sharing… |
 | ⌘F | Find on the tab showing: its words are marked | Edit › Find… |
 | ⌘G and ⇧⌘G | The next and previous line with the words, on the Transcript tab | Edit › Find Next, Find Previous |
-| Escape | Close Find, or Ask's conversation, wherever the keyboard is | |
+| Escape | Close Find, wherever the keyboard is (while Ask's column is open, Escape closes that first) | |
 | Space | Play or pause the recording, when no text field has the keyboard | |
 | ⌥← and ⌥→ | Back and on 15 seconds in the recording, when no text field has the keyboard | |
 
