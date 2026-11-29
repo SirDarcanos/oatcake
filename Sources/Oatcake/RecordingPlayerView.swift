@@ -7,6 +7,9 @@ struct RecordingPlayerView: View {
     /// The meeting's chapters, marked along the slider. None in a meeting that has no chapters.
     var chapters: [Chapter] = []
     let showInFinder: () -> Void
+    /// The recording has been handed on to a view made in this one's place, which plays it from here:
+    /// going, this one leaves it playing.
+    var keepsPlaying: (RecordingPlayback) -> Bool = { _ in false }
     @ViewState private var recordingRemoved = false
 
     var body: some View {
@@ -31,7 +34,7 @@ struct RecordingPlayerView: View {
                 playback.refreshPosition()
             }
         }
-        .onDisappear { playback.stop() }
+        .onDisappear { if !keepsPlaying(playback) { playback.stop() } }
         .task(id: url) { if let url { await answerKeys(url) } }
     }
 
