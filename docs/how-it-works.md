@@ -142,6 +142,11 @@ sidebar's **Record a call** button is beside it, or **Return to the call** durin
 also shows up to five open items, earliest due first, with their assignees and due dates. Add or
 tick off to-dos on Home, or choose **View all to-dos** to manage the full list.
 
+Until there's a meeting (none recorded, imported or waiting under Who's who), Home starts with a
+welcome in their place: your name, which labels your side of every transcript (Oatcake starts
+with the name on your Mac's account), **Connect calendar**, and **Record a call** or **Import a
+recording…**. It goes once the first meeting is there.
+
 ⌘N opens **Record a call**, and ⌥⌘F (or the search button over the meeting list) opens search over
 the window. It finds meetings by their title, folder, summary, to-dos, notes and transcript as you
 type, newest first, with the words marked; one found by its text shows the line with them. It says
