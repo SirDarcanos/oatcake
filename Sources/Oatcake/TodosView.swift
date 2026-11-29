@@ -96,15 +96,18 @@ struct TodosView: View {
     /// Home's: your open to-dos, the three due soonest, with how many you have. They're all yours, so
     /// no row names its owner.
     @ViewBuilder private func preview(_ items: [TodoItem], today: Date, myName: String) -> some View {
-        // Yours as your own page has them, which is what the To-dos page lists under Mine.
-        let mine = items.filter { owns(myName, todoOwnedBy: $0.todo.owner, myName: myName) }
+        // Yours as your own page has them, which is what the To-dos page lists under Mine. With no
+        // name in Settings there's no telling whose a to-do is: everyone's are listed, each with
+        // its owner, rather than none (one added here would otherwise never show).
+        let nameless = myName.trimmed.isEmpty
+        let mine = nameless ? items : items.filter { owns(myName, todoOwnedBy: $0.todo.owner, myName: myName) }
         let open = mine.filter { !$0.todo.done }.count
         let list = mine.filter { !$0.todo.done || justTicked.contains($0.id) }.sorted(by: dueFirst).prefix(3)
         VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .firstTextBaseline) {
                 // With its count, as the To-dos page's groups have theirs, read as one heading.
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    Text("Your to-dos").font(.title2.bold())
+                    Text(nameless ? "To-dos" : "Your to-dos").font(.title2.bold())
                     if open > 0 {
                         Text("\(open)").font(.title2).foregroundStyle(.secondary).monospacedDigit()
                             .accessibilityLabel("\(open) to-do\(open == 1 ? "" : "s")")
@@ -116,11 +119,11 @@ struct TodosView: View {
             }
             .padding(.bottom, 6)
             if list.isEmpty {
-                Text("No open to-dos of yours.").foregroundStyle(.secondary).padding(.vertical, 10)
+                Text(nameless ? "No open to-dos." : "No open to-dos of yours.").foregroundStyle(.secondary).padding(.vertical, 10)
                 Divider()
             }
             ForEach(list) { item in
-                row(item, today: today, myName: myName, showOwner: false).padding(.vertical, 3)
+                row(item, today: today, myName: myName, showOwner: nameless).padding(.vertical, 3)
                 Divider()
             }
             addField.padding(.vertical, 10)
