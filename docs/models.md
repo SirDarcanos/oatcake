@@ -17,6 +17,39 @@ speaker separation on a known meeting.
 | Parakeet Ultra (post-trained v3) | 25 European languages | CC-BY-4.0 |
 | SenseVoiceSmall (Alibaba's FunAudioLLM) | Chinese, Cantonese, Japanese, Korean and English | [FunASR Model License 1.1](https://github.com/modelscope/FunASR/blob/main/MODEL_LICENSE): use, change and share with credit; "for reference and learning purposes only", and later versions apply automatically |
 | pyannote community-1 (segmentation and its WeSpeaker-based embedding) | speaker turns and voice fingerprints | CC-BY-4.0 |
+| Parakeet TDT-CTC 110M (NVIDIA; its CTC half) | listening for your jargon, with the Parakeet models and Bark; about 100 MB, fetched only once there's jargon listed | CC-BY-4.0 |
+
+### Jargon in the transcript
+
+The terms in Settings › Summaries › Jargon are put right in the transcript by FluidAudio's
+vocabulary boosting: where a word the speech model wrote is close in spelling to a term, the
+110M model scores the term and the written words against that moment of audio, and the term is
+written when it scores better. A stretch of speech with no word near a term isn't given to the
+second model at all. Nothing like it exists for SenseVoice, which doesn't say when each word was
+said.
+
+- **Measured** in November 2026 before it was built (#203): 18 terms (products and invented
+  surnames), each in four made-up sentences read by three of six macOS voices, 216 in all, with
+  Parakeet English. Terms written as listed: 118 without help, 207 with it; with the audio
+  degraded (telephone band, noise 15 dB down), 93 and 176. In 120 ordinary meeting sentences it
+  changed nothing in clean audio and two in degraded. Correcting the text afterwards by spelling
+  alone, the other way considered, got 167 and 140 at its cautious setting.
+- **What it gets wrong.** A term that sounds like an everyday word replaces it: in sentences
+  written to contain such words, about a third of 105 were changed ("automatic" to "Automattic",
+  "hallway" to an invented surname, "oat cake" the food to "Oatcake"). No setting separates
+  them: the one that leaves "automatic" alone also leaves "Automattic" misheard.
+- **Capitals.** A term the speech model spelled right but without its capital ("oatcake") stays
+  as it was written: only words that differ from a term are listened to again.
+- **Its limits.** Synthetic speech, cleaner than a call, and English only: jargon in a call in
+  another language with the multilingual model is untested, and the 110M model is English.
+- **One of FluidAudio's defaults is turned off.** With ten terms or fewer it adds a "spotter
+  rescue" pass that puts a term where nothing like it was written; that changed 56 of the 120
+  ordinary sentences ("The server was slow yesterday afternoon" became "The Gravatar Halloway
+  afternoon", Halloway being one of the invented surnames).
+  `SpeechModels.loadJargon` never runs it, at no cost in terms found.
+- **Cost.** About 0.1 seconds for each minute of audio on an M5 Max where every other sentence
+  holds a term (0.25 if every stretch were given to the second model, which gives the same
+  text), less on a call where few do, and 11–15 MB of memory. Slower Macs weren't measured.
 
 ## Language model
 

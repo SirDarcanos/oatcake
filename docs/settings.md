@@ -209,7 +209,19 @@ without the switch.
 
 - **Jargon:** names, products and acronyms, separated by commas. The model is told to spell them
   as written, in summaries, to-dos, drafts, name suggestions, briefs and Ask's answers.
-  Transcripts keep what the speech model heard.
+  Transcripts made from now on spell them that way too, the live one included, with any of the
+  Parakeet models or Bark: where the speech model wrote something that looks like a term
+  ("Gravitor", "a kismet"), a second, small model listens to that moment again and the term is
+  written if it fits the sound better. That model is about 100 MB, downloaded the first time
+  there's jargon to listen for. Three things to know:
+  - A term that sounds like an everyday word takes that word's place: with "Automattic" listed,
+    someone saying "automatic" is written "Automattic". Take a term off the list if it does more
+    harm than good.
+  - Terms shorter than three letters are left to the language model, and SenseVoice's transcripts
+    keep what it heard.
+  - Meetings already saved aren't changed.
+
+  [Jargon in the transcript](models.md#jargon-in-the-transcript) has how it was measured.
 - **Summary:** what the model is told to write once it has read the transcript. Change the
   headings, the level of detail or the language to suit you. To-dos are collected separately and
   aren't affected. Whatever these say, each point is asked for with

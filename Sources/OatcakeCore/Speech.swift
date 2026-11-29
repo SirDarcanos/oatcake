@@ -1,5 +1,6 @@
 // The speech models: FluidAudio's Core ML builds of Silero (finds speech), Parakeet, Bark or
-// SenseVoice (speech to text), and pyannote + WeSpeaker (who spoke when, and voice fingerprints).
+// SenseVoice (speech to text), a small second Parakeet that listens for your jargon, and pyannote +
+// WeSpeaker (who spoke when, and voice fingerprints).
 // They run on the Mac, mostly on the Neural Engine, and download from Hugging Face on first use:
 // nothing else goes over the network.
 
@@ -50,9 +51,11 @@ public enum SpeechModels {
     /// SenseVoice's files, in Oatcake's models folder rather than FluidAudio's own.
     static let senseVoiceDirectory = root.appendingPathComponent(Repo.senseVoiceSmall.folderName, isDirectory: true)
     static let diarizerDirectory = root.appendingPathComponent("speaker-diarization-coreml", isDirectory: true)
+    /// The model that listens for jargon (about 100 MB), fetched the first time there's jargon to listen for.
+    static let jargonDirectory = root.appendingPathComponent(CtcModels.defaultCacheDirectory(for: .ctc110m).lastPathComponent, isDirectory: true)
 
-    /// Whether anything still has to be downloaded for this transcription model.
-    static func needsDownload(_ key: String) -> Bool {
+    /// Whether anything still has to be downloaded for this transcription model, with this jargon.
+    static func needsDownload(_ key: String, jargon: [String] = []) -> Bool {
         let speech = switch asrChoice(key).decoder {
         case .parakeet(let version): AsrModels.modelsExist(at: asrDirectory(version), version: version)
         case .senseVoice: SenseVoiceModels.modelsExist(at: senseVoiceDirectory)
@@ -60,6 +63,24 @@ public enum SpeechModels {
         return !speech
             || !FileManager.default.exists(root.appendingPathComponent("Models/silero-vad"))
             || !FileManager.default.exists(diarizerDirectory)
+            || hearsJargon(key, jargon) && !CtcModels.modelsExist(at: jargonDirectory)
+    }
+
+    /// The jargon to listen for: each term once, however its capitals were typed. Not one of fewer
+    /// than three letters, which FluidAudio leaves alone (too like "or", "is" and the rest).
+    static func spokenJargon(_ jargon: [String]) -> [String] {
+        var seen = Set<String>()
+        return jargon.map(\.trimmed).filter { $0.count >= 3 && seen.insert($0.lowercased()).inserted }
+    }
+
+    /**
+     * Whether the transcript itself can be made to spell this jargon. Only with a Parakeet-family
+     * model: the second model checks a word against the moment it was said, and SenseVoice doesn't
+     * say when each word was.
+     */
+    static func hearsJargon(_ key: String, _ jargon: [String]) -> Bool {
+        if case .parakeet = asrChoice(key).decoder { return !spokenJargon(jargon).isEmpty }
+        return false
     }
 
     /**
@@ -73,9 +94,11 @@ public enum SpeechModels {
         "FluidInference/bark-3.0-coreml": "73b0c0da665d29ea0332e9f0d32da8e26a4cdb38",
         "FluidInference/sensevoice-small-coreml": "74bdbe74b2258f25b5400db72f6cbfbef7c74ded",
         "FluidInference/silero-vad-coreml": "b419383c55c110e2c9271fa6ee0ea83d03c70d96",
+        "FluidInference/parakeet-ctc-110m-coreml": "accdafd8cf8a2ff1cabe3c11e54416b405d409aa",
     ]
 
-    static func loadTranscriber(_ key: String) async throws -> Transcriber {
+    /// `jargon`: names and terms the transcript should spell as written (Config.jargon).
+    static func loadTranscriber(_ key: String, jargon: [String] = []) async throws -> Transcriber {
         ModelRegistry.revisionOverrides = pinnedRevisions
         let vad = try await VadManager(config: .default, modelDirectory: root)
         switch asrChoice(key).decoder {
@@ -83,7 +106,18 @@ public enum SpeechModels {
             let models = try await AsrModels.downloadAndLoad(to: asrDirectory(version), version: version)
             let asr = AsrManager(config: .default)
             try await asr.loadModels(models)
-            return Transcriber(vad: vad, decoder: .parakeet(asr))
+            guard hearsJargon(key, jargon) else { return Transcriber(vad: vad, decoder: .parakeet(asr)) }
+            // Jargon is an extra: if its model can't be fetched or opened (offline, say), the call is
+            // still transcribed, without it, and the transcriber says so. Being stopped isn't that.
+            let listener: VocabularyBoostingSession?
+            do {
+                listener = try await loadJargon(spokenJargon(jargon))
+            } catch is CancellationError {
+                throw CancellationError()
+            } catch {
+                listener = nil
+            }
+            return Transcriber(vad: vad, decoder: .parakeet(asr), jargon: listener, jargonMissed: listener == nil)
         case .senseVoice:
             // The fp16 encoder, on the Neural Engine (FluidAudio's default). Downloaded the way its
             // own loader does it, but into Oatcake's folder.
@@ -96,6 +130,23 @@ public enum SpeechModels {
             // "withitn": punctuation, and numbers written as numbers. FluidAudio's default leaves both out.
             return Transcriber(vad: vad, decoder: .senseVoice(SenseVoiceManager(models: models, textNorm: 14)))
         }
+    }
+
+    /**
+     * What listens for jargon: a second, small Parakeet (FluidAudio's vocabulary boosting) that
+     * scores how well each term fits the sound where a similar-looking word was written, and puts
+     * the term there when it fits better.
+     *
+     * FluidAudio's own thresholds, as measured on 216 made-up sentences (#203), but never its
+     * "spotter rescue" pass, which it turns on by itself for ten terms or fewer: that pass put terms
+     * where nothing like them was said (56 times in 120 ordinary sentences), and the size of most
+     * people's lists is exactly where it runs.
+     */
+    private static func loadJargon(_ terms: [String]) async throws -> VocabularyBoostingSession {
+        let models = try await CtcModels.downloadAndLoad(to: jargonDirectory, variant: .ctc110m)
+        return try await VocabularyBoostingSession(
+            vocabulary: CustomVocabularyContext(terms: terms.map { CustomVocabularyTerm(text: $0) }),
+            ctcModels: models, config: VocabularyRescorer.Config(spotterRescueEnabled: false))
     }
 
     /// `live`: for fingerprints of the live transcript's lines, a line or two at a time. A batch of one
@@ -153,10 +204,16 @@ final class Transcriber {
 
     private let vad: VadManager
     private let decoder: Decoder
+    /// Listens for your jargon in what Parakeet wrote. nil when there's none, or it isn't Parakeet.
+    private let jargon: VocabularyBoostingSession?
+    /// There was jargon to listen for, but the model for it couldn't be had: the transcript is made without.
+    let jargonMissed: Bool
 
-    init(vad: VadManager, decoder: Decoder) {
+    init(vad: VadManager, decoder: Decoder, jargon: VocabularyBoostingSession? = nil, jargonMissed: Bool = false) {
         self.vad = vad
         self.decoder = decoder
+        self.jargon = jargon
+        self.jargonMissed = jargonMissed
     }
 
     /// Speech is cut into stretches at pauses, 14 s at most.
@@ -184,10 +241,19 @@ final class Transcriber {
         }
         var state = TdtDecoderState.make(decoderLayers: await asr.decoderLayerCount)
         let result = try await asr.transcribe(chunk, decoderState: &state)
-        let text = result.text.trimmed
+        var text = result.text.trimmed
         guard !text.isEmpty else { return nil }
-        let words = buildWordTimings(from: result.tokenTimings ?? []).map {
+        var words = buildWordTimings(from: result.tokenTimings ?? []).map {
             Word(text: $0.word, start: start + $0.startTime, end: start + $0.endTime)
+        }
+        // The second model is only run on a stretch with a word near enough to a term to be one: most
+        // stretches have none. It gives back the text alone, so the words keep their times by position.
+        let timings = result.tokenTimings ?? []
+        if let jargon, jargon.hasCTCRescoringCandidates(text: result.text, tokenTimings: timings),
+           let heard = await jargon.rescore(text: result.text, tokenTimings: timings, audioSamples: chunk), heard.wasModified,
+           !heard.text.trimmed.isEmpty {
+            text = heard.text.trimmed
+            words = respelled(words, as: text)
         }
         return Utterance(start: start, end: end, text: text, words: words)
     }
@@ -232,6 +298,51 @@ final class Transcriber {
         }
         return (utterances, consumed)
     }
+}
+
+/**
+ * A stretch's words after jargon has been put right in its text, each still with its time. The new
+ * text is the old words with a run of them here and there swapped for a term ("a kismet" for
+ * "Akismet", "Gravitor" for "Gravatar"): a word that's the same keeps its own time, and what was
+ * put in takes the whole time of the run it replaced, as one word however many it's written as, so
+ * it goes to one speaker.
+ */
+func respelled(_ words: [Word], as text: String) -> [Word] {
+    let new = text.split(separator: " ").map(String.init)
+    let changes = new.difference(from: words.map(\.text))
+    guard !changes.isEmpty else { return words }
+    var gone = Set<Int>(), added = Set<Int>()
+    for change in changes {
+        switch change {
+        case .remove(let offset, _, _): gone.insert(offset)
+        case .insert(let offset, _, _): added.insert(offset)
+        }
+    }
+    var result: [Word] = []
+    var old = 0, at = 0
+    while old < words.count || at < new.count {
+        if old < words.count, at < new.count, !gone.contains(old), !added.contains(at) {
+            result.append(Word(text: new[at], start: words[old].start, end: words[old].end))
+            old += 1
+            at += 1
+            continue
+        }
+        let firstOld = old, firstNew = at
+        while old < words.count, gone.contains(old) { old += 1 }
+        while at < new.count, added.contains(at) { at += 1 }
+        let term = new[firstNew..<at].joined(separator: " ")
+        if old > firstOld, !term.isEmpty {
+            result.append(Word(text: term, start: words[firstOld].start, end: words[old - 1].end))
+        } else if !term.isEmpty, !result.isEmpty {
+            // Words with nothing taken out for them: said with the word before, as far as times go.
+            result[result.count - 1].text += " " + term
+        } else if !term.isEmpty, let next = words.first {
+            result.append(Word(text: term, start: next.start, end: next.start))
+        }
+        // Neither side moved: can't happen while the two sets describe these two lists, and mustn't loop.
+        if old == firstOld, at == firstNew { break }
+    }
+    return result
 }
 
 /// A stretch of speech still going this close to the end of the audio so far may not be over.

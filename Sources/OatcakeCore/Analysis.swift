@@ -180,9 +180,9 @@ public func analyse(_ dir: URL, config: Config = Config.load(), voiceprints file
     let micTrack = try PcmFile(dir.appendingPathComponent(RecorderFile.micTrack))
     let systemTrack = try PcmFile(dir.appendingPathComponent(RecorderFile.systemTrack))
 
-    report(.init(stage: SpeechModels.needsDownload(config.asrModel) ? .downloadingModels : .loadingModels))
+    report(.init(stage: SpeechModels.needsDownload(config.asrModel, jargon: config.jargon) ? .downloadingModels : .loadingModels))
     let (transcriber, diarizer) = try await during(.speechModels) {
-        (try await SpeechModels.loadTranscriber(config.asrModel), try await SpeechModels.loadDiarizer())
+        (try await SpeechModels.loadTranscriber(config.asrModel, jargon: config.jargon), try await SpeechModels.loadDiarizer())
     }
 
     report(.init(stage: .transcribingMic, fraction: 0))
@@ -233,18 +233,22 @@ public func analyse(_ dir: URL, config: Config = Config.load(), voiceprints file
 
     let analysis = Analysis(title: call.title, startedAt: meta.startedAt, endedAt: meta.endedAt, lines: lines,
                             speakers: speakers.sorted { $0.seconds > $1.seconds },
-                            echoLinesRemoved: micLines.count - keptMic.count, me: meInfo, warnings: warnings(meta),
+                            echoLinesRemoved: micLines.count - keptMic.count, me: meInfo,
+                            warnings: warnings(meta, jargonMissed: transcriber.jargonMissed),
                             embeddingModel: voiceprintModel)
     // Before analysis.json, so a quit can't leave the app's part (Recordings.lastStepFile) unmarked.
     FileManager.default.createFile(atPath: dir.appendingPathComponent(Recordings.lastStepFile).path, contents: nil)
     try writeAtomic(dir.appendingPathComponent("analysis.json"), try encodeJSON(analysis))
 }
 
-/// What Who's who says about the recording itself.
-func warnings(_ meta: RecorderMeta) -> [String] {
-    meta.interrupted == true
+/// What Who's who says about the recording itself, and about a step its transcript went without.
+func warnings(_ meta: RecorderMeta, jargonMissed: Bool = false) -> [String] {
+    (meta.interrupted == true
         ? ["Recording stopped unexpectedly, so your lines may be slightly out of step with the call’s."]
-        : []
+        : [])
+        + (jargonMissed
+            ? ["This transcript was made without your jargon: the model that listens for it couldn’t be downloaded or opened. Oatcake tries again at your next call."]
+            : [])
 }
 
 /**

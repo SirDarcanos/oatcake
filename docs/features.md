@@ -103,6 +103,9 @@ Everything Oatcake does today, with a link to where each is described. Planned w
   notes**, apart from what the model wrote, and left out of what's copied, shared or drafted for
   other people. [Save](how-it-works.md#4-save)
 - Your own summary instructions, to-do instructions and jargon. [Summaries](settings.md#summaries)
+- Jargon spelled as you listed it in the transcript too, not only in what the language model
+  writes: a second, small speech model listens again where a word looks like one of your terms.
+  [Jargon in the transcript](models.md#jargon-in-the-transcript)
 - Reasoning on or off for each task, for Oatcake's own models and for a server of your own once
   you've said which switch it takes (Ollama or llama.cpp). [Summaries](settings.md#summaries)
 - Summary templates for different kinds of meeting, picked before recording or when regenerating.
