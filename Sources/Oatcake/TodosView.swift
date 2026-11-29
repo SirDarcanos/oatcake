@@ -20,6 +20,7 @@ struct OpenTodosListed: PreferenceKey {
 struct TodosView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.undoManager) private var undoManager
+    /// On Home: your open to-dos due soonest.
     private let homePreview: Bool
     /// On a person's page: only the to-dos they own.
     private let person: String?
@@ -92,32 +93,37 @@ struct TodosView: View {
         .onChange(of: owner) { Remembered.owner = owner }
     }
 
+    /// Home's: your open to-dos, the three due soonest, with how many you have. They're all yours, so
+    /// no row names its owner.
     @ViewBuilder private func preview(_ items: [TodoItem], today: Date, myName: String) -> some View {
-        let open = items.filter { !$0.todo.done }
-        let list = items.filter { !$0.todo.done || justTicked.contains($0.id) }.sorted(by: dueFirst).prefix(5)
-        VStack(alignment: .leading, spacing: 10) {
-            HStack {
-                Text("To-dos").font(.title2.bold()).accessibilityAddTraits(.isHeader)
-                Spacer()
-                if open.count > list.count {
-                    Text("Showing \(list.count) of \(open.count) open")
-                        .font(.caption).foregroundStyle(.secondary)
+        // Yours as your own page has them, which is what the To-dos page lists under Mine.
+        let mine = items.filter { owns(myName, todoOwnedBy: $0.todo.owner, myName: myName) }
+        let open = mine.filter { !$0.todo.done }.count
+        let list = mine.filter { !$0.todo.done || justTicked.contains($0.id) }.sorted(by: dueFirst).prefix(3)
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(alignment: .firstTextBaseline) {
+                // With its count, as the To-dos page's groups have theirs, read as one heading.
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Text("Your to-dos").font(.title2.bold())
+                    if open > 0 {
+                        Text("\(open)").font(.title2).foregroundStyle(.secondary).monospacedDigit()
+                            .accessibilityLabel("\(open) to-do\(open == 1 ? "" : "s")")
+                    }
                 }
+                .modifier(GroupHeading())
+                Spacer(minLength: 8)
                 Button("View all to-dos") { model.selection = .todos }.buttonStyle(.link)
             }
+            .padding(.bottom, 6)
             if list.isEmpty {
-                Text("No open to-dos.").foregroundStyle(.secondary)
+                Text("No open to-dos of yours.").foregroundStyle(.secondary).padding(.vertical, 10)
+                Divider()
             }
-            VStack(alignment: .leading, spacing: 0) {
-                ForEach(list) { item in
-                    row(item, today: today, myName: myName, showOwner: true)
-                    Divider()
-                }
-                addField.padding(.vertical, 10)
+            ForEach(list) { item in
+                row(item, today: today, myName: myName, showOwner: false).padding(.vertical, 3)
+                Divider()
             }
-            .padding(.horizontal, 14)
-            .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 8))
-            .overlay { RoundedRectangle(cornerRadius: 8).strokeBorder(Color.line).allowsHitTesting(false) }
+            addField.padding(.vertical, 10)
         }
     }
 
@@ -285,7 +291,7 @@ struct TodosView: View {
         let late = item.isOverdue(today: today)
         let folder = item.meeting.path.isEmpty ? "" : parentOf(item.meeting.path)
         let date = item.meeting.startedAt.map { compactDate($0) } ?? ""
-        return TodoRow(todo: item.todo, alignment: homePreview ? .center : .top, tick: { tick(item) }) {
+        return TodoRow(todo: item.todo, tick: { tick(item) }) {
             HStack(spacing: 8) {
                 if item.meeting.path.isEmpty {
                     Text("Your list").foregroundStyle(.secondary)
@@ -323,7 +329,7 @@ struct TodosView: View {
                     }
                 }
                 .font(.scaled(.callout, textScale))
-                .frame(maxWidth: 150 * TextScale.clamped(textScale), alignment: homePreview ? .trailing : .leading)
+                .frame(maxWidth: 150 * TextScale.clamped(textScale), alignment: .leading)
                 .fixedSize()
             }
             // Overdue says so in more than red.

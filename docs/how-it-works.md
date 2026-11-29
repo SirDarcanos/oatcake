@@ -84,7 +84,7 @@ until you click it.
 Each person has a page: their avatar and name, how many meetings they were in and how many of
 their to-dos are open, then **Meetings**, newest first, and **To-dos**, the open ones before the
 done. Click a meeting to open it, and tick a to-do as on the To-dos page (⌘Z ticks it back). Click
-someone's name or avatar under a meeting's title, a to-do's owner on Home or the To-dos page, or
+someone's name or avatar under a meeting's title, a to-do's owner on the To-dos page, or
 their row on the [People](#people) page to see their page; ⌘[ goes back to where you were. The page
 is made from what the Meetings folder already says (each meeting's people in `meeting.json`, each
 to-do's owner): nothing about anyone is looked up anywhere. Names match whatever their capitals,
@@ -136,16 +136,24 @@ takes the other's if they have none.
 Oatcake opens where it was when it was last closed: Home, To-dos, People or the meeting that was open (on
 the tab last chosen), with the folder that was listed; or on a recording that was still going.
 Closed on a person's page, it opens on Home. Home
-shows upcoming calls, the same rows as the sidebar's Upcoming (click one for Record a call,
-right-click to ignore it), with **Join the call** beside the one on now or next. The
-sidebar's **Record a call** button is beside it, or **Return to the call** during a call. When to-dos are enabled, Home
-also shows up to five open items, earliest due first, with their assignees and due dates. Add or
-tick off to-dos on Home, or choose **View all to-dos** to manage the full list.
+shows your next two calls (the rest are under Upcoming in the sidebar), each with **Record**,
+which opens Record a call for it, and **Join the call** beside the one on now or next;
+right-click one to ignore it. The sidebar's **Record a call** button is beside it, or **Return to
+the call** during a call. When a call's folder has earlier meetings with a summary, the call has
+its [brief](#1-record) under it: **Write brief** asks the model on your Mac for it, as Record a
+call does, and once it's written, what was agreed last time sits beside what's still open, each
+point linked to the meeting it comes from. Opening Home never loads the model by itself. Below the
+calls are your three latest meetings, each with the first line of its summary (**All meetings**
+lists every one), and, when to-dos are enabled, your own open to-dos, the three due soonest, with
+how many you have. Add or tick off to-dos on Home, or choose **View all to-dos** to manage the
+full list.
 
-Until there's a meeting (none recorded, imported or waiting under Who's who), Home starts with a
-welcome in their place: your name, which labels your side of every transcript (Oatcake starts
-with the name on your Mac's account), **Connect calendar**, and **Record a call** or **Import a
-recording…**. It goes once the first meeting is there.
+Until there's a meeting (none recorded, imported or waiting under Who's who), Home says there are
+no meetings yet, with an arrow to the sidebar's **Record a call** (or, with the sidebar hidden,
+the button itself). It goes once the first meeting is there. Your name, which labels your side of
+every transcript, starts as the name on your Mac's account and is in Settings › General; connect
+a calendar in Settings › Calendars; and bring in a recording made elsewhere with File › Import
+Recording….
 
 ⌘N opens **Record a call**, and ⌥⌘F (or the search button over the meeting list) opens search over
 the window. It finds meetings by their title, folder, summary, to-dos, notes and transcript as you
@@ -174,7 +182,7 @@ scrolling smoothly to it. With **Increase contrast**, the edges of fields and ca
 notices and times get an edge of their own. An error's symbol is an octagon, not the warning's
 triangle, so the two differ in more than colour. VoiceOver reads out each note at the bottom of
 the window (an error's note goes when you press it) and says when an answer in Ask or a brief on
-Record a call is ready, and
+Record a call or Home is ready, and
 the menu bar item says the time until the next call, how long a call has been recorded, or that
 its recording is paused.
 
@@ -203,7 +211,8 @@ to-dos (not the transcripts or your notes, so a summary goes without its **Your 
 and its times) of the latest three meetings that have a summary, looked for among the folder's
 latest eight. A calendar call that goes at the top level, or in a folder
 with no meetings yet, gets the latest meetings with its title instead. A brief is only written
-when you ask for one, and **Write it again** replaces it. It's one piece of text to select and
+when you ask for one, here or with **Write brief** under the call on Home, and **Write it again**
+replaces it. It's one piece of text to select and
 copy, and web links in it are shown as text. A link to a meeting opens it, and ⌘[ comes back to
 Record a call. Coming back to the call's screen, the brief, the folder it was written for and your
 prep notes are there; a title you had typed isn't. The brief is kept until the call is recorded,
@@ -591,7 +600,7 @@ a to-do's time (on the line under it, after its owner and due date) jumps to tha
 transcript. **To-dos** at the top of the sidebar gathers every meeting's to-dos (open and overdue
 counts beside it): Open / Done / All, grouped by due date, folder or owner, and everyone's, yours
 ("Mine" is your name from Settings) or one person's. It keeps those choices while Oatcake is open.
-Click a to-do's owner, there or on Home, for [that person's page](#the-window).
+Click a to-do's owner there for [that person's page](#the-window).
 Ticking one there updates that meeting's `todo.md`, and under Open it leaves the list a moment
 later, once its tick and line have been seen (⌘Z brings it back, and it's under Done too). Add a to-do under a meeting's Summary and it goes in that
 meeting's `todo.md`; add one on the To-dos page and it goes in the Meetings folder's own
