@@ -5,8 +5,8 @@ extension MeetingView {
     // MARK: Toolbar
 
     /// Over the meeting: the tabs at the left; at the right, how saving is going, while there's
-    /// something to say, and one menu with everything that can be done to it. (.navigation would
-    /// put the tabs over the meeting list.)
+    /// something to say, Ask while it's closed, and one menu with everything that can be done to the
+    /// meeting. (.navigation would put the tabs over the meeting list.)
     @ToolbarContentBuilder var toolbar: some ToolbarContent {
         // The tabs are a new toolbar item when the draft's tab comes or goes. Changed in place, the
         // item kept the width of three when Draft for Sharing… added the fourth as its sheet closed,
@@ -30,6 +30,12 @@ extension MeetingView {
                 .toolbarStatusPadding()
             }
             .withoutCapsule()
+        }
+        // While Ask is open, the toggle over its column closes it instead. A button of its own, not
+        // one glass capsule shared with ⋯.
+        if !model.askShown {
+            ToolbarItem(placement: .automatic) { AskButton() }
+            if #available(macOS 26, *) { ToolbarSpacer(.fixed) }
         }
         ToolbarItem(placement: .automatic) {
             Menu {

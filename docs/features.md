@@ -137,10 +137,11 @@ Everything Oatcake does today, with a link to where each is described. Planned w
 ## Meetings
 
 - Home: upcoming calls with **Join the call**, your next open to-dos to tick off or add to, and
-  Ask across every meeting. [The window](how-it-works.md#the-window)
+  Ask across every meeting from the toolbar. [The window](how-it-works.md#the-window)
 - A window laid out as Mail's: the sidebar, a folder's meetings and the meeting, or the sidebar
-  and one screen for Home, To-dos, People, recording and Who's who. It narrows to about half a laptop's
-  screen, the sidebar making way for the meeting. [The window](how-it-works.md#the-window)
+  and one screen for Home, To-dos, People, recording and Who's who, with Ask in a column down the
+  right when it's open. It narrows to about half a laptop's screen, the meeting list folding away
+  for Ask and the sidebar making way for the meeting. [The window](how-it-works.md#the-window)
 - A page for each person: the meetings they were in and the to-dos they own, a click away from
   their name in a meeting, on a to-do or on the People page. It's made from the Meetings folder
   alone; nothing about anyone is looked up. [The window](how-it-works.md#the-window)
@@ -177,11 +178,13 @@ Everything Oatcake does today, with a link to where each is described. Planned w
 
 ## Ask
 
-- Ask across your saved meetings from Home, or start with the meeting you have open. Answers link to the
-  meetings and times they draw on. [Ask](how-it-works.md#5-ask)
+- Ask in a column beside Home or the meeting you have open (the **Ask** button or ⌘L), with the
+  meeting still in view. Answers link to the meetings and times they draw on, and the transcript
+  line a time goes to is marked. [Ask](how-it-works.md#5-ask)
 - Follow-ups in the same conversation as you move between Home and meetings. [Ask](how-it-works.md#5-ask)
-- Choose what Ask looks through: all meetings, one folder and the folders inside it, or one
-  person's meetings. [Ask](how-it-works.md#5-ask)
+- Choose what Ask looks through: this meeting alone (where a conversation beside a meeting
+  starts), all meetings, one folder and the folders inside it, or one person's meetings.
+  [Ask](how-it-works.md#5-ask)
 - Saved questions: keep the ones you ask often under a name, and ask one from the Ask field.
   [Summaries](settings.md#summaries)
 

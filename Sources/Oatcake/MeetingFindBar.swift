@@ -28,9 +28,9 @@ extension MeetingView {
                 Button { step(1, found) } label: { Image(systemName: "chevron.down") }.disabled(found.isEmpty).help("Next (Return or ⌘G)").accessibilityLabel("Next match")
             }
             // Escape closes it wherever the keyboard is, not only from its field. Not while Ask is open
-            // over it (Escape closes that first) or search is: Escape is theirs then.
+            // beside it (Escape closes that first) or search is: Escape is theirs then.
             Button("Done") { endFind() }.help("Close (Esc)")
-                .keyboardShortcut(model.ask.open || model.searching ? nil : .cancelAction)
+                .keyboardShortcut(model.askShown || model.searching ? nil : .cancelAction)
         }
         .buttonStyle(.borderless)
         .padding(.horizontal, 16)

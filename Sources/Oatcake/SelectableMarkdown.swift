@@ -12,6 +12,8 @@ struct SelectableMarkdown: NSViewRepresentable {
     var fontSize: CGFloat = 13
     /// Words being looked for (Find, or the search a meeting was opened from), marked where they are.
     var marks: [String] = []
+    /// In an answer in Ask, the time last clicked: its chip is filled in rather than tinted.
+    var cited: AskCitation?
     /// What VoiceOver calls the text.
     var label = "Answer"
     /// Escape, while the text has the keyboard. Nil: it goes where it would have gone (Find's Done).
@@ -40,7 +42,8 @@ struct SelectableMarkdown: NSViewRepresentable {
         view.isVerticallyResizable = false
         view.isHorizontallyResizable = false
         view.isAutomaticLinkDetectionEnabled = false
-        view.linkTextAttributes = [.foregroundColor: NSColor.controlAccentColor, .cursor: NSCursor.pointingHand]
+        // Each link's colour is its own (inlineText): a time clicked in Ask is white on the accent.
+        view.linkTextAttributes = [.cursor: NSCursor.pointingHand]
         view.delegate = context.coordinator
         return view
     }
@@ -50,10 +53,10 @@ struct SelectableMarkdown: NSViewRepresentable {
         context.coordinator.webLink = onWebLink
         (view as? AnswerTextView)?.onEscape = onEscape
         view.setAccessibilityLabel(label)
-        let shown = Coordinator.Shown(markdown: markdown, size: fontSize, marks: marks)
+        let shown = Coordinator.Shown(markdown: markdown, size: fontSize, marks: marks, cited: cited)
         guard context.coordinator.shown != shown else { return }
         context.coordinator.shown = shown
-        view.textStorage?.setAttributedString(markdownText(markdown, fontSize: fontSize, marks: marks))
+        view.textStorage?.setAttributedString(markdownText(markdown, fontSize: fontSize, marks: marks, cited: cited))
     }
 
     /// The narrowest the text asks to be. A table that fits in this is as wide as its cells' text
@@ -78,6 +81,7 @@ struct SelectableMarkdown: NSViewRepresentable {
             let markdown: String
             let size: CGFloat
             let marks: [String]
+            let cited: AskCitation?
         }
         var shown: Shown?
         var open: OpenURLAction?
@@ -192,7 +196,7 @@ private final class AnswerTextView: NSTextView, @preconcurrency NSAccessibilityC
 /// Markdown as text for a text view: each block as one or more paragraphs, spaced as they were when
 /// each was a view of its own. Tables, quotes, code and rules are text blocks (TextKit 1 draws them), so they
 /// keep their borders, bar and tint and can still be selected through.
-func markdownText(_ markdown: String, fontSize: CGFloat, marks: [String] = []) -> NSAttributedString {
+func markdownText(_ markdown: String, fontSize: CGFloat, marks: [String] = [], cited: AskCitation? = nil) -> NSAttributedString {
     let out = NSMutableAttributedString()
     let blocks = markdownBlocks(markdown)
     let body = NSFont.systemFont(ofSize: fontSize)
@@ -339,8 +343,51 @@ func markdownText(_ markdown: String, fontSize: CGFloat, marks: [String] = []) -
     }
     // A text block's closing paragraph break isn't a line of its own at the end.
     if out.string.hasSuffix("\n") { out.deleteCharacters(in: NSRange(location: out.length - 1, length: 1)) }
+    fill(cited, in: out)
     mark(marks, in: out)
     return out
+}
+
+/// The time chips that go to the citation clicked last, filled with the accent and their digits
+/// white: a change of shape as well as colour. A chip is a link's text, so every chip for that
+/// moment is filled, not only the one clicked.
+private func fill(_ cited: AskCitation?, in text: NSMutableAttributedString) {
+    guard let cited else { return }
+    text.enumerateAttribute(.link, in: NSRange(location: 0, length: text.length)) { value, range, _ in
+        guard let url = value as? URL, meetingStamp(from: url) == cited.stamp, meetingPath(from: url) == cited.path else { return }
+        text.addAttributes([.backgroundColor: filledChip, .foregroundColor: NSColor.white], range: range)
+    }
+}
+
+/// The accent, darkened only as far as white text on it needs for 4.5:1, whichever accent the Mac
+/// has: blue needs a little, yellow and green a lot.
+private let filledChip = NSColor(name: nil) { _ in
+    let accent = NSColor.controlAccentColor.usingColorSpace(.sRGB) ?? .systemBlue
+    func luminance(_ colour: NSColor) -> CGFloat {
+        let c = colour.usingColorSpace(.sRGB) ?? colour
+        func linear(_ v: CGFloat) -> CGFloat { v <= 0.04045 ? v / 12.92 : pow((v + 0.055) / 1.055, 2.4) }
+        return 0.2126 * linear(c.redComponent) + 0.7152 * linear(c.greenComponent) + 0.0722 * linear(c.blueComponent)
+    }
+    var colour = accent
+    var darker: CGFloat = 0
+    // White is 1.05 against black's 0.05, so 4.5:1 needs a luminance of at most 0.183.
+    while luminance(colour) > 0.18, darker < 1 {
+        darker += 0.05
+        colour = accent.blended(withFraction: darker, of: .black) ?? colour
+    }
+    return colour
+}
+
+/// A time chip's digits at rest: the accent taken towards black (light) or white (dark), so they
+/// reach 4.5:1 on its own faint tint with any accent. The same amounts as Chip's.
+private let chipText = NSColor(name: nil) { appearance in
+    let accent = NSColor.controlAccentColor
+    return switch appearance.bestMatch(from: [.aqua, .darkAqua, .accessibilityHighContrastAqua, .accessibilityHighContrastDarkAqua]) {
+    case .darkAqua: accent.blended(withFraction: 0.4, of: .white) ?? accent
+    case .accessibilityHighContrastDarkAqua: accent.blended(withFraction: 0.55, of: .white) ?? accent
+    case .accessibilityHighContrastAqua: accent.blended(withFraction: 0.65, of: .black) ?? accent
+    default: accent.blended(withFraction: 0.5, of: .black) ?? accent
+    }
 }
 
 /// Find's words marked where they are, as `markingFound` marks them in a SwiftUI Text.
@@ -375,12 +422,14 @@ private func inlineText(_ text: AttributedString, font: NSFont, color: NSColor =
         if intent.contains(.strikethrough) { attributes[.strikethroughStyle] = NSUnderlineStyle.single.rawValue }
         if let link = run.link {
             attributes[.link] = link
+            attributes[.foregroundColor] = NSColor.controlAccentColor
             // Resting the pointer on a web link shows where it goes, in full.
             if let hint = linkHint(link) { attributes[.toolTip] = hint }
             // A link to a moment in a transcript looks like the time chips elsewhere: tinted behind, digits even.
             // Only Oatcake's own links: a web page's #section isn't a moment.
             if link.fragment?.isEmpty == false, !["http", "https"].contains(link.scheme?.lowercased() ?? "") {
                 attributes[.backgroundColor] = NSColor.controlAccentColor.withAlphaComponent(0.12)
+                attributes[.foregroundColor] = chipText
                 runFont = NSFont.monospacedDigitSystemFont(ofSize: font.pointSize - 1, weight: .medium)
             }
         }
