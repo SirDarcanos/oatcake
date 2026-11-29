@@ -90,7 +90,7 @@ until you click it.
 Each person has a page: their avatar and name, how many meetings they were in and how many of
 their to-dos are open, then **Meetings**, newest first, and **To-dos**, the open ones before the
 done. Click a meeting to open it, and tick a to-do as on the To-dos page (⌘Z ticks it back). Click
-someone's name or avatar under a meeting's title, a to-do's owner on Home or the To-dos page, or
+someone's name or avatar under a meeting's title, a to-do's owner on the To-dos page, or
 their row on the [People](#people) page to see their page; ⌘[ goes back to where you were. The page
 is made from what the Meetings folder already says (each meeting's people in `meeting.json`, each
 to-do's owner): nothing about anyone is looked up anywhere. Names match whatever their capitals,
@@ -142,16 +142,25 @@ takes the other's if they have none.
 Oatcake opens where it was when it was last closed: Home, To-dos, People or the meeting that was open (on
 the tab last chosen), with the folder that was listed; or on a recording that was still going.
 Closed on a person's page, it opens on Home. Home
-shows upcoming calls, the same rows as the sidebar's Upcoming (click one for Record a call,
-right-click to ignore it), with **Join the call** beside the one on now or next. The
-sidebar's **Record a call** button is beside it, or **Return to the call** during a call. When to-dos are enabled, Home
-also shows up to five open items, earliest due first, with their assignees and due dates. Add or
-tick off to-dos on Home, or choose **View all to-dos** to manage the full list.
+shows your next two calls (the rest are under Upcoming in the sidebar), each with **Record**,
+which opens Record a call for it, and **Join the call** beside the one on now or next;
+right-click one to ignore it. The sidebar's **Record a call** button is beside it, or **Return to
+the call** during a call. When a call's folder has earlier meetings with a summary, the call has
+its [brief](#1-record) under it: **Write brief** asks the model on your Mac for it, as Record a
+call does, and once it's written, what was agreed last time sits beside what's still open, each
+point linked to the meeting it comes from, as one piece of text to select and copy. Opening Home
+never loads the model by itself. Below the
+calls are your three latest meetings, each with the first line of its summary (**All meetings**
+lists every one), and, when to-dos are enabled, your own open to-dos, the three due soonest, with
+how many you have. Add or tick off to-dos on Home, or choose **View all to-dos** to manage the
+full list.
 
-Until there's a meeting (none recorded, imported or waiting under Who's who), Home starts with a
-welcome in their place: your name, which labels your side of every transcript (Oatcake starts
-with the name on your Mac's account), **Connect calendar**, and **Record a call** or **Import a
-recording…**. It goes once the first meeting is there.
+Until there's a meeting (none recorded, imported or waiting under Who's who), Home says there are
+no meetings yet, with an arrow to the sidebar's **Record a call** (or, with the sidebar hidden,
+the button itself). It goes once the first meeting is there. Your name, which labels your side of
+every transcript, starts as the name on your Mac's account and is in Settings › General; connect
+a calendar in Settings › Calendars; and bring in a recording made elsewhere with File › Import
+Recording….
 
 ⌘N opens **Record a call**, and ⌥⌘F (or the search button over the meeting list) opens search over
 the window. It finds meetings by their title, folder, summary, to-dos, notes and transcript as you
@@ -180,7 +189,7 @@ scrolling smoothly to it. With **Increase contrast**, the edges of fields and ca
 notices and times get an edge of their own. An error's symbol is an octagon, not the warning's
 triangle, so the two differ in more than colour. VoiceOver reads out each note at the bottom of
 the window (an error's note goes when you press it) and says when an answer in Ask or a brief on
-Record a call is ready, and
+Record a call or Home is ready, and
 the menu bar item says the time until the next call, how long a call has been recorded, or that
 its recording is paused.
 
@@ -209,7 +218,8 @@ to-dos (not the transcripts or your notes, so a summary goes without its **Your 
 and its times) of the latest three meetings that have a summary, looked for among the folder's
 latest eight. A calendar call that goes at the top level, or in a folder
 with no meetings yet, gets the latest meetings with its title instead. A brief is only written
-when you ask for one, and **Write it again** replaces it. It's one piece of text to select and
+when you ask for one, here or with **Write brief** under the call on Home, and **Write it again**
+replaces it. It's one piece of text to select and
 copy, and web links in it are shown as text. A link to a meeting opens it, and ⌘[ comes back to
 Record a call. Coming back to the call's screen, the brief, the folder it was written for and your
 prep notes are there; a title you had typed isn't. The brief is kept until the call is recorded,
@@ -226,12 +236,18 @@ call**, so it takes the template Oatcake would have suggested there;
 [Regenerate Summary](#regenerate-and-summary-templates) can write the summary again with another.
 
 Your microphone is recorded as you; everything the Mac plays (Zoom, Meet, Slack, anything) is
-recorded as the other people. During the call, write one point per line: each is stamped with the
-time you started typing it, and every line stays editable. The recorder is a small helper app
-(`Sources/OatcakeRecorder`) inside Oatcake; macOS asks for microphone and system-audio permission
-in Oatcake's name, once; if it hasn't started after a few seconds, the live screen says to look
-for that prompt. Until the recorder has sent any audio, **Cancel** throws the recording away (and
-**Close** does, if it never starts); either asks first if you've typed notes.
+recorded as the other people. The call's screen has its title in the toolbar, with its folder
+under it. During the call, type each point into the field at the bottom and press Return: it's
+stamped with the time you started typing it (shown at the start of the field), and goes up above
+the field, so the points stack upwards with the newest at the bottom. Every point stays editable
+where it is. Until the first point, a line just above the field says how it works. The field is
+in a strip across the bottom, with the levels of your microphone and the call audio before it and
+the microphone menu after it. The recorder is a small helper app (`Sources/OatcakeRecorder`)
+inside Oatcake; macOS asks for microphone and system-audio permission in Oatcake's name, once. Until the recorder has sent any audio the toolbar says **Not recording
+yet**; if it hasn't started after a few seconds, the call's screen says to look for that prompt,
+with **Open System Settings** for the Microphone settings in case it was turned down before. Until
+then, **Cancel** throws the recording away (and **Close** does, if it never starts); either asks
+first if you've typed notes.
 
 Pick the microphone on the record screen, from the mic button during the call, or in Settings ›
 General: "Same as Mac" follows System Settings › Sound; a chosen mic is used until it's unplugged,
@@ -242,9 +258,9 @@ connected), it's started again, with the gap filled with silence.
 
 **Pause**, on the call's screen, stops recording until you choose **Resume** (both are in the
 Recording menu and the menu bar item's menu too). Nothing is recorded or transcribed in between,
-and the call's screen, the sidebar and the menu bar item say **Paused**. A pause takes no time in
-the recording: the call's clock stops, and what's said after Resume follows straight on from what
-was said before, in both tracks at the same place, so they stay lined up. Every time in the
+and the call's screen, the sidebar and the menu bar item say **Paused** (the call's screen with
+**Resume** beside it too). A pause takes no time in the recording: the call's clock stops, and
+what's said after Resume follows straight on from what was said before, in both tracks at the same place, so they stay lined up. Every time in the
 transcript, the chapters, your notes and the player is a time in the recording, not on the clock,
 and a meeting's length under its title is the time recorded. Nothing marks where a pause was, but
 the saved transcript starts a new paragraph there. (One stretch of speech that the speech model
@@ -261,10 +277,10 @@ no-call-audio warnings, and you aren't reminded; those checks start afresh when 
 **Stop** while paused saves the call as usual. As with any recording, the recorder still finishes
 by itself before the disk is full, or ten minutes after Oatcake has gone.
 
-You're warned after 30 seconds of a silent mic or no call audio, on the call's screen and with a
-notification, since you're probably looking at the call (the no-call-audio notification only
-while a calling app has the microphone: dictating on your own, there's no call audio to miss). The
-silent-mic notification comes once a recording, and once more if you change microphone (a headset
+You're warned after 30 seconds of a silent mic or no call audio, on the call's screen (with a
+warning sign beside that track's meter too) and with a notification, since you're probably looking
+at the call (the no-call-audio notification only while a calling app has the microphone:
+dictating on your own, there's no call audio to miss). The silent-mic notification comes once a recording, and once more if you change microphone (a headset
 that cuts out room noise is silent whenever you aren't talking); the call's screen goes on saying
 so for as long as the mic is silent. The recorder stops by itself before the disk is full (with
 100 MB left), so there's room to finish and process the call. If the recorder stops or never starts
@@ -279,17 +295,29 @@ it would lose something you've typed: notes for a call that couldn't be recorded
 couldn't be saved, or names in Who's who. A question asked while another is on screen waits for
 that one to be answered.
 
+The call's screen says one thing at a time about the recording, in a band across it just above the
+field, the most pressing first: something gone wrong (the recorder failed or stopped), with an
+octagon and a red tint, then that recording hasn't started, that it's paused, that it's about to
+stop because the call seems to have ended, no call audio, and a silent microphone. If your notes
+couldn't be saved, a second band above it says so, whatever else is showing. While the language model downloads during a first call, a quieter line above the
+field says so.
+
 ### Live transcript
 
 Beside your notes, **Transcript** shows the call as it's said, a moment after each pause (a second
-helper, `Oatcake --live`, transcribes the audio as the recorder writes it). While a recording is
-paused nothing is transcribed; what was said just before the pause is shown, and is never run
-together with what's said after it. Your lines are yours.
+helper, `Oatcake --live`, transcribes the audio as the recorder writes it). Like the points, it
+fills from the bottom: the newest line is just above the strip, level with your newest point.
+While a recording is paused nothing is transcribed; what was said just before the pause is
+shown, and is never run together with what's said after it. Your lines are yours.
 Each line from the call side gets a fingerprint, and the name of whoever it sounds like: someone
 Oatcake knows by voice, or someone you've named on another line. A line nobody can be sure of gets
 an obviously made-up name, a different one every time ("Mystery Guest", "Captain Placeholder"…).
 The transcript follows each new line while you're at its end. Scroll up to read back and it stays
 where you are, with **Jump to latest** to take you back down.
+
+Each line has its speaker's avatar beside it, as a meeting's transcript does: their photo from
+Gravatar if [Settings › People](settings.md#people) has those turned on, or else their initial. A
+voice with no name yet has a plain one.
 
 Click a line's name to say who said it: the menu lists the people Oatcake knows by voice and the
 people on the calendar invite. Oatcake follows that voice for the rest of the call, and fills in
@@ -316,7 +344,8 @@ Teams, Slack, FaceTime, Discord, WhatsApp, Webex, Skype, Signal, Telegram and Tu
 are Chrome, Chromium, Safari, Firefox, Arc, Dia, Edge, Brave, Vivaldi and Opera. When a recording has had a calling app on the microphone, and that app has let go and the
 call audio has been quiet for 15 seconds, a notification says the call seems to have ended; 30
 seconds later the recording stops and starts processing, unless you choose **Keep recording** (on
-the notification or the call's screen) or the call comes back. Music still playing, or a call
+the notification or the call's screen, which also has **Stop now** to stop it straight away,
+without asking) or the call comes back. Music still playing, or a call
 you're only muted on, keeps it going. A paused recording is never stopped this way, and a warning
 that was showing is withdrawn when you pause; the 15 seconds start again when you resume. Oatcake
 tells which apps have a microphone open from Core
@@ -339,8 +368,8 @@ drawn by a third helper, `Oatcake
 --menu-bar`, a menu-bar-only app: macOS doesn't show a Dock app's menu bar menu while another app
 is in full screen.
 
-A recording started from a calendar event keeps the event's **Join the call** button on its
-screen, for when you press record before joining. Beside it, **Copy recording notice** puts a
+A recording started from a calendar event keeps the event's **Join the call** button at the top of
+its screen, for when you press record before joining. Beside it, **Copy recording notice** puts a
 sentence saying the call is being recorded on the clipboard, to paste into the call's chat ("I'm
 recording this call so I can take notes. Tell me if you'd rather I didn't.", or
 [your own wording](settings.md#general)). Oatcake has no part in the call, so it can't say it for
@@ -582,7 +611,7 @@ a to-do's time (on the line under it, after its owner and due date) jumps to tha
 transcript. **To-dos** at the top of the sidebar gathers every meeting's to-dos (open and overdue
 counts beside it): Open / Done / All, grouped by due date, folder or owner, and everyone's, yours
 ("Mine" is your name from Settings) or one person's. It keeps those choices while Oatcake is open.
-Click a to-do's owner, there or on Home, for [that person's page](#the-window).
+Click a to-do's owner there for [that person's page](#the-window).
 Ticking one there updates that meeting's `todo.md`, and under Open it leaves the list a moment
 later, once its tick and line have been seen (⌘Z brings it back, and it's under Done too). Add a to-do under a meeting's Summary and it goes in that
 meeting's `todo.md`; add one on the To-dos page and it goes in the Meetings folder's own

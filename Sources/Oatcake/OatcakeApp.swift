@@ -637,7 +637,12 @@ struct DetailView: View {
                 NewRecordingView(event: event).id(event?.id)
                     .navigationTitle("Record a call")
             case .live:
-                if let rec = model.recording.live { LiveView(rec: rec).navigationTitle(rec.title) } else { blank }
+                if let rec = model.recording.live {
+                    // The title once, in the toolbar, with its folder under it.
+                    LiveView(rec: rec).navigationTitle(rec.title).navigationSubtitle(pathAbove(rec.folder ?? "", rec.title))
+                } else {
+                    blank
+                }
             case .job(let id):
                 Group {
                     if let rec = model.jobs.pending.first(where: { $0.id == id }) {

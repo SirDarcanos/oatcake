@@ -8,16 +8,17 @@ Everything Oatcake does today, with a link to where each is described. Planned w
 - Records your microphone as you and everything the Mac plays (Zoom, Meet, Slack, a browser) as
   the other people, through a small helper app that only records for Oatcake.
   [Record](how-it-works.md#1-record)
-- Notes during the call, one point per line, each stamped with the time you started typing it and
-  editable afterwards. [Record](how-it-works.md#1-record)
+- Notes during the call, typed one point at a time into a field at the bottom of the call's
+  screen and stacking up above it, each stamped with the time you started typing it and editable
+  afterwards. [Record](how-it-works.md#1-record)
 - Prep notes typed or pasted before the call, carried into its notes.
   [Record](how-it-works.md#1-record)
 - The open to-dos from the latest earlier meeting in the same folder on the record screen, to tick
   off.
   [Record](how-it-works.md#1-record)
-- A brief before a call, written when you ask for it on the record screen: what was agreed last
-  time and what's still open, from the summaries and to-dos of the earlier meetings in the same
-  folder, with links to them. [Record](how-it-works.md#1-record)
+- A brief before a call, written when you ask for it on Home or the record screen: what was agreed
+  last time and what's still open, from the summaries and to-dos of the earlier meetings in the
+  same folder, with links to them. [Record](how-it-works.md#1-record)
 - Live transcript beside your notes, transcribed on the Mac as the call goes.
   [Live transcript](how-it-works.md#live-transcript)
 - Voices named in the live transcript: people Oatcake knows by voice, and anyone you name by
@@ -28,15 +29,15 @@ Everything Oatcake does today, with a link to where each is described. Planned w
 - Microphone choice, following the Mac's or a chosen mic, changeable mid-call without a gap in the
   recording. [Record](how-it-works.md#1-record)
 - Warnings for a silent microphone, no call audio, or a recorder that stopped or never started, on
-  screen and as notifications; what was recorded is kept, and a recording stops by itself before
-  the disk is full. [Record](how-it-works.md#1-record)
+  the call's screen (one at a time, in a band above the field) and as notifications; what was
+  recorded is kept, and a recording stops by itself before the disk is full. [Record](how-it-works.md#1-record)
 - Your microphone and the call audio stay lined up through a change of microphone, a pause, the
   Mac sleeping, or headphones connecting. [Record](how-it-works.md#1-record)
 - **Pause** and **Resume** during a call, on its screen, in the Recording menu and in the menu
   bar: nothing is recorded or transcribed in between, the pause takes no time in the transcript,
   and a paused recording isn't stopped for being quiet. [Record](how-it-works.md#1-record)
 - An offer to record when a calling app starts using the microphone, and an automatic stop when
-  the call ends, with **Keep recording**. [Calls are noticed](how-it-works.md#calls-are-noticed)
+  the call ends, with **Keep recording** and **Stop now**. [Calls are noticed](how-it-works.md#calls-are-noticed)
 - An option to keep call notices working after you close the window. Reopen or quit Oatcake from
   its menu bar icon. [The menu bar](how-it-works.md#the-menu-bar)
 - The running time, **Pause Recording** and **Stop Recording…** in the menu bar, including over
@@ -50,11 +51,11 @@ Everything Oatcake does today, with a link to where each is described. Planned w
 
 ## Calendar
 
-- Upcoming calls from private iCal feeds and this Mac's own calendars, in one list on Home and in
-  the sidebar, with a coloured dot for each source calendar. The names and dots are shown in Record
-  a call, and the dots carry over to saved meetings. [Calendar settings](settings.md#calendars)
-- Clicking a call under Upcoming, on Home or in the sidebar, opens Record a call for it, in the
-  folder named like it or a new one for a recurring meeting. [Calendar settings](settings.md#calendars)
+- Upcoming calls from private iCal feeds and this Mac's own calendars, in one list in the sidebar
+  and the next two on Home, with a coloured dot for each source calendar. The names and dots are
+  shown in Record a call, and the dots carry over to saved meetings. [Calendar settings](settings.md#calendars)
+- Clicking a call under Upcoming in the sidebar, or its **Record** on Home, opens Record a call for
+  it, in the folder named like it or a new one for a recurring meeting. [Calendar settings](settings.md#calendars)
 - **Join the call** on Home opens a Meet, Zoom or Teams call without recording it.
   [Calendar settings](settings.md#calendars)
 - Reminders before each call (5 minutes before, or several, from a minute to an hour before),
@@ -136,7 +137,8 @@ Everything Oatcake does today, with a link to where each is described. Planned w
 
 ## Meetings
 
-- Home: upcoming calls with **Join the call**, your next open to-dos to tick off or add to, and
+- Home: your next two calls, each with **Record**, its brief and, on now or next, **Join the
+  call**; your three latest meetings; your own open to-dos due soonest, to tick off or add to; and
   Ask across every meeting from the toolbar. [The window](how-it-works.md#the-window)
 - A window laid out as Mail's: the sidebar, a folder's meetings and the meeting, or the sidebar
   and one screen for Home, To-dos, People, recording and Who's who, with Ask in a column down the

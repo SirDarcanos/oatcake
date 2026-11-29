@@ -59,9 +59,9 @@ Settings, with **Open notification settings**.
   answer), and tries again a minute later, then after waits that double, up to the hour. The other
   feeds continue to update.
 
-  Home and the sidebar show one chronological list of timed events in progress or starting today
-  or tomorrow, leaving out events you declined, in the same rows ("No more calls today or
-  tomorrow." when there are none). A private address only says which attendee is you while the
+  The sidebar shows one chronological list of timed events in progress or starting today or
+  tomorrow, leaving out events you declined, and Home the first two of them ("No more calls today
+  or tomorrow." when there are none). A private address only says which attendee is you while the
   calendar is still named after your email address, as a Google calendar is to start with: rename
   it there and the events you declined show again. The sidebar shows up to six. The coloured dots
   identify the source calendars; hover over the event to see their names. When the same invitation
@@ -73,9 +73,9 @@ Settings, with **Open notification settings**.
   local calendar IDs, not names or addresses. The dots reflect your current colours and disappear
   if you remove a calendar. Older meetings without calendar information don’t get a dot.
 
-  On Home, **Join the call** opens the call link without recording. Clicking an event, on Home or in
-  the sidebar, opens Record a call for it, named after it, in the folder with the same name
-  or path ("John & Jane 1:1" finds "John & Jane 1-1", "Product – Weekly sync" finds "Product ›
+  On Home, **Join the call** opens the call link without recording. Clicking an event in the
+  sidebar, or its **Record** on Home, opens Record a call for it, named after it, in the folder
+  with the same name or path ("John & Jane 1:1" finds "John & Jane 1-1", "Product – Weekly sync" finds "Product ›
   Weekly sync"), or offering a new folder for a recurring event with none. **Join the call** opens
   its Meet, Zoom or Teams link (only links on those services' own domains count, so a look-alike
   address is never opened).
