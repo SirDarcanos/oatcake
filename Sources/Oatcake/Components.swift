@@ -412,8 +412,9 @@ struct PageTitle: View {
 extension View {
     /**
      * The column Home, To-dos, People and a person's page are laid out in, as Home has it: no wider
-     * than 800 points and centred, with the same room above and beside it. Each page's title is then
-     * in the same place, so nothing moves as you go from one to another in the sidebar.
+     * than 800 points and centred, with the same room above and beside it. Each page then starts in
+     * the same place, so nothing moves as you go from one to another in the sidebar. None has a title
+     * of its own: the toolbar names the page, directly above.
      */
     func pageColumn() -> some View {
         frame(maxWidth: 800, alignment: .leading)
