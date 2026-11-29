@@ -247,7 +247,7 @@ func warnings(_ meta: RecorderMeta, jargonMissed: Bool = false) -> [String] {
         ? ["Recording stopped unexpectedly, so your lines may be slightly out of step with the call’s."]
         : [])
         + (jargonMissed
-            ? ["This transcript was made without your jargon: the model that listens for it couldn’t be downloaded. Oatcake tries again at your next call."]
+            ? ["This transcript was made without your jargon: the model that listens for it couldn’t be downloaded or opened. Oatcake tries again at your next call."]
             : [])
 }
 

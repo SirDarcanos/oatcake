@@ -108,8 +108,15 @@ public enum SpeechModels {
             try await asr.loadModels(models)
             guard hearsJargon(key, jargon) else { return Transcriber(vad: vad, decoder: .parakeet(asr)) }
             // Jargon is an extra: if its model can't be fetched or opened (offline, say), the call is
-            // still transcribed, without it, and the transcriber says so.
-            let listener = try? await loadJargon(spokenJargon(jargon))
+            // still transcribed, without it, and the transcriber says so. Being stopped isn't that.
+            let listener: VocabularyBoostingSession?
+            do {
+                listener = try await loadJargon(spokenJargon(jargon))
+            } catch is CancellationError {
+                throw CancellationError()
+            } catch {
+                listener = nil
+            }
             return Transcriber(vad: vad, decoder: .parakeet(asr), jargon: listener, jargonMissed: listener == nil)
         case .senseVoice:
             // The fp16 encoder, on the Neural Engine (FluidAudio's default). Downloaded the way its
