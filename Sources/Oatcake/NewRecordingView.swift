@@ -1,9 +1,6 @@
 import OatcakeCore
 import SwiftUI
 
-private let topLevel = "\u{0}top"
-private let newFolder = "\u{0}new"
-
 private func eventWhen(_ e: CalendarEvent) -> String {
     let cal = Calendar.current
     let day = cal.isDateInToday(e.startDate) ? "Today" : cal.isDateInTomorrow(e.startDate) ? "Tomorrow" : weekdayName(e.startDate)
@@ -127,18 +124,10 @@ struct NewRecordingView: View {
             return
         }
         let tree = model.library.tree
-        let earlier = tree.flatMap { latestMeeting(titled: event.title, in: $0) }
         summaryTemplate = suggestedSummaryTemplate(for: event.title, in: tree, config: model.config)
-        if let tree, let match = matchingFolder(event.title, in: tree) {
-            folder = match
-        } else if let earlier {
-            let parent = parentOf(earlier.path)
-            folder = parent.isEmpty ? topLevel : parent
-        } else if event.seriesId != nil {
-            folder = newFolder
-            // Folder names can't contain "/" or ":" ("John & Jane 1:1" becomes "John & Jane 1-1").
-            newName = event.title.replacingOccurrences(of: "[/:]", with: "-", options: .regularExpression)
-        }
+        let suggestion = suggestedFolder(forCall: event.title, recurring: event.seriesId != nil, in: tree)
+        folder = pickerValue(suggestion)
+        if case .new(let name) = suggestion { newName = name }
     }
 
     private func refreshDevices() async {
@@ -311,10 +300,7 @@ struct NewRecordingView: View {
     /// another folder, chosen by hand: that folder is taken again, so the brief is still the call's.
     private func takeBriefFolder() {
         suggested = folder
-        let kept = model.briefs[event?.id].map { (folder: $0.folder, suggested: $0.suggested) }
-        folder = folderForRecording(suggested: suggested, brief: kept) {
-            $0 == topLevel || $0 == newFolder || model.library.tree?.find($0)?.kind == .folder
-        }
+        folder = folderTaken(suggested: suggested, brief: model.briefs[event?.id], tree: model.library.tree)
         forgetBriefForAnotherFolder()
     }
 
@@ -331,7 +317,7 @@ struct NewRecordingView: View {
     /// The call's earlier meetings, newest first: the chosen folder's, or for a calendar call that
     /// has none there, the ones with its title.
     private func earlier(in tree: TreeNode) -> [String] {
-        earlierMeetings(in: tree, folder: folder == newFolder || folder == topLevel ? "" : folder, eventTitle: event?.title).map(\.path)
+        earlierMeetingPaths(in: tree, folder: folder, eventTitle: event?.title)
     }
 
     /// Which earlier meetings have a summary is read from their files, off the main thread.

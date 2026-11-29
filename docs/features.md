@@ -15,9 +15,9 @@ Everything Oatcake does today, with a link to where each is described. Planned w
 - The open to-dos from the latest earlier meeting in the same folder on the record screen, to tick
   off.
   [Record](how-it-works.md#1-record)
-- A brief before a call, written when you ask for it on the record screen: what was agreed last
-  time and what's still open, from the summaries and to-dos of the earlier meetings in the same
-  folder, with links to them. [Record](how-it-works.md#1-record)
+- A brief before a call, written when you ask for it on Home or the record screen: what was agreed
+  last time and what's still open, from the summaries and to-dos of the earlier meetings in the
+  same folder, with links to them. [Record](how-it-works.md#1-record)
 - Live transcript beside your notes, transcribed on the Mac as the call goes.
   [Live transcript](how-it-works.md#live-transcript)
 - Voices named in the live transcript: people Oatcake knows by voice, and anyone you name by
@@ -50,11 +50,11 @@ Everything Oatcake does today, with a link to where each is described. Planned w
 
 ## Calendar
 
-- Upcoming calls from private iCal feeds and this Mac's own calendars, in one list on Home and in
-  the sidebar, with a coloured dot for each source calendar. The names and dots are shown in Record
-  a call, and the dots carry over to saved meetings. [Calendar settings](settings.md#calendars)
-- Clicking a call under Upcoming, on Home or in the sidebar, opens Record a call for it, in the
-  folder named like it or a new one for a recurring meeting. [Calendar settings](settings.md#calendars)
+- Upcoming calls from private iCal feeds and this Mac's own calendars, in one list in the sidebar
+  and the next two on Home, with a coloured dot for each source calendar. The names and dots are
+  shown in Record a call, and the dots carry over to saved meetings. [Calendar settings](settings.md#calendars)
+- Clicking a call under Upcoming in the sidebar, or its **Record** on Home, opens Record a call for
+  it, in the folder named like it or a new one for a recurring meeting. [Calendar settings](settings.md#calendars)
 - **Join the call** on Home opens a Meet, Zoom or Teams call without recording it.
   [Calendar settings](settings.md#calendars)
 - Reminders before each call (5 minutes before, or several, from a minute to an hour before),
@@ -136,7 +136,8 @@ Everything Oatcake does today, with a link to where each is described. Planned w
 
 ## Meetings
 
-- Home: upcoming calls with **Join the call**, your next open to-dos to tick off or add to, and
+- Home: your next two calls, each with **Record**, its brief and, on now or next, **Join the
+  call**; your three latest meetings; your own open to-dos due soonest, to tick off or add to; and
   Ask across every meeting. [The window](how-it-works.md#the-window)
 - A window laid out as Mail's: the sidebar, a folder's meetings and the meeting, or the sidebar
   and one screen for Home, To-dos, People, recording and Who's who. It narrows to about half a laptop's

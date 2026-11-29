@@ -1,8 +1,8 @@
 // A brief before a call: what was agreed last time and what's still open, written by the model on
 // this Mac from the call's earlier meetings, with a link to the meeting each point comes from. It's
-// written when it's asked for on Record a call, and never saved. The model is given each meeting's
-// summary and to-dos and nothing else: not the transcript, and not your notes. A summary is what
-// you've read and put right, and a brief is no place for what it left out.
+// written when it's asked for on Record a call or Home, and never saved. The model is given each
+// meeting's summary and to-dos and nothing else: not the transcript, and not your notes. A summary
+// is what you've read and put right, and a brief is no place for what it left out.
 
 import Foundation
 
@@ -36,6 +36,66 @@ public func earlierMeetings(in tree: TreeNode, folder: String, eventTitle: Strin
 public func folderForRecording(suggested: String, brief: (folder: String, suggested: String)?, exists: (String) -> Bool) -> String {
     guard let brief, brief.suggested == suggested, exists(brief.folder) else { return suggested }
     return brief.folder
+}
+
+/// Where Record a call suggests putting a calendar call's recording, before anything is chosen.
+public enum CallFolder: Equatable, Sendable {
+    /// The top level of the Meetings folder.
+    case topLevel
+    /// A folder that's there, by its path.
+    case existing(String)
+    /// A new top-level folder, by the name it would be given.
+    case new(String)
+}
+
+/**
+ * The folder Record a call opens on for a calendar call, and Home works out its brief for: the
+ * folder named like the event (punctuation ignored), or else where the latest meeting of the same
+ * name is. Failing both, a recurring event gets a new folder named after it and a one-off goes at
+ * the top level. (Meetings.folderForEvent makes the same choice for a call started from a
+ * notification, and makes the new folder.)
+ */
+public func suggestedFolder(forCall title: String, recurring: Bool, in tree: TreeNode?) -> CallFolder {
+    if let tree, let match = matchingFolder(title, in: tree) { return .existing(match) }
+    if let earlier = tree.flatMap({ latestMeeting(titled: title, in: $0) }) {
+        let parent = (earlier.path as NSString).deletingLastPathComponent
+        return parent.isEmpty ? .topLevel : .existing(parent)
+    }
+    // Folder names can't contain "/" or ":" ("John & Jane 1:1" becomes "John & Jane 1-1").
+    return recurring ? .new(title.replacingOccurrences(of: "[/:]", with: "-", options: .regularExpression)) : .topLevel
+}
+
+/// A brief's two parts as Home shows them, side by side: the Markdown under its "Agreed last time"
+/// heading and under its "Still open" one, without the headings.
+public struct BriefParts: Equatable, Sendable {
+    public var agreed: String
+    public var stillOpen: String
+}
+
+/**
+ * A brief split at the two headings the model is asked to write it under (callBrief). A heading of
+ * any level counts, in any case and with a colon after it or not. nil when the brief doesn't have
+ * both, or has something before the first: then it isn't the brief that was asked for, and it's
+ * shown whole rather than cut up wrongly.
+ */
+public func briefParts(_ brief: String) -> BriefParts? {
+    let headings = [loose("Agreed last time"): 1, loose("Still open"): 2]
+    // Each line by the part it's in: 0 before either heading, 1 agreed last time, 2 still open.
+    var lines: [[String]] = [[], [], []]
+    var part = 0, seen = Set<Int>()
+    for line in brief.components(separatedBy: "\n") {
+        let text = line.trimmed
+        if text.range(of: #"^#{1,6}\s"#, options: .regularExpression) != nil,
+           let heading = headings[loose(text.replacingOccurrences(of: #"^#{1,6}\s+"#, with: "", options: .regularExpression))] {
+            part = heading
+            seen.insert(heading)
+            continue
+        }
+        lines[part].append(line)
+    }
+    let parts = lines.map { $0.joined(separator: "\n").trimmed }
+    guard seen == [1, 2], parts[0].isEmpty else { return nil }
+    return BriefParts(agreed: parts[1], stillOpen: parts[2])
 }
 
 /// What a brief takes from a meeting: its summary, to-dos and meeting.json, or nil when it has no
