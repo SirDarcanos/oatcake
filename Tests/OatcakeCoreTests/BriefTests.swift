@@ -81,6 +81,26 @@ import Testing
         #expect(paths("Jane and John", nil) == ["Archive/2026-10-26 1000 Jane and John"])
     }
 
+    /// Google's "this and following events" (moving a weekly call to another time) splits a series:
+    /// the later part's identifier is the first's with "_R" and when it starts from. It's still the
+    /// same call, so its brief and folder carry on from the meetings recorded before the split.
+    @Test func aSplitSeriesIsStillOne() throws {
+        let meetings = TestMeetings()
+        defer { meetings.remove() }
+        let before = "series-jane-doe@google.com", after = "series-jane-doe_R20261209T160000@google.com"
+        try meetings.write("Jane Doe/2026-12-02 1000 1-1", .summary, "- Before the move.\n", meta: meta("1:1", "12-02", series: before))
+        try meetings.write("Jane Doe/2026-12-16 1600 1-1", .summary, "- After it.\n", meta: meta("1:1", "12-16", series: after))
+        try meetings.write("John Smith/2026-12-03 1000 1-1", .summary, "- Someone else's.\n", meta: meta("1:1", "12-03", series: "series-john-smith_R20261209T160000@google.com"))
+        let tree = Meetings(root: meetings.root).tree()
+
+        #expect(earlierMeetings(in: tree, title: "1:1", series: after).map(\.path) == ["Jane Doe/2026-12-16 1600 1-1", "Jane Doe/2026-12-02 1000 1-1"])
+        #expect(earlierMeetings(in: tree, title: "1:1", series: before).map(\.path) == ["Jane Doe/2026-12-16 1600 1-1", "Jane Doe/2026-12-02 1000 1-1"])
+        #expect(latestMeeting(titled: "1:1", series: "series-jane-doe_R20261223T090000@google.com", in: tree)?.path == "Jane Doe/2026-12-16 1600 1-1")
+        // Only that ending is left out: an identifier that merely starts the same is another series.
+        #expect(!sameSeries("series-jane-doe@google.com", "series-jane-doe-2@google.com"))
+        #expect(!sameSeries(nil, before))
+    }
+
     /// A folder named like the call is its series by that name: a meeting in it that doesn't say
     /// which series it was is the call's, whatever it's called. One that says it was another's isn't.
     @Test func theFolderNamedLikeTheCall() throws {

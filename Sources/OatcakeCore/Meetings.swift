@@ -513,6 +513,18 @@ public func matchingFolder(_ title: String, in tree: TreeNode) -> String? {
 }
 
 /**
+ * Whether a meeting recorded from the recurring event `recorded` (MeetingMeta.series) is of the
+ * series `series`. Google's "this and following events" splits a series in two, and the later
+ * part's identifier is the first's with "_R" and the date and time it starts from
+ * ("abc_R20261209T160000@google.com"): moving a weekly call to another time does that, and it's
+ * still the same call, so that ending is left out of both.
+ */
+public func sameSeries(_ recorded: String?, _ series: String) -> Bool {
+    let unsplit = { (id: String) in id.replacingOccurrences(of: #"_R\d{8}T\d{6}Z?"#, with: "", options: .regularExpression) }
+    return recorded.map(unsplit) == unsplit(series)
+}
+
+/**
  * The most recent meeting of a call's series: the latest recorded from the same recurring calendar
  * event (`series`, MeetingMeta.series), whatever it's called, when there's one. Otherwise the latest
  * with this title, compared as loosely as folder names are, and for a call with a series not one
@@ -520,7 +532,7 @@ public func matchingFolder(_ title: String, in tree: TreeNode) -> String? {
  */
 public func latestMeeting(titled title: String, series: String? = nil, in tree: TreeNode) -> TreeNode? {
     let latest = { (meetings: [TreeNode]) in meetings.max { ($0.startedAt ?? .distantPast, $0.name) < ($1.startedAt ?? .distantPast, $1.name) } }
-    if let series, let same = latest(tree.allMeetings.filter { $0.series == series }) { return same }
+    if let series, let same = latest(tree.allMeetings.filter { sameSeries($0.series, series) }) { return same }
     let key = loose(title)
     guard !key.isEmpty else { return nil }
     let named = { (m: TreeNode) in m.title ?? withoutFolderDate(m.name) }

@@ -230,8 +230,9 @@ meetings that share its folder or its title (everyone's "1:1"):
 - A call with no series to tell apart (a one-off event, or no event) goes by its title alone: the
   event's, or for a call with no event the one it'll be saved under, typed or, left blank, the
   folder's name. A call with neither has no brief. The brief follows the title as you type it.
-- A series changed with Google's "this and following events" gets a new identifier from then on,
-  which makes it a new series: its brief starts again with the calls recorded since.
+- A series changed with Google's "this and following events" (a weekly call moved to another
+  time, say) gets a new identifier from then on: the old one with `_R` and the date and time it
+  starts from. Oatcake leaves that ending out, so it's still the same series.
 
 A brief is only written when you ask for one, here or with **Write brief** under the call on
 Home, and **Write it again** replaces it. It's shown as on Home: named after the newest meeting
