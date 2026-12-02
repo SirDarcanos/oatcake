@@ -1,5 +1,5 @@
 // A brief before a call: what was agreed last time and what's still open, written by the model on
-// this Mac from the call's earlier meetings, with a link to the meeting each point comes from. It's
+// this Mac from the earlier meetings of the call's series, with a link to the meeting each point comes from. It's
 // written when it's asked for on Record a call or Home, and never saved. The model is given each
 // meeting's summary and to-dos and nothing else: not the transcript, and not your notes. A summary
 // is what you've read and put right, and a brief is no place for what it left out.
@@ -12,17 +12,24 @@ private let briefMeetings = 3
 private let briefLooksBack = 8
 
 /**
- * The earlier meetings of a call about to be recorded into `folder`, newest first: the meetings in
- * that folder, which is where a series lives. The top level ("") isn't a series, and a folder can
- * have no meetings in it yet. Then a calendar event's earlier meetings are the ones with its title
- * (compared as loosely as folder names are), wherever they're kept.
+ * A call's earlier meetings, newest first: its own series' and no other's, wherever the call is
+ * saved. A meeting recorded from the same recurring calendar event (`series`) is in, whatever it's
+ * called and wherever it's kept; one recorded from another series is out, whatever its title or
+ * folder, since a title like "1:1" can be several people's series and a folder can hold several.
+ * A meeting that doesn't say which series it was (saved before series were kept, imported, or not
+ * recorded from a recurring event) is in when it has the call's title, compared as loosely as
+ * folder names are, or is in the folder named like the call, which is the series by its name. So
+ * is any meeting for a call with no series of its own (no calendar event, or a one-off): it has
+ * only its title to go by. With no title either, there are none.
  */
-public func earlierMeetings(in tree: TreeNode, folder: String, eventTitle: String? = nil) -> [TreeNode] {
-    let chosen = folder.isEmpty ? nil : tree.find(folder)
-    let inFolder = chosen?.kind == .folder ? chosen?.meetings ?? [] : []
-    if !inFolder.isEmpty { return inFolder.sorted(by: newestFirst) }
-    guard let key = eventTitle.map(loose), !key.isEmpty else { return [] }
-    return tree.allMeetings.filter { loose($0.title ?? withoutFolderDate($0.name)) == key }.sorted(by: newestFirst)
+public func earlierMeetings(in tree: TreeNode, title: String, series: String?) -> [TreeNode] {
+    let key = loose(title)
+    let named = key.isEmpty ? nil : matchingFolder(title, in: tree)
+    return tree.allMeetings.filter { meeting in
+        if let series, let recorded = meeting.series { return recorded == series }
+        guard !key.isEmpty else { return false }
+        return loose(meeting.title ?? withoutFolderDate(meeting.name)) == key || (meeting.path as NSString).deletingLastPathComponent == named
+    }.sorted(by: newestFirst)
 }
 
 /**
@@ -49,15 +56,15 @@ public enum CallFolder: Equatable, Sendable {
 }
 
 /**
- * The folder Record a call opens on for a calendar call, and Home works out its brief for: the
- * folder named like the event (punctuation ignored), or else where the latest meeting of the same
- * name is. Failing both, a recurring event gets a new folder named after it and a one-off goes at
- * the top level. (Meetings.folderForEvent makes the same choice for a call started from a
+ * The folder Record a call opens on for a calendar call, and Home keeps its brief with: the folder
+ * named like the event (punctuation ignored), or else where the latest meeting of its series is
+ * (latestMeeting). Failing both, a recurring event gets a new folder named after it and a one-off
+ * goes at the top level. (Meetings.folderForEvent makes the same choice for a call started from a
  * notification, and makes the new folder.)
  */
-public func suggestedFolder(forCall title: String, recurring: Bool, in tree: TreeNode?) -> CallFolder {
+public func suggestedFolder(forCall title: String, recurring: Bool, series: String? = nil, in tree: TreeNode?) -> CallFolder {
     if let tree, let match = matchingFolder(title, in: tree) { return .existing(match) }
-    if let earlier = tree.flatMap({ latestMeeting(titled: title, in: $0) }) {
+    if let earlier = tree.flatMap({ latestMeeting(titled: title, series: series, in: $0) }) {
         let parent = (earlier.path as NSString).deletingLastPathComponent
         return parent.isEmpty ? .topLevel : .existing(parent)
     }

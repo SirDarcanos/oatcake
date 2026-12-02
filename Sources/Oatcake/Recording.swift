@@ -47,10 +47,10 @@ final class RecordingController {
     private let calendar: CalendarController
     /// The language model, fetched while the first call is recorded.
     private let downloads: ModelDownloads
-    /// The folder in the Meetings folder that an event's recording goes in (its title, and whether it recurs).
-    var folderForEvent: @MainActor (_ title: String, _ recurring: Bool) throws -> String = { _, _ in "" }
+    /// The folder in the Meetings folder that an event's recording goes in.
+    var folderForEvent: @MainActor (CalendarEvent) throws -> String = { _ in "" }
     /// The summary template an event's recording starts with, as Record a call would suggest it.
-    var summaryTemplateForEvent: @MainActor (_ title: String) -> String? = { _ in nil }
+    var summaryTemplateForEvent: @MainActor (CalendarEvent) -> String? = { _ in nil }
     /// A recording has started, for this calendar event or for none, however it was started (Record a
     /// call, a reminder's button, the "On a call?" notice).
     var began: @MainActor (_ eventId: String?) -> Void = { _ in }
@@ -183,7 +183,7 @@ final class RecordingController {
         // Already recording: go back to that recording rather than start a second.
         if active.isEmpty {
             do {
-                let folder = try folderForEvent(event.title, event.seriesId != nil)
+                let folder = try folderForEvent(event)
                 try startRecording(title: event.title, folder: folder, options: startOptions(event))
             } catch {
                 // Said in Oatcake's window and as a notification: the call's own window is in front by now,
@@ -209,9 +209,9 @@ final class RecordingController {
     /// have suggested: nobody is shown it to choose, so it's the one its last meeting had.
     private func startOptions(_ event: CalendarEvent) -> Recordings.StartOptions {
         let others = otherAttendees(event, myName: config.myName)
-        return .init(eventId: event.id, prep: PrepNotes.load(event.id),
+        return .init(eventId: event.id, series: event.seriesId, prep: PrepNotes.load(event.id),
                      attendees: others.map(attendeeName), attendeeEmails: attendeeEmails(others),
-                     summaryTemplate: summaryTemplateForEvent(event.title), calendarIDs: calendar.sourceIDs(for: event))
+                     summaryTemplate: summaryTemplateForEvent(event), calendarIDs: calendar.sourceIDs(for: event))
     }
 
     /// The link to the call being recorded, when it was started from a calendar event that has one.
@@ -689,7 +689,7 @@ final class RecordingController {
         guard active.isEmpty else { return selection = .live }
         do {
             if let event = noticedCallEvent {
-                let folder = try folderForEvent(event.title, event.seriesId != nil)
+                let folder = try folderForEvent(event)
                 try startRecording(title: event.title, folder: folder, options: startOptions(event))
             } else {
                 try startRecording(title: "Untitled meeting", folder: "", options: .init())

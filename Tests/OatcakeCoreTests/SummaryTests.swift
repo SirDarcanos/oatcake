@@ -300,6 +300,8 @@ import Testing
         let first = try saveCall("first", started: "2026-11-10T14:00:00Z", template: "Weekly update")
         #expect(try store.read(first).summary.isEmpty)
         #expect(try store.read(first).meta.template == "Weekly update")
+        // Not started from a recurring calendar event: there's no series to keep.
+        #expect(!readText(store.root.appendingPathComponent(first).appendingPathComponent("meeting.json")).contains("series"))
         #expect(latestMeeting(titled: "Weekly Sync!", in: store.tree())?.summaryTemplate == "Weekly update")
         // What a recording of the next "Weekly sync" starts with, whichever way it's started: the
         // last one's template, unless that has gone from Settings since, or nothing has been read.

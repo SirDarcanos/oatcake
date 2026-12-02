@@ -146,7 +146,7 @@ Closed on a person's page, it opens on Home. Home
 shows your next two calls (the rest are under Upcoming in the sidebar), each with **Record**,
 which opens Record a call for it, and **Join the call** beside the one on now or next;
 right-click one to ignore it. The sidebar's **Record a call** button is beside it, or **Return to
-the call** during a call. When a call's folder has earlier meetings with a summary, the call has
+the call** during a call. When a call's series has earlier meetings with a summary, the call has
 its [brief](#1-record) under it: **Write brief** asks the model on your Mac for it, as Record a
 call does, and once it's written, what was agreed last time sits beside what's still open, each
 point linked to the meeting it comes from, as one piece of text to select and copy. Opening Home
@@ -212,25 +212,41 @@ that has any (ticking one updates its `todo.md`), and takes prep notes, which op
 notes: type them one at a time or paste a list, which becomes a note per line. They're kept for
 that call until it's recorded (for about 30 days), so you can write them ahead and come back.
 
-When that folder has earlier meetings with a summary, the screen has a **Brief** section too.
-**Write a brief** asks the model on your Mac what was agreed last time and what's still open, in a
-few points each, every point linked to the meeting it comes from. The model gets the summaries and
-to-dos (not the transcripts or your notes, so a summary goes without its **Your notes** section
-and its times) of the latest three meetings that have a summary, looked for among the folder's
-latest eight. A calendar call that goes at the top level, or in a folder
-with no meetings yet, gets the latest meetings with its title instead. A brief is only written
-when you ask for one, here or with **Write brief** under the call on Home, and **Write it again**
-replaces it. It's shown as on Home: named after the newest meeting it's written from, with what
-was agreed last time beside what's still open (one above the other in a narrow window). Each is
-text to select and copy, and web links in it are shown as text. A link to a meeting opens it, and
-⌘[ comes back to Record a call. Coming back to the call's screen, the brief, the folder it was
-written for and your prep notes are there; a title you had typed isn't. The brief is kept until the
-call is recorded, however that's started, or you quit Oatcake. It's never saved, and isn't carried
-into the call's notes. Choosing another folder clears it.
+When the call's series has earlier meetings with a summary, the screen has a **Brief** section
+too. **Write a brief** asks the model on your Mac what was agreed last time and what's still open,
+in a few points each, every point linked to the meeting it comes from. The model gets the
+summaries and to-dos (not the transcripts or your notes, so a summary goes without its **Your
+notes** section and its times) of the latest three meetings that have a summary, looked for among
+the series' latest eight. A brief only comes from the call's own series, never from other
+meetings that share its folder or its title (everyone's "1:1"):
+
+- A call recorded from a recurring calendar event keeps that event's series with its meeting (in
+  `meeting.json`; see [Save](#4-save)). The series' later calls are briefed from those meetings,
+  whatever they've been renamed and wherever they've been moved, and never from one recorded from
+  another series, whatever its title or folder.
+- A meeting that doesn't say which series it was (saved before Oatcake kept series, imported, or
+  not from a recurring event) counts when it has the call's title, capitals and punctuation aside,
+  or is in the folder named like the call: "John & Jane 1-1" is the series "John & Jane 1:1".
+- A call with no series to tell apart (a one-off event, or no event) goes by its title alone: the
+  event's, or for a call with no event the one it'll be saved under, typed or, left blank, the
+  folder's name. A call with neither has no brief. The brief follows the title as you type it.
+- A series changed with Google's "this and following events" gets a new identifier from then on,
+  which makes it a new series: its brief starts again with the calls recorded since.
+
+A brief is only written when you ask for one, here or with **Write brief** under the call on
+Home, and **Write it again** replaces it. It's shown as on Home: named after the newest meeting
+it's written from, with what was agreed last time beside what's still open (one above the other in
+a narrow window). Each is text to select and copy, and web links in it are shown as text. A link to
+a meeting opens it, and ⌘[ comes back to Record a call. Coming back to the call's screen, the
+brief, the folder it was written for and your prep notes are there; a title you had typed isn't,
+and nor is a brief written for that title. The brief is kept until the call is recorded, however
+that's started, or you quit Oatcake. It's never saved, and isn't carried into the call's notes.
+Choosing another folder clears it.
 
 If you've set up [summary templates](settings.md#summaries), choose one on **Record a call**.
-For a calendar event, Oatcake suggests the template from the latest saved meeting with the same
-title, or **Default** if there isn't a matching template. You can change the choice for this
+For a calendar event, Oatcake suggests the template from the latest saved meeting of its series
+(failing one, the latest with the same title that isn't another series'), or **Default** if there
+isn't a matching template. You can change the choice for this
 recording. Oatcake keeps it with the saved meeting and uses it for the first summary, whether
 that's written automatically or later. Selecting a template doesn't turn on automatic summaries.
 A recording started from a reminder's button or a call notice doesn't pass through **Record a
@@ -459,8 +475,10 @@ suggested again (and the call saved) when Oatcake next opens.
 The meeting is a folder in the folder you picked: `2026-11-05 1400 Weekly sync/` with
 `summary.md`, `todo.md` (action items, as `- [ ] Task — Owner — due Fri, Oct 30 — [12:34]`),
 `transcript.md`, `notes.md` (your own notes, untouched; prep notes have no time) and
-`meeting.json` (title, times, participants, and for a call that was paused its `length`: the
-seconds recorded), plus `draft.md` once you've written a
+`meeting.json` (title, times, participants, for a call that was paused its `length`: the
+seconds recorded, and for a call recorded from a recurring calendar event its `series`: the
+invite's own identifier, which every occurrence shares, so the series' later calls know the
+meeting as theirs), plus `draft.md` once you've written a
 [draft for sharing](#draft-for-sharing) and `chapters.md` (the call's topics and the time each
 starts, as `- [12:34] Pricing`) for a call of ten minutes or more. A long turn in the transcript
 is broken at a pause about every half minute, each part with its own time.

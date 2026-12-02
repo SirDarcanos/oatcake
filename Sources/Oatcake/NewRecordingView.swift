@@ -108,7 +108,7 @@ struct NewRecordingView: View {
 
     /**
      * Where a calendar event's recording goes: the folder named like the event (punctuation ignored),
-     * or else where the latest meeting of the same name is. Failing both, a recurring event gets a new
+     * or else where the latest meeting of its series is. Failing both, a recurring event gets a new
      * folder named after it and a one-off goes at the top level. Without an event, the folder selected
      * in the sidebar. (Meetings.folderForEvent makes the same choice for a call started from a notification.)
      */
@@ -121,8 +121,8 @@ struct NewRecordingView: View {
             return
         }
         let tree = model.library.tree
-        summaryTemplate = suggestedSummaryTemplate(for: event.title, in: tree, config: model.config)
-        let suggestion = suggestedFolder(forCall: event.title, recurring: event.seriesId != nil, in: tree)
+        summaryTemplate = suggestedSummaryTemplate(for: event.title, series: event.seriesId, in: tree, config: model.config)
+        let suggestion = suggestedFolder(forCall: event.title, recurring: event.seriesId != nil, series: event.seriesId, in: tree)
         folder = pickerValue(suggestion)
         if case .new(let name) = suggestion { newName = name }
     }
@@ -289,8 +289,14 @@ struct NewRecordingView: View {
 
     // MARK: Brief
 
-    /// This call's brief, when it was written for the folder that's chosen.
-    private var brief: CallBrief? { model.briefs[event?.id].flatMap { $0.folder == folder ? $0 : nil } }
+    /// This call's brief, when it was written for the folder that's chosen and the title its earlier
+    /// meetings are looked for by.
+    private var brief: CallBrief? { model.briefs[event?.id].flatMap { $0.folder == folder && $0.title == briefTitle ? $0 : nil } }
+
+    /// What the call's earlier meetings are looked for by, besides a recurring event's series: the
+    /// event's title, or for a call with no event the title it'll be saved under (as `start` gives
+    /// it), except "Untitled meeting", which names no series: with no title or folder there are none.
+    private var briefTitle: String { event?.title ?? (title.trimmed.isEmpty ? folderName : title.trimmed) }
 
     /// The screen is made again each time it's come back to (Back from a meeting the brief links to,
     /// say), on the folder `setUp` suggests. A brief kept for this call may have been written for
@@ -301,35 +307,35 @@ struct NewRecordingView: View {
         forgetBriefForAnotherFolder()
     }
 
-    /// A brief is written from the chosen folder's meetings, so one written for another folder isn't
-    /// this call's any more: it goes, and one still being written is stopped.
+    /// A brief is kept with the folder chosen when it was asked for, which coming back to the screen
+    /// chooses again (takeBriefFolder). Choosing another lets it go, and one still being written is
+    /// stopped, so the folder taken again is never one you've since moved away from.
     private func forgetBriefForAnotherFolder() {
         if let kept = model.briefs[event?.id], kept.folder != folder { model.briefs.forget(event?.id) }
     }
 
-    /// Looked for again when the folder changes, and when anything in the Meetings folder does: a
-    /// summary may have been written since.
-    private var briefKey: String { "\(folder)\n\(model.library.diskVersion)" }
+    /// Looked for again when the title the call's earlier meetings are looked for by changes (a call
+    /// with no event, as its title is typed or its folder chosen), and when anything in the Meetings
+    /// folder does: a summary may have been written since.
+    private var briefKey: String { "\(briefTitle)\n\(model.library.diskVersion)" }
 
-    /// The call's earlier meetings, newest first: the chosen folder's, or for a calendar call that
-    /// has none there, the ones with its title.
-    private func earlier(in tree: TreeNode) -> [String] {
-        earlierMeetingPaths(in: tree, folder: folder, eventTitle: event?.title)
-    }
-
-    /// Which earlier meetings have a summary is read from their files, off the main thread.
+    /// Which of the call's earlier meetings have a summary: found, and read from their files, off the
+    /// main thread.
     private func loadBriefSources() async {
         guard let tree = model.library.tree else { return }
-        let meetings = model.library.meetings, earlier = earlier(in: tree)
-        let found = await Task.detached { OatcakeCore.briefSources(meetings, earlier: earlier) }.value
-        // Another folder was chosen meanwhile: its own read is on its way.
+        let meetings = model.library.meetings, title = briefTitle, series = event?.seriesId
+        let found = await offTaskThreads {
+            OatcakeCore.briefSources(meetings, earlier: earlierMeetingPaths(in: tree, title: title, series: series))
+        }
+        // The title changed meanwhile: its own read is on its way.
         if !Task.isCancelled { briefSources = found }
     }
 
     /// From the meetings as they are when it's asked for, not as they were when the section was drawn.
     private func writeBrief() {
         guard let tree = model.library.tree else { return }
-        model.briefs.write(for: event?.id, folder: folder, suggested: suggested, earlier: earlier(in: tree), config: model.config,
+        model.briefs.write(for: event?.id, folder: folder, suggested: suggested, title: briefTitle,
+                           earlier: earlierMeetingPaths(in: tree, title: briefTitle, series: event?.seriesId), config: model.config,
                            downloads: model.downloads, meetings: model.library.meetings)
     }
 
@@ -451,7 +457,7 @@ struct NewRecordingView: View {
             let notes = prep + prepLines(prepDraft)
             let name = title.trimmed.isEmpty ? (folderName.isEmpty ? "Untitled meeting" : folderName) : title.trimmed
             try model.recording.startRecording(title: name, folder: target,
-                                     options: .init(eventId: event?.id, prep: notes,
+                                     options: .init(eventId: event?.id, series: event?.seriesId, prep: notes,
                                                     attendees: event.map { others($0).map(attendeeName) } ?? [],
                                                     attendeeEmails: event.map { attendeeEmails(others($0)) } ?? [:],
                                                     summaryTemplate: model.config.summaryTemplate(named: summaryTemplate)?.name,

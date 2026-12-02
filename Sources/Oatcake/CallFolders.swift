@@ -1,5 +1,5 @@
-// A call's folder as Record a call's folder picker has it, shared with Home: Home works out a call's
-// brief for the folder Record a call would open on, so a brief written in one is the call's in the other.
+// A call's folder as Record a call's folder picker has it, shared with Home: Home keeps a call's brief
+// with the folder Record a call would open on, so a brief written in one is the call's in the other.
 
 import OatcakeCore
 
@@ -24,8 +24,8 @@ func folderTaken(suggested: String, brief: CallBrief?, tree: TreeNode?) -> Strin
     }
 }
 
-/// The call's earlier meetings (their paths, newest first) for a folder as the picker has it: that
-/// folder's, or for a calendar call that has none there, the ones with its title.
-func earlierMeetingPaths(in tree: TreeNode, folder: String, eventTitle: String?) -> [String] {
-    earlierMeetings(in: tree, folder: folder == newFolder || folder == topLevel ? "" : folder, eventTitle: eventTitle).map(\.path)
+/// A call's earlier meetings (their paths, newest first): its series', whichever folder it goes in
+/// (see earlierMeetings).
+func earlierMeetingPaths(in tree: TreeNode, title: String, series: String?) -> [String] {
+    earlierMeetings(in: tree, title: title, series: series).map(\.path)
 }
