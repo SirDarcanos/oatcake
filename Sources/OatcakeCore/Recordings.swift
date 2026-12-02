@@ -271,9 +271,9 @@ public enum Recordings {
      * A recording whose recorder stopped without writing meta.json: it crashed, was killed, or never got
      * past the permission prompt. Writes a meta.json from what's on disk, so the audio it did capture is
      * processed like any other recording (and can be discarded from Needs review if there's nothing).
-     * Where each track starts, and where it was paused, is in the recorder's last status; a track
-     * with audio that it doesn't give a start for is taken as starting with the recording, a guess
-     * Who's who mentions.
+     * Where each track starts (and when the first of them did), and where it was paused, is in the
+     * recorder's last status; a track with audio that it doesn't give a start for is taken as
+     * starting with the recording, a guess Who's who mentions.
      */
     public static func finishInterrupted(_ rec: Recording) {
         let fm = FileManager.default
@@ -285,7 +285,8 @@ public enum Recordings {
         let mic = status?.micOffset, system = status?.systemOffset
         let guessed = (mic == nil && size(rec.dir.appendingPathComponent(RecorderFile.micTrack)) > 0)
             || (system == nil && size(rec.dir.appendingPathComponent(RecorderFile.systemTrack)) > 0)
-        let meta = RecorderMeta(startedAt: isoString(rec.startedAt), endedAt: isoString(modified),
+        // A status from a recorder that didn't say counts its offsets from when it started, which is about when Record was pressed.
+        let meta = RecorderMeta(startedAt: status?.startedAt ?? isoString(rec.startedAt), endedAt: isoString(modified),
                                 micOffset: mic ?? 0, systemOffset: system ?? 0, interrupted: guessed ? true : nil,
                                 micPauses: status?.micPauses, systemPauses: status?.systemPauses)
         if let text = try? encodeJSON(meta) { try? writeAtomic(rec.dir.appendingPathComponent(RecorderFile.meta), text) }

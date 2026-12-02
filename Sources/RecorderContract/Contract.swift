@@ -67,7 +67,8 @@ public struct RecorderStatus: Codable, Equatable, Sendable {
     public var state: State
     /// Why it stopped, in words for the person recording.
     public var error: String?
-    /// Seconds recorded so far: the time since recording started, without the time spent paused.
+    /// Seconds recorded so far: the time since the first audio arrived on either track, without the
+    /// time spent paused. 0 until some has.
     public var elapsed: Double?
     /// True while the recording is paused (the state is still `recording`): nothing is being written
     /// to either track.
@@ -81,13 +82,15 @@ public struct RecorderStatus: Codable, Equatable, Sendable {
     public var systemLevel: Double?
     /// The input being recorded right now; nil when there's none.
     public var micDevice: MicChoice?
-    /// Seconds from the start to each track's first sample, once it has one: what meta.json will say,
-    /// kept here as well for a recorder that goes without finishing.
+    /// Seconds from the start to each track's first sample, once it has one, and when that start was
+    /// (ISO 8601): what meta.json will say, kept here as well for a recorder that goes without finishing.
     public var micOffset: Double?
     public var systemOffset: Double?
+    public var startedAt: String?
 
     public init(state: State, error: String? = nil, elapsed: Double? = nil, micLevel: Double? = nil, systemLevel: Double? = nil, micDevice: MicChoice? = nil,
-                micOffset: Double? = nil, systemOffset: Double? = nil, paused: Bool? = nil, micPauses: [Double]? = nil, systemPauses: [Double]? = nil) {
+                micOffset: Double? = nil, systemOffset: Double? = nil, startedAt: String? = nil, paused: Bool? = nil, micPauses: [Double]? = nil,
+                systemPauses: [Double]? = nil) {
         self.state = state
         self.error = error
         self.elapsed = elapsed
@@ -99,16 +102,20 @@ public struct RecorderStatus: Codable, Equatable, Sendable {
         self.micDevice = micDevice
         self.micOffset = micOffset
         self.systemOffset = systemOffset
+        self.startedAt = startedAt
     }
 }
 
 /// meta.json: what the recorder knows about the recording once it's over.
 public struct RecorderMeta: Codable, Equatable, Sendable {
-    /// ISO 8601.
+    /// ISO 8601. When the first audio arrived on either track (RecordingStart), or when the recorder
+    /// started if none ever did. Recorders up to 0.7.0 wrote when they started, before any wait for
+    /// permission, with offsets counted from then: those still line up, wait and all.
     public var startedAt: String
     public var endedAt: String
-    /// Seconds from startedAt to each track's first sample, for lining the two up. Time spent paused
-    /// before that sample isn't counted: it isn't in the other track either.
+    /// Seconds from startedAt to each track's first sample, for lining the two up: 0 for the track
+    /// that started first. Time spent paused before that sample isn't counted: it isn't in the other
+    /// track either.
     public var micOffset: Double
     public var systemOffset: Double
     /// Written by Oatcake, not the recorder: the recorder went without finishing and without saying

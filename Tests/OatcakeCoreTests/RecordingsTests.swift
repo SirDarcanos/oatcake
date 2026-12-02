@@ -163,16 +163,17 @@ import Testing
         Recordings.finishInterrupted(rec)
         #expect(readText(dir.appendingPathComponent("meta.json")) == "{}")
 
-        // Its last status said where each track starts: the tracks line up, and nothing is a guess.
+        // Its last status said where each track starts, and when the first did: the tracks line up,
+        // nothing is a guess, and the recording starts with its audio.
         let id2 = "2026-11-10T15-00-00-000Z"
         let dir2 = try make(id2, in: recordings, files: [
-            "status.json": try encodeJSON(RecorderStatus(state: .recording, elapsed: 1500, micOffset: 1200.5, systemOffset: 0.2)),
+            "status.json": try encodeJSON(RecorderStatus(state: .recording, elapsed: 1500, micOffset: 1200.5, systemOffset: 0, startedAt: "2026-11-10T15:01:21Z")),
         ])
         try Data(count: 3200).write(to: dir2.appendingPathComponent("mic.pcm"))
         try Data(count: 3200).write(to: dir2.appendingPathComponent("system.pcm"))
         Recordings.finishInterrupted(try #require(Recordings.get(id2, recordings: recordings)))
         let known = try readJSON(RecorderMeta.self, dir2.appendingPathComponent("meta.json"))
-        #expect(known.micOffset == 1200.5 && known.systemOffset == 0.2 && known.interrupted == nil)
+        #expect(known.micOffset == 1200.5 && known.systemOffset == 0 && known.interrupted == nil && known.startedAt == "2026-11-10T15:01:21Z")
     }
 
     /// Pause and Resume are asked for through the recording's folder, and where the recorder says it
