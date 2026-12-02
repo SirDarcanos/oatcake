@@ -120,6 +120,22 @@ import Testing
                 == ["\(folder)/2026-11-10 1000 Interview", "\(folder)/2026-11-09 1000 Catch-up", "\(folder)/2026-11-02 1000 1-1 with Jane"])
     }
 
+    /// A call with no event left untitled is saved in the folder chosen, under its name: that folder
+    /// is the one named like it, not another of the same name somewhere else.
+    @Test func theFolderChosenOfTwoWithOneName() throws {
+        let meetings = TestMeetings()
+        defer { meetings.remove() }
+        try meetings.write("Clients/Hiring/2026-11-09 1000 Agency call", .summary, "- Theirs.\n", meta: meta("Agency call", "11-09"))
+        try meetings.write("Team/Hiring/2026-11-02 1000 Panel", .summary, "- Ours.\n", meta: meta("Panel", "11-02"))
+        try meetings.write("Team/Hiring/2026-11-04 1000 Hiring", .summary, "- Ours too.\n", meta: meta("Hiring", "11-04"))
+        let tree = Meetings(root: meetings.root).tree()
+
+        #expect(earlierMeetings(in: tree, title: "Hiring", series: nil, named: "Team/Hiring").map(\.path)
+                == ["Team/Hiring/2026-11-04 1000 Hiring", "Team/Hiring/2026-11-02 1000 Panel"])
+        #expect(earlierMeetings(in: tree, title: "Hiring", series: nil, named: "Clients/Hiring").map(\.path)
+                == ["Clients/Hiring/2026-11-09 1000 Agency call", "Team/Hiring/2026-11-04 1000 Hiring"])
+    }
+
     /// Coming back to Record a call opens on the folder its brief was written for, when that was
     /// chosen by hand, so the brief isn't thrown away for being another folder's.
     @Test func recordACallOpensOnItsBriefsFolder() {

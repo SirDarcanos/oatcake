@@ -26,6 +26,6 @@ func folderTaken(suggested: String, brief: CallBrief?, tree: TreeNode?) -> Strin
 
 /// A call's earlier meetings (their paths, newest first): its series', whichever folder it goes in
 /// (see earlierMeetings).
-func earlierMeetingPaths(in tree: TreeNode, title: String, series: String?) -> [String] {
-    earlierMeetings(in: tree, title: title, series: series).map(\.path)
+func earlierMeetingPaths(in tree: TreeNode, title: String, series: String?, named folder: String? = nil) -> [String] {
+    earlierMeetings(in: tree, title: title, series: series, named: folder).map(\.path)
 }

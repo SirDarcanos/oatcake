@@ -298,6 +298,12 @@ struct NewRecordingView: View {
     /// it), except "Untitled meeting", which names no series: with no title or folder there are none.
     private var briefTitle: String { event?.title ?? (title.trimmed.isEmpty ? folderName : title.trimmed) }
 
+    /// The folder named like the call, when it's the one chosen: a call with no event left untitled
+    /// is saved there under the folder's name, and a folder of that name elsewhere is another.
+    private var briefFolder: String? {
+        event == nil && title.trimmed.isEmpty && folder != newFolder && folder != topLevel ? folder : nil
+    }
+
     /// The screen is made again each time it's come back to (Back from a meeting the brief links to,
     /// say), on the folder `setUp` suggests. A brief kept for this call may have been written for
     /// another folder, chosen by hand: that folder is taken again, so the brief is still the call's.
@@ -314,20 +320,26 @@ struct NewRecordingView: View {
         if let kept = model.briefs[event?.id], kept.folder != folder { model.briefs.forget(event?.id) }
     }
 
-    /// Looked for again when the title the call's earlier meetings are looked for by changes (a call
-    /// with no event, as its title is typed or its folder chosen), and when anything in the Meetings
-    /// folder does: a summary may have been written since.
-    private var briefKey: String { "\(briefTitle)\n\(model.library.diskVersion)" }
+    /// Looked for again when the title or folder the call's earlier meetings are looked for by
+    /// changes (a call with no event, as its title is typed or its folder chosen), and when anything
+    /// in the Meetings folder does: a summary may have been written since.
+    private var briefKey: String { "\(briefTitle)\n\(briefFolder ?? "")\n\(model.library.diskVersion)" }
 
     /// Which of the call's earlier meetings have a summary: found, and read from their files, off the
     /// main thread.
     private func loadBriefSources() async {
-        guard let tree = model.library.tree else { return }
-        let meetings = model.library.meetings, title = briefTitle, series = event?.seriesId
-        let found = await offTaskThreads {
-            OatcakeCore.briefSources(meetings, earlier: earlierMeetingPaths(in: tree, title: title, series: series))
+        // A call with no event asks again at each key of its title: wait for the typing to stop,
+        // since a read that's begun can't be stopped.
+        if event == nil {
+            try? await Task.sleep(for: .milliseconds(250))
+            if Task.isCancelled { return }
         }
-        // The title changed meanwhile: its own read is on its way.
+        guard let tree = model.library.tree else { return }
+        let meetings = model.library.meetings, title = briefTitle, series = event?.seriesId, named = briefFolder
+        let found = await offTaskThreads {
+            OatcakeCore.briefSources(meetings, earlier: earlierMeetingPaths(in: tree, title: title, series: series, named: named))
+        }
+        // The title or folder changed meanwhile: its own read is on its way.
         if !Task.isCancelled { briefSources = found }
     }
 
@@ -335,7 +347,8 @@ struct NewRecordingView: View {
     private func writeBrief() {
         guard let tree = model.library.tree else { return }
         model.briefs.write(for: event?.id, folder: folder, suggested: suggested, title: briefTitle,
-                           earlier: earlierMeetingPaths(in: tree, title: briefTitle, series: event?.seriesId), config: model.config,
+                           earlier: earlierMeetingPaths(in: tree, title: briefTitle, series: event?.seriesId, named: briefFolder),
+                           config: model.config,
                            downloads: model.downloads, meetings: model.library.meetings)
     }
 

@@ -20,11 +20,14 @@ private let briefLooksBack = 8
  * recorded from a recurring event) is in when it has the call's title, compared as loosely as
  * folder names are, or is in the folder named like the call, which is the series by its name. So
  * is any meeting for a call with no series of its own (no calendar event, or a one-off): it has
- * only its title to go by. With no title either, there are none.
+ * only its title to go by. With no title either, there are none. The folder named like the call is
+ * `named` when the caller knows it (a call with no event left untitled is saved in the folder
+ * chosen, under its name, and another folder of that name elsewhere is another), or else the first
+ * found by its name (matchingFolder).
  */
-public func earlierMeetings(in tree: TreeNode, title: String, series: String?) -> [TreeNode] {
+public func earlierMeetings(in tree: TreeNode, title: String, series: String?, named folder: String? = nil) -> [TreeNode] {
     let key = loose(title)
-    let named = key.isEmpty ? nil : matchingFolder(title, in: tree)
+    let named = key.isEmpty ? nil : folder ?? matchingFolder(title, in: tree)
     return tree.allMeetings.filter { meeting in
         if let series, meeting.series != nil { return sameSeries(meeting.series, series) }
         guard !key.isEmpty else { return false }
