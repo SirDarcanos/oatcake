@@ -93,7 +93,8 @@ import Testing
     @Test func statesFromFiles() throws {
         let recordings = try folder()
         defer { try? FileManager.default.removeItem(at: recordings) }
-        let meta = try encodeJSON(RecorderMeta(startedAt: "2026-11-10T14:00:00Z", endedAt: "2026-11-10T14:30:00Z", micOffset: 0.2, systemOffset: 0.1))
+        // Its audio started a minute and 21 seconds after Record was pressed (macOS asked about the microphone).
+        let meta = try encodeJSON(RecorderMeta(startedAt: "2026-11-10T14:01:21Z", endedAt: "2026-11-10T14:30:00Z", micOffset: 0.2, systemOffset: 0))
         _ = try make("2026-11-10T14-00-00-000Z", in: recordings)
         _ = try make("2026-11-11T14-00-00-000Z", in: recordings, files: ["meta.json": meta])
         _ = try make("2026-11-12T14-00-00-000Z", in: recordings, files: ["meta.json": meta, "analysis.json": "{}"])
@@ -107,6 +108,8 @@ import Testing
         #expect(all.map(\.state) == [.saved, .processed, .recorded, .recording])
         #expect(all.first?.id == "2026-11-13T14-00-00-000Z" && all.first?.folder == "Team" && all.first?.attendees == ["Jane"])
         #expect(all.first?.endedAt == parseISO("2026-11-10T14:30:00Z") && all.last?.endedAt == nil)
+        // One that's over started when its audio did, as its meeting will say; one still recording, when Record was pressed.
+        #expect(all.first?.startedAt == parseISO("2026-11-10T14:01:21Z") && all.last?.startedAt == parseISO("2026-11-10T14:00:00.000Z"))
         #expect(Recordings.get("2026-11-11T14-00-00-000Z", recordings: recordings)?.state == .recorded)
         #expect(Recordings.get("2026-11-14T14-00-00-000Z", recordings: recordings) == nil)
         #expect(Recordings.list(recordings: recordings.appendingPathComponent("nowhere")).isEmpty)

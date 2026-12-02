@@ -22,6 +22,8 @@ public struct Recording: Codable, Identifiable, Equatable, Hashable, Sendable {
     /// one). Read once, when the call is saved, to give a person Oatcake recognises their address.
     public var attendeeEmails: [String: String]?
     public var calendarIDs: [UUID]?
+    /// When its audio started (the recorder's meta.json), as its meeting will say, once it's over;
+    /// until then, when it was started (call.json), however long macOS's permission questions took.
     public var startedAt: Date
     /// When recording stopped (from the recorder's meta.json).
     public var endedAt: Date?
@@ -332,10 +334,11 @@ public enum Recordings {
             guard let call = tryJSON(CallInfo.self, dir.appendingPathComponent("call.json")) else { return nil }
             let has = { fm.exists(dir.appendingPathComponent($0)) }
             let state: Recording.State = has("saved.json") ? .saved : has("analysis.json") ? .processed : has(RecorderFile.meta) ? .recorded : .recording
-            let endedAt = tryJSON(RecorderMeta.self, dir.appendingPathComponent(RecorderFile.meta)).flatMap { parseISO($0.endedAt) }
+            let meta = tryJSON(RecorderMeta.self, dir.appendingPathComponent(RecorderFile.meta))
             return Recording(id: id, dir: dir, title: call.title, folder: call.folder, summaryTemplate: call.summaryTemplate,
                              eventId: call.eventId, attendees: call.attendees, attendeeEmails: call.attendeeEmails, calendarIDs: call.calendarIDs,
-                             startedAt: parseISO(call.startedAt) ?? Date(), endedAt: endedAt, state: state, imported: call.imported)
+                             startedAt: meta.flatMap { parseISO($0.startedAt) } ?? parseISO(call.startedAt) ?? Date(),
+                             endedAt: meta.flatMap { parseISO($0.endedAt) }, state: state, imported: call.imported)
         }
     }
 
