@@ -10,9 +10,6 @@ struct CallBrief {
     var folder: String
     /// The folder that screen had suggested, which may be another: see folderForRecording.
     var suggested: String
-    /// The title its earlier meetings were looked for by: a call with no calendar event is known by
-    /// the title it'll be saved under, and another title is another call's (earlierMeetings).
-    var title: String
     var text: String?
     var error: String?
     var writing = true
@@ -31,13 +28,11 @@ final class CallBriefs {
     subscript(event: String?) -> CallBrief? { briefs[PrepNotes.key(event)] }
 
     /// Writes a call's brief from its `earlier` meetings (their paths, newest first). A brief already
-    /// there for the same folder and title stays until the new one is ready, and if it can't be written.
-    func write(for event: String?, folder: String, suggested: String, title: String, earlier: [String], config: Config,
-               downloads: ModelDownloads, meetings: Meetings) {
+    /// there for the same folder stays until the new one is ready, and if it can't be written.
+    func write(for event: String?, folder: String, suggested: String, earlier: [String], config: Config, downloads: ModelDownloads, meetings: Meetings) {
         let key = PrepNotes.key(event)
         tasks[key]?.cancel()
-        let kept = briefs[key].flatMap { $0.folder == folder && $0.title == title ? $0.text : nil }
-        let brief = CallBrief(folder: folder, suggested: suggested, title: title, text: kept)
+        let brief = CallBrief(folder: folder, suggested: suggested, text: briefs[key].flatMap { $0.folder == folder ? $0.text : nil })
         briefs[key] = brief
         tasks[key] = Task {
             do {

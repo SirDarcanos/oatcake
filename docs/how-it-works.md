@@ -217,8 +217,8 @@ too. **Write a brief** asks the model on your Mac what was agreed last time and 
 in a few points each, every point linked to the meeting it comes from. The model gets the
 summaries and to-dos (not the transcripts or your notes, so a summary goes without its **Your
 notes** section and its times) of the latest three meetings that have a summary, looked for among
-the series' latest eight. A brief only comes from the call's own series, never from other
-meetings that share its folder or its title (everyone's "1:1"):
+the series' latest eight. A calendar call's brief only comes from its own series, never from
+other meetings that share its folder or its title (everyone's "1:1"):
 
 - A call recorded from a recurring calendar event keeps that event's series with its meeting (in
   `meeting.json`; see [Save](#4-save)). The series' later calls are briefed from those meetings,
@@ -227,9 +227,9 @@ meetings that share its folder or its title (everyone's "1:1"):
 - A meeting that doesn't say which series it was (saved before Oatcake kept series, imported, or
   not from a recurring event) counts when it has the call's title, capitals and punctuation aside,
   or is in the folder named like the call: "John & Jane 1-1" is the series "John & Jane 1:1".
-- A call with no series to tell apart (a one-off event, or no event) goes by its title alone: the
-  event's, or for a call with no event the one it'll be saved under, typed or, left blank, the
-  folder's name. A call with neither has no brief. The brief follows the title as you type it.
+- A one-off calendar event has no series to tell apart, so it goes by its title alone.
+- A call with no calendar event is briefed from the folder chosen for it: that folder's meetings,
+  and not those of the folders inside it. One going to the top level or a new folder has no brief.
 - A series changed with Google's "this and following events" (a weekly call moved to another
   time, say) gets a new identifier from then on: the old one with `_R` and the date and time it
   starts from. Oatcake leaves that ending out, so it's still the same series.

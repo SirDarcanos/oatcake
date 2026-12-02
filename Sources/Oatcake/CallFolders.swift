@@ -24,8 +24,10 @@ func folderTaken(suggested: String, brief: CallBrief?, tree: TreeNode?) -> Strin
     }
 }
 
-/// A call's earlier meetings (their paths, newest first): its series', whichever folder it goes in
-/// (see earlierMeetings).
-func earlierMeetingPaths(in tree: TreeNode, title: String, series: String?, named folder: String? = nil) -> [String] {
-    earlierMeetings(in: tree, title: title, series: series, named: folder).map(\.path)
+/// A call's earlier meetings (their paths, newest first). A calendar call's are its series',
+/// whichever folder it goes in. A call with no event has only the folder chosen for it, as the
+/// picker has it, to go by (see earlierMeetings).
+func earlierMeetingPaths(in tree: TreeNode, folder: String, event: CalendarEvent?) -> [String] {
+    guard let event else { return earlierMeetings(in: tree, folder: folder == newFolder || folder == topLevel ? "" : folder).map(\.path) }
+    return earlierMeetings(in: tree, title: event.title, series: event.seriesId).map(\.path)
 }

@@ -289,20 +289,8 @@ struct NewRecordingView: View {
 
     // MARK: Brief
 
-    /// This call's brief, when it was written for the folder that's chosen and the title its earlier
-    /// meetings are looked for by.
-    private var brief: CallBrief? { model.briefs[event?.id].flatMap { $0.folder == folder && $0.title == briefTitle ? $0 : nil } }
-
-    /// What the call's earlier meetings are looked for by, besides a recurring event's series: the
-    /// event's title, or for a call with no event the title it'll be saved under (as `start` gives
-    /// it), except "Untitled meeting", which names no series: with no title or folder there are none.
-    private var briefTitle: String { event?.title ?? (title.trimmed.isEmpty ? folderName : title.trimmed) }
-
-    /// The folder named like the call, when it's the one chosen: a call with no event left untitled
-    /// is saved there under the folder's name, and a folder of that name elsewhere is another.
-    private var briefFolder: String? {
-        event == nil && title.trimmed.isEmpty && folder != newFolder && folder != topLevel ? folder : nil
-    }
+    /// This call's brief, when it was written for the folder that's chosen.
+    private var brief: CallBrief? { model.briefs[event?.id].flatMap { $0.folder == folder ? $0 : nil } }
 
     /// The screen is made again each time it's come back to (Back from a meeting the brief links to,
     /// say), on the folder `setUp` suggests. A brief kept for this call may have been written for
@@ -320,36 +308,27 @@ struct NewRecordingView: View {
         if let kept = model.briefs[event?.id], kept.folder != folder { model.briefs.forget(event?.id) }
     }
 
-    /// Looked for again when the title or folder the call's earlier meetings are looked for by
-    /// changes (a call with no event, as its title is typed or its folder chosen), and when anything
-    /// in the Meetings folder does: a summary may have been written since.
-    private var briefKey: String { "\(briefTitle)\n\(briefFolder ?? "")\n\(model.library.diskVersion)" }
+    /// Looked for again when the folder changes (a call with no event is briefed from the folder
+    /// chosen), and when anything in the Meetings folder does: a summary may have been written since.
+    private var briefKey: String { "\(folder)\n\(model.library.diskVersion)" }
 
     /// Which of the call's earlier meetings have a summary: found, and read from their files, off the
     /// main thread.
     private func loadBriefSources() async {
-        // A call with no event asks again at each key of its title: wait for the typing to stop,
-        // since a read that's begun can't be stopped.
-        if event == nil {
-            try? await Task.sleep(for: .milliseconds(250))
-            if Task.isCancelled { return }
-        }
         guard let tree = model.library.tree else { return }
-        let meetings = model.library.meetings, title = briefTitle, series = event?.seriesId, named = briefFolder
+        let meetings = model.library.meetings, folder = folder, event = event
         let found = await offTaskThreads {
-            OatcakeCore.briefSources(meetings, earlier: earlierMeetingPaths(in: tree, title: title, series: series, named: named))
+            OatcakeCore.briefSources(meetings, earlier: earlierMeetingPaths(in: tree, folder: folder, event: event))
         }
-        // The title or folder changed meanwhile: its own read is on its way.
+        // Another folder was chosen meanwhile: its own read is on its way.
         if !Task.isCancelled { briefSources = found }
     }
 
     /// From the meetings as they are when it's asked for, not as they were when the section was drawn.
     private func writeBrief() {
         guard let tree = model.library.tree else { return }
-        model.briefs.write(for: event?.id, folder: folder, suggested: suggested, title: briefTitle,
-                           earlier: earlierMeetingPaths(in: tree, title: briefTitle, series: event?.seriesId, named: briefFolder),
-                           config: model.config,
-                           downloads: model.downloads, meetings: model.library.meetings)
+        model.briefs.write(for: event?.id, folder: folder, suggested: suggested, earlier: earlierMeetingPaths(in: tree, folder: folder, event: event),
+                           config: model.config, downloads: model.downloads, meetings: model.library.meetings)
     }
 
     /// "From the last 3 meetings’ summaries and to-dos": what the model is given, said before it's asked.

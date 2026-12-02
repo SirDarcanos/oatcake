@@ -16,9 +16,9 @@ import Testing
         return #"{"title":"\#(title)","startedAt":"2026-\#(day)T10:00:00.000Z"\#(people)\#(series.map { #","series":"\#($0)""# } ?? "")}"#
     }
 
-    /// A call's earlier meetings are the ones with its title, newest first, wherever they're kept,
-    /// and a brief is written from the latest three of them that have a summary. The folder the
-    /// call goes in doesn't bring in the other meetings there.
+    /// A calendar call's earlier meetings are the ones with its title, newest first, wherever they're
+    /// kept, and a brief is written from the latest three of them that have a summary. The folder the
+    /// call goes in doesn't bring in the other meetings there. A call with no event has its folder.
     @Test func whichMeetings() throws {
         let meetings = TestMeetings()
         defer { meetings.remove() }
@@ -41,8 +41,15 @@ import Testing
         let budget = ["2026-11-10 1400 Budget review", "Design/2026-11-03 1400 Budget review"]
         #expect(earlierMeetings(in: tree, title: "budget-review", series: nil).map(\.path) == budget)
         #expect(earlierMeetings(in: tree, title: "Standup", series: nil).isEmpty && earlierMeetings(in: tree, title: "!?", series: nil).isEmpty)
-        // A call with no title of its own (no event, no title typed, no folder) has none.
         #expect(earlierMeetings(in: tree, title: "", series: nil).isEmpty)
+
+        // A call with no calendar event is briefed from the folder chosen for it: its meetings, of
+        // whatever series, and not those of a folder inside it. The top level isn't a series, and a
+        // folder can be empty or gone.
+        #expect(earlierMeetings(in: tree, folder: "Team").map(\.path) == ["Team/2026-11-16 1000 Weekly sync", "Team/2026-11-12 1000 Planning", "Team/2026-11-09 1000 Weekly sync", "Team/2026-11-02 1000 Weekly sync", "Team/2026-10-26 1000 Weekly sync", "Team/2026-10-19 1000 Weekly sync"])
+        try FileManager.default.createDirectory(at: meetings.root.appendingPathComponent("Empty"), withIntermediateDirectories: true)
+        let fresh = lib.tree()
+        #expect(earlierMeetings(in: fresh, folder: "").isEmpty && earlierMeetings(in: fresh, folder: "Empty").isEmpty && earlierMeetings(in: fresh, folder: "Gone").isEmpty)
 
         // No further back than the latest eight: a summary older than that isn't a brief for the next call.
         for day in 10...17 { try meetings.write("Old/2026-09-\(day) 1000 Standup", .transcript, "**[00:00] John Doe:** Hello.\n") }
@@ -76,7 +83,7 @@ import Testing
         #expect(paths("1:1", john) == ["1-1s/2026-11-04 1000 1-1", "1-1s/2026-10-19 1000 1-1"])
         // A series with no meetings of its own yet: none of the others' with its title.
         #expect(paths("1:1", "series-joe-bloggs") == ["1-1s/2026-10-19 1000 1-1"])
-        // A call with no series of its own (no calendar event, or a one-off) is known by its title alone.
+        // A one-off calendar event has no series of its own: it's known by its title alone.
         #expect(paths("1-1", nil) == ["1-1s/2026-11-09 1000 1-1", "1-1s/2026-11-04 1000 1-1", "1-1s/2026-11-02 1000 1-1", "1-1s/2026-10-19 1000 1-1"])
         #expect(paths("Jane and John", nil) == ["Archive/2026-10-26 1000 Jane and John"])
     }
@@ -115,25 +122,9 @@ import Testing
 
         #expect(earlierMeetings(in: tree, title: "John & Jane 1:1", series: "series-jj").map(\.path)
                 == ["\(folder)/2026-11-09 1000 Catch-up", "\(folder)/2026-11-02 1000 1-1 with Jane"])
-        // A call with no event, left without a title in that folder, is saved under the folder's name.
+        // A one-off event with the folder's name has no series to tell them apart: every meeting there.
         #expect(earlierMeetings(in: tree, title: folder, series: nil).map(\.path)
                 == ["\(folder)/2026-11-10 1000 Interview", "\(folder)/2026-11-09 1000 Catch-up", "\(folder)/2026-11-02 1000 1-1 with Jane"])
-    }
-
-    /// A call with no event left untitled is saved in the folder chosen, under its name: that folder
-    /// is the one named like it, not another of the same name somewhere else.
-    @Test func theFolderChosenOfTwoWithOneName() throws {
-        let meetings = TestMeetings()
-        defer { meetings.remove() }
-        try meetings.write("Clients/Hiring/2026-11-09 1000 Agency call", .summary, "- Theirs.\n", meta: meta("Agency call", "11-09"))
-        try meetings.write("Team/Hiring/2026-11-02 1000 Panel", .summary, "- Ours.\n", meta: meta("Panel", "11-02"))
-        try meetings.write("Team/Hiring/2026-11-04 1000 Hiring", .summary, "- Ours too.\n", meta: meta("Hiring", "11-04"))
-        let tree = Meetings(root: meetings.root).tree()
-
-        #expect(earlierMeetings(in: tree, title: "Hiring", series: nil, named: "Team/Hiring").map(\.path)
-                == ["Team/Hiring/2026-11-04 1000 Hiring", "Team/Hiring/2026-11-02 1000 Panel"])
-        #expect(earlierMeetings(in: tree, title: "Hiring", series: nil, named: "Clients/Hiring").map(\.path)
-                == ["Clients/Hiring/2026-11-09 1000 Agency call", "Team/Hiring/2026-11-04 1000 Hiring"])
     }
 
     /// Coming back to Record a call opens on the folder its brief was written for, when that was

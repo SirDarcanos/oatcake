@@ -139,7 +139,7 @@ struct HomeView: View {
                 let suggested = pickerValue(suggestedFolder(forCall: event.title, recurring: event.seriesId != nil,
                                                             series: event.seriesId, in: tree))
                 let folder = folderTaken(suggested: suggested, brief: brief, tree: tree)
-                let earlier = earlierMeetingPaths(in: tree, title: event.title, series: event.seriesId)
+                let earlier = earlierMeetingPaths(in: tree, folder: folder, event: event)
                 return (event.id, CallBriefPrep(folder: folder, suggested: suggested, sources: briefSources(meetings, earlier: earlier)))
             }
         }
@@ -299,8 +299,8 @@ private struct NextCall: View {
     /// on, so the brief is there when that's opened too.
     private func write() {
         guard let tree = model.library.tree, let prep else { return }
-        model.briefs.write(for: event.id, folder: prep.folder, suggested: prep.suggested, title: event.title,
-                           earlier: earlierMeetingPaths(in: tree, title: event.title, series: event.seriesId),
+        model.briefs.write(for: event.id, folder: prep.folder, suggested: prep.suggested,
+                           earlier: earlierMeetingPaths(in: tree, folder: prep.folder, event: event),
                            config: model.config, downloads: model.downloads, meetings: model.library.meetings)
     }
 }
