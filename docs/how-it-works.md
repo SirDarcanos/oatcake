@@ -371,11 +371,16 @@ drawn by a third helper, `Oatcake
 is in full screen.
 
 A recording started from a calendar event keeps the event's **Join the call** button at the top of
-its screen, for when you press record before joining. Beside it, **Copy recording notice** puts a
-sentence saying the call is being recorded on the clipboard, to paste into the call's chat ("I'm
-recording this call so I can take notes. Tell me if you'd rather I didn't.", or
-[your own wording](settings.md#general)). Oatcake has no part in the call, so it can't say it for
-you: telling people is yours to do (see [Before you record](install.md#before-you-record)).
+its screen, for when you press record before joining. Every call's screen has **Copy recording
+notice** there too, which puts a sentence saying the call is being recorded on the clipboard, to
+paste into the call's chat ("I'm recording this call so I can take notes. Tell me if you'd rather I
+didn't.", or [your own wording](settings.md#general)). As a recording starts, however it was
+started, the screen asks for it: **Let everyone know you're recording.**, with **Copy recording
+notice** in the accent colour and **Dismiss**. That stays until you copy the notice (there or from
+the Recording menu) or dismiss it, and then only the button is left. It doesn't come back for that
+call, even if Oatcake reopens mid-call, and isn't shown while nothing is being recorded (the
+recorder couldn't start). Oatcake has no part in the call, so it can't say it for you: telling
+people is yours to do (see [Before you record](install.md#before-you-record)).
 
 ## 2. Process
 

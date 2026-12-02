@@ -51,6 +51,7 @@ struct LiveView: View {
     }
 
     /// At the top of the notes: the call's link, and the sentence that tells people it's being recorded.
+    /// Until that's copied or dismissed, it's asked for, so it's hard to miss (RecordingNoticePrompt).
     private var actions: some View {
         HStack(spacing: 8) {
             // Recording often starts before joining: the event's call link stays to hand.
@@ -58,10 +59,22 @@ struct LiveView: View {
                 Button { NSWorkspace.shared.open(link) } label: { Label("Join the call", systemImage: "video") }
                     .help("Opens \(callApp(link.absoluteString) ?? "the call")")
             }
-            // The people on the call are told by you: this is the sentence, ready to paste.
-            Button { model.copyRecordingNotice() } label: { Label("Copy recording notice", systemImage: "doc.on.doc") }
-                .help("Copies “\(model.config.recordingNoticeText)” to paste into the call’s chat")
+            if model.recording.asksForNotice {
+                Text("Let everyone know you’re recording.").fontWeight(.semibold).fixedSize(horizontal: false, vertical: true)
+                copyNotice.buttonStyle(.borderedProminent)
+                Button("Dismiss") { model.recording.answerNotice() }
+                    .buttonStyle(.link)
+                    .help("Stop asking for this call: Copy recording notice stays here and in the Recording menu")
+            } else {
+                copyNotice
+            }
         }
+    }
+
+    /// The people on the call are told by you: this is the sentence, ready to paste.
+    private var copyNotice: some View {
+        Button { model.copyRecordingNotice() } label: { Label("Copy recording notice", systemImage: "doc.on.doc") }
+            .help("Copies “\(model.config.recordingNoticeText)” to paste into the call’s chat")
     }
 
     // MARK: Header

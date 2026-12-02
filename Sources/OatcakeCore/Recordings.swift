@@ -483,3 +483,26 @@ public struct PauseAsk: Equatable, Sendable {
         return now.timeIntervalSince(at) >= Self.patience ? .ignored : .waiting
     }
 }
+
+/**
+ * The line at the top of a call's screen that asks you to let everyone on the call know it's being
+ * recorded, with Copy recording notice. Oatcake has no part in the call, so it can't tell them
+ * itself; this makes the notice hard to miss without forcing it on you. It's there from when a
+ * recording starts, however it was started, until you copy the notice (from the line or the
+ * Recording menu) or dismiss it.
+ */
+public enum RecordingNoticePrompt {
+    /// Left in the recording's folder once you've copied the notice or dismissed the line, so a
+    /// recording picked up again when Oatcake reopens mid-call doesn't ask again.
+    static let file = "notice-answered"
+
+    public static func answered(_ dir: URL) -> Bool { FileManager.default.exists(dir.appendingPathComponent(file)) }
+
+    public static func answer(_ dir: URL) throws { try writeAtomic(dir.appendingPathComponent(file), "") }
+
+    /// Whether the line shows. Not while nothing is being recorded (the recorder couldn't start, or
+    /// has stopped): there's nothing to tell anyone then. Paused is still recording the call.
+    public static func shows(answered: Bool, state: RecorderStatus.State, failed: Bool) -> Bool {
+        !answered && !failed && (state == .starting || state == .recording)
+    }
+}

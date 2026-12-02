@@ -108,6 +108,9 @@ final class RecordingController {
     var liveNotesError: String?
     /// Notes typed during each call, kept here so leaving the live view and coming back keeps them.
     var liveNotes: [String: [LiveLine]] = [:]
+    /// The recording notice has been copied during this call, or the line asking for it dismissed
+    /// (RecordingNoticePrompt). Read from the recording, so a call picked up again doesn't ask again.
+    private(set) var noticeAnswered = false
 
     /// Recorders running now, by recording ID.
     private var active: [String: Recording] = [:]
@@ -220,6 +223,20 @@ final class RecordingController {
         return URL(string: link)
     }
 
+    /// The call's screen asks you to let everyone know it's being recorded (RecordingNoticePrompt).
+    var asksForNotice: Bool {
+        live != nil && RecordingNoticePrompt.shows(answered: noticeAnswered, state: state, failed: recorderFailure != nil)
+    }
+
+    /// The recording notice was copied during the call, from its screen or the Recording menu, or the
+    /// line asking for it was dismissed: it isn't asked for again this call.
+    func answerNotice() {
+        guard let live, !noticeAnswered else { return }
+        noticeAnswered = true
+        // Not said if it can't be kept: the line would only come back if Oatcake reopened mid-call.
+        try? RecordingNoticePrompt.answer(live.dir)
+    }
+
     func startRecording(title: String, folder: String, options: Recordings.StartOptions) throws {
         // One call at a time: a second recorder would capture the same audio.
         guard active.isEmpty else { throw OatcakeError("Oatcake is already recording a call. Stop it first.") }
@@ -260,6 +277,7 @@ final class RecordingController {
         callSeen = false
         callOverSince = nil
         resetLiveState()
+        noticeAnswered = RecordingNoticePrompt.answered(rec.dir)
         statusTimer?.invalidate()
         statusTimer = Timer.common(every: 0.5) { _ in
             Task { @MainActor in
@@ -346,6 +364,7 @@ final class RecordingController {
         callSilence = CallSilence()
         pauseAsk = nil
         keepsRecording = false
+        noticeAnswered = false
         withdrawStopWarning()
     }
 
