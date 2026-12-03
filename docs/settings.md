@@ -30,9 +30,10 @@ Settings, with **Open notification settings**.
   [Saving without Who's who](how-it-works.md#saving-without-whos-who)).
 - **Offer to record when a call starts** and **Stop recording when the call ends** (both on to
   start with): see [Calls are noticed](how-it-works.md#calls-are-noticed).
-- **Recording notice:** the sentence that **Copy recording notice**, on a call's screen and in the
-  Recording menu, puts on the clipboard for the call's chat. Empty means Oatcake's own: "I'm
-  recording this call so I can take notes. Tell me if you'd rather I didn't."
+- **Recording notice:** the sentence that **Copy recording notice**, at the top of a call's screen
+  (asked for there as the recording starts) and in the Recording menu, puts on the clipboard for the
+  call's chat. Empty means Oatcake's own: "I'm recording this call so I can take notes. Tell me if
+  you'd rather I didn't."
 - **Collect to-dos** (on to start with). Turned off, no to-dos are asked for when a summary is
   written, and the To-dos page, the sidebar's counts, each meeting's checklist, Regenerate to-dos
   and the to-do settings are hidden; Copy, Share, search, Ask, a brief on Record a call and
@@ -122,6 +123,12 @@ Settings, with **Open notification settings**.
   in your calendar, and **Stop ignoring** here brings one back (the list shows once there are
   some). An occurrence its organiser moves shows again (its ID includes its start), and so does the
   rest of a series changed with Google's "this and following events" (that gives it a new UID).
+  If you open a recurring call with the same title as a series you ignored, but it isn't that
+  series (the calendar may have replaced it), **Record a call** says so. Nothing is ignored unless
+  you choose **Ignore this and following events** there, which ignores the new series and takes you
+  back to where you were. **Dismiss** hides the message for the new series without ignoring it.
+  Oatcake forgets that once you stop ignoring the old series, or ignore the new one, so the message
+  can show again later.
 
 ## People
 

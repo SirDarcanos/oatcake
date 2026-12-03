@@ -152,6 +152,64 @@ import Testing
         #expect(never.data.isEmpty && unheard.firstBufferAt == nil && unheard.pauses.isEmpty && unheard.elapsed == 0)
     }
 
+    /// The recording's times start with the first audio on either track, however long the recorder
+    /// waited for it (on macOS's permission questions): the other track's offset is only how much
+    /// later it started, and the clock reads 0 until then.
+    @Test func timesStartWithTheFirstAudio() {
+        let launched = Date(timeIntervalSince1970: 1_000)
+        func at(_ s: Double) -> Date { launched.addingTimeInterval(s) }
+        let half = [Int16](repeating: 7, count: 8_000)
+        var clock = RecordingClock()
+
+        // Launched, and waiting on the permission question for 81 minutes: no start yet, and no time recorded.
+        let system = TrackWriter(output: Memory()), mic = TrackWriter(output: Memory())
+        let waiting = RecordingStart(mic: mic, system: system)
+        #expect(waiting.startedAt == nil && waiting.micOffset == nil && waiting.systemOffset == nil)
+        #expect(waiting.elapsed(by: clock, at: at(4_860)) == 0)
+
+        // The call audio arrives first: it starts at 0, and the clock with it.
+        append(system, half, at: at(4_894))
+        let callOnly = RecordingStart(mic: mic, system: system)
+        #expect(callOnly.startedAt == at(4_894) && callOnly.systemOffset == 0 && callOnly.micOffset == nil)
+        #expect(callOnly.elapsed(by: clock, at: at(4_894.5)) == 0.5)
+        // The microphone a quarter of a second later: that's all that's kept between them.
+        append(mic, half, at: at(4_894.25))
+        let both = RecordingStart(mic: mic, system: system)
+        #expect(both.startedAt == at(4_894) && both.systemOffset == 0 && both.micOffset == 0.25)
+        #expect(both.elapsed(by: clock, at: at(4_920)) == 26)
+        // A pause after that takes no time on the clock, as before.
+        clock.pause(at: at(4_920))
+        clock.resume(at: at(4_980))
+        #expect(both.elapsed(by: clock, at: at(4_990)) == 36)
+
+        // The microphone first, and the call audio after a pause that came before it had any: its
+        // offset is by the recording's clock, which doesn't count the pause, as its track doesn't.
+        var later = RecordingClock()
+        let call = TrackWriter(output: Memory()), you = TrackWriter(output: Memory())
+        append(you, half, at: at(10))
+        for track in [call, you] { track.pause(at: at(11)) }
+        later.pause(at: at(11))
+        for track in [call, you] { track.resume(at: at(71)) }
+        later.resume(at: at(71))
+        append(call, half, at: at(72))
+        let paused = RecordingStart(mic: you, system: call)
+        #expect(paused.startedAt == at(10) && paused.micOffset == 0 && paused.systemOffset == 2)
+        #expect(paused.elapsed(by: later, at: at(80)) == 10)
+
+        // Paused before either track had any audio: the start is when it arrived by the Mac's clock,
+        // and the clock counts from there, without the pause.
+        var first = RecordingClock()
+        let quiet = TrackWriter(output: Memory()), still = TrackWriter(output: Memory())
+        for track in [quiet, still] { track.pause(at: at(5)) }
+        first.pause(at: at(5))
+        for track in [quiet, still] { track.resume(at: at(65)) }
+        first.resume(at: at(65))
+        append(quiet, half, at: at(66))
+        let afterPause = RecordingStart(mic: still, system: quiet)
+        #expect(afterPause.startedAt == at(66) && afterPause.systemOffset == 0 && afterPause.micOffset == nil)
+        #expect(afterPause.elapsed(by: first, at: at(70)) == 4)
+    }
+
     /// The recording's clock stands still while it's paused, and never runs backwards.
     @Test func recordingClockStopsWhilePaused() {
         let start = Date(timeIntervalSince1970: 1_000)

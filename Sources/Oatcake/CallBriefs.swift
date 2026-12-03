@@ -5,7 +5,8 @@ import SwiftUI
 /// A call's brief as Record a call shows it: being written, written, or why it couldn't be.
 struct CallBrief {
     let id = UUID()
-    /// The folder chosen on Record a call when it was asked for: its meetings are what it's written from.
+    /// The folder chosen on Record a call when it was asked for, which coming back to that screen
+    /// chooses again (folderForRecording).
     var folder: String
     /// The folder that screen had suggested, which may be another: see folderForRecording.
     var suggested: String

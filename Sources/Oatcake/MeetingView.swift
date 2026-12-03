@@ -132,6 +132,8 @@ struct MeetingView: View {
     @ViewState private var restoreRow: Int?
     /// Only for going back to a distance down the page: nothing here follows it as you scroll.
     @ViewState private var scrollPosition = ScrollPosition()
+    /// How tall the page can be under the toolbar without scrolling: in Edit it's that tall.
+    @ViewState private var pageHeight: CGFloat = 0
     @AppStorage(TextScale.key) private var textScale = 1.0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -586,11 +588,21 @@ struct MeetingView: View {
                 }
                 .padding(.horizontal, 40)
                 .padding(.top, 16)
-                .padding(.bottom, 120)
-                .frame(maxWidth: 760, alignment: .leading)
+                // In Edit, the same gap under the editor as at the page's sides.
+                .padding(.bottom, markdown ? 40 : 120)
+                // In Edit the page fills the room under the toolbar and its editor scrolls, not the page:
+                // an editor in a scrolling page cut off the end of a long file. It's the same scroll view
+                // as in Read, so switching doesn't make the title and player again (that stopped the
+                // recording), and a jump or Find from Edit still scrolls to its line. The page is only
+                // taller than the room in a window too short for its editors' least heights, and scrolls.
+                .frame(maxWidth: 760, minHeight: markdown ? pageHeight : nil, alignment: .topLeading)
                 .frame(maxWidth: .infinity)
             }
             .scrollPosition($scrollPosition)
+            // How tall the page is in Edit: the container leaves out the room at its top for the toolbar.
+            .onScrollGeometryChange(for: CGFloat.self) { $0.containerSize.height } action: { _, height in
+                pageHeight = height
+            }
             // Where you are, kept for a view made again in this one's place (MeetingPlace).
             .onScrollGeometryChange(for: MeetingPlace.ScrollSpot.self) { geometry in
                 MeetingPlace.ScrollSpot(offset: geometry.contentOffset.y, inset: geometry.contentInsets.top, height: geometry.contentSize.height)
@@ -712,7 +724,9 @@ struct MeetingView: View {
     }
 
     private func markdownEditors(_ files: [FileKey: String]) -> some View {
-        VStack(alignment: .leading, spacing: 18) {
+        // Eight lines of the editors' text, a line being 15 points at 12.5-point type.
+        let eightLines = 120 * scale
+        return VStack(alignment: .leading, spacing: 18) {
             ForEach(editorKeys, id: \.self) { key in
                 VStack(alignment: .leading, spacing: 6) {
                     Label("\(folderPath(path)) › \(key.file.rawValue)", systemImage: "doc.text").font(.caption).foregroundStyle(.secondary)
@@ -737,8 +751,14 @@ struct MeetingView: View {
                             // Named for VoiceOver by its file, as the line above it names it: with two on
                             // the Summary tab, "text area" alone didn't say which was which.
                             .accessibilityLabel(key.file.rawValue)
-                            .scrollDisabled(true)
-                            .frame(minHeight: key == .todos ? 70 : 300)
+                            // The to-dos' box is as tall as its to-dos up to eight lines, then scrolls. The other
+                            // file has the rest of the page and never less than eight lines, so it's never the
+                            // smaller. An editor's own height is its whole text's: the to-dos' box takes that
+                            // (fixedSize), and the other is sized from its least, or the page would be as tall as
+                            // its file.
+                            .frame(minHeight: key == .todos ? 70 : eightLines, idealHeight: key == .todos ? nil : eightLines,
+                                   maxHeight: key == .todos ? eightLines : .infinity)
+                            .fixedSize(horizontal: false, vertical: key == .todos)
                             .padding(8)
                             .background(RoundedRectangle(cornerRadius: 8).strokeBorder(Color.line))
                             .overlay(alignment: .topLeading) {

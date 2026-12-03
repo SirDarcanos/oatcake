@@ -17,15 +17,17 @@ Everything Oatcake does today, with a link to where each is described. Planned w
   off.
   [Record](how-it-works.md#1-record)
 - A brief before a call, written when you ask for it on Home or the record screen: what was agreed
-  last time and what's still open, from the summaries and to-dos of the earlier meetings in the
-  same folder, with links to them. [Record](how-it-works.md#1-record)
+  last time and what's still open, from the summaries and to-dos of the earlier meetings of the
+  call's own series (the same recurring calendar event, or else the same title; for a call with no
+  event, the folder it goes in), with links to them. [Record](how-it-works.md#1-record)
 - Live transcript beside your notes, transcribed on the Mac as the call goes.
   [Live transcript](how-it-works.md#live-transcript)
 - Voices named in the live transcript: people Oatcake knows by voice, and anyone you name by
   clicking a line, followed for the rest of the call and carried into Who's who.
   [Live transcript](how-it-works.md#live-transcript)
 - A sentence saying the call is being recorded, in your own words if you like, to copy into the
-  call's chat. [The menu bar](how-it-works.md#the-menu-bar), [General](settings.md#general)
+  call's chat, asked for on the call's screen as each recording starts until you copy it or
+  dismiss it. [The menu bar](how-it-works.md#the-menu-bar), [General](settings.md#general)
 - Microphone choice, following the Mac's or a chosen mic, changeable mid-call without a gap in the
   recording. [Record](how-it-works.md#1-record)
 - Warnings for a silent microphone, no call audio, or a recorder that stopped or never started, on
@@ -66,7 +68,9 @@ Everything Oatcake does today, with a link to where each is described. Planned w
 - Events that aren't calls left out by their title ("Focus time", "Out of office"…) or by "Oatcake
   ignore" in the title. [Calendar settings](settings.md#calendars)
 - One event, one occurrence, or a series from then on ignored from Upcoming's right-click menu,
-  on Home or in the sidebar, and brought back from Settings. [Calendar settings](settings.md#calendars)
+  on Home or in the sidebar, and brought back from Settings. **Record a call** flags a possible
+  replacement for an ignored series; you can ignore the new series or dismiss the message.
+  [Calendar settings](settings.md#calendars)
 - Private calendar addresses kept in a file only your account can read.
   [Security](security.md)
 

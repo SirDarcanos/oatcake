@@ -15,7 +15,7 @@ import Testing
         try FileManager.default.createDirectory(at: recDir, withIntermediateDirectories: true)
         let sourceIDs = [UUID(), UUID()]
         let call = CallInfo(title: "Weekly sync", folder: "", startedAt: "2026-11-10T14:00:00Z",
-                            eventId: "sample-event", calendarIDs: sourceIDs)
+                            eventId: "sample-event", series: "sample-series", calendarIDs: sourceIDs)
         try writeAtomic(recDir.appendingPathComponent("call.json"), try encodeJSON(call))
         let analysis = Analysis(title: "Weekly sync", startedAt: "2026-11-10T14:00:00.000Z", endedAt: "2026-11-10T14:25:00.000Z",
                                 lines: [Line(speaker: me, start: 1, end: 3, text: "Morning all."), Line(speaker: "A", start: 4, end: 6, text: "Hi John.")],
@@ -28,7 +28,7 @@ import Testing
         config.keepAudio = true
         config.llm = LlmConfig(model: LlmConfig.ownServer) // no endpoint: the model can't be reached
         let rec = try #require(Recordings.get(id, recordings: tmp))
-        #expect(rec.calendarIDs == sourceIDs)
+        #expect(rec.calendarIDs == sourceIDs && rec.series == "sample-series")
 
         let saved = try saveMeeting(config, rec, decisions: ["A": .name("Jane Doe")], folder: "")
         let out = root.appendingPathComponent(saved)
@@ -44,9 +44,11 @@ import Testing
         // When the model has answered, its summary goes where the meeting is by then (it was renamed
         // meanwhile), and a to-do added in the meantime is kept above the model's.
         let meetings = Meetings(root: root)
+        #expect(try meetings.read(saved).meta.series == "sample-series")
         let renamed = try meetings.retitle(saved, to: "Weekly sync with Jane")
-        #expect(try meetings.read(renamed).meta.calendarIDs == sourceIDs)
-        #expect(meetings.tree().find(renamed)?.calendarIDs == sourceIDs)
+        // The calendar's identifiers and the event's series stay with the meeting through a new title.
+        #expect(try meetings.read(renamed).meta.calendarIDs == sourceIDs && meetings.read(renamed).meta.series == "sample-series")
+        #expect(meetings.tree().find(renamed)?.calendarIDs == sourceIDs && meetings.tree().find(renamed)?.series == "sample-series")
         let metadata = readText(root.appendingPathComponent(renamed).appendingPathComponent("meeting.json"))
         #expect(!metadata.contains("sample-event"))
         try meetings.write(renamed, .todo, "- [ ] Added while the model was writing\n")

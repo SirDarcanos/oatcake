@@ -47,10 +47,10 @@ final class RecordingController {
     private let calendar: CalendarController
     /// The language model, fetched while the first call is recorded.
     private let downloads: ModelDownloads
-    /// The folder in the Meetings folder that an event's recording goes in (its title, and whether it recurs).
-    var folderForEvent: @MainActor (_ title: String, _ recurring: Bool) throws -> String = { _, _ in "" }
+    /// The folder in the Meetings folder that an event's recording goes in.
+    var folderForEvent: @MainActor (CalendarEvent) throws -> String = { _ in "" }
     /// The summary template an event's recording starts with, as Record a call would suggest it.
-    var summaryTemplateForEvent: @MainActor (_ title: String) -> String? = { _ in nil }
+    var summaryTemplateForEvent: @MainActor (CalendarEvent) -> String? = { _ in nil }
     /// A recording has started, for this calendar event or for none, however it was started (Record a
     /// call, a reminder's button, the "On a call?" notice).
     var began: @MainActor (_ eventId: String?) -> Void = { _ in }
@@ -108,6 +108,9 @@ final class RecordingController {
     var liveNotesError: String?
     /// Notes typed during each call, kept here so leaving the live view and coming back keeps them.
     var liveNotes: [String: [LiveLine]] = [:]
+    /// The recording notice has been copied during this call, or the line asking for it dismissed
+    /// (RecordingNoticePrompt). Read from the recording, so a call picked up again doesn't ask again.
+    private(set) var noticeAnswered = false
 
     /// Recorders running now, by recording ID.
     private var active: [String: Recording] = [:]
@@ -183,7 +186,7 @@ final class RecordingController {
         // Already recording: go back to that recording rather than start a second.
         if active.isEmpty {
             do {
-                let folder = try folderForEvent(event.title, event.seriesId != nil)
+                let folder = try folderForEvent(event)
                 try startRecording(title: event.title, folder: folder, options: startOptions(event))
             } catch {
                 // Said in Oatcake's window and as a notification: the call's own window is in front by now,
@@ -209,15 +212,29 @@ final class RecordingController {
     /// have suggested: nobody is shown it to choose, so it's the one its last meeting had.
     private func startOptions(_ event: CalendarEvent) -> Recordings.StartOptions {
         let others = otherAttendees(event, myName: config.myName)
-        return .init(eventId: event.id, prep: PrepNotes.load(event.id),
+        return .init(eventId: event.id, series: event.seriesId, prep: PrepNotes.load(event.id),
                      attendees: others.map(attendeeName), attendeeEmails: attendeeEmails(others),
-                     summaryTemplate: summaryTemplateForEvent(event.title), calendarIDs: calendar.sourceIDs(for: event))
+                     summaryTemplate: summaryTemplateForEvent(event), calendarIDs: calendar.sourceIDs(for: event))
     }
 
     /// The link to the call being recorded, when it was started from a calendar event that has one.
     var liveCallLink: URL? {
         guard let id = live?.eventId, let link = calendar.rawEvents.first(where: { $0.id == id })?.callLink else { return nil }
         return URL(string: link)
+    }
+
+    /// The call's screen asks you to let everyone know it's being recorded (RecordingNoticePrompt).
+    var asksForNotice: Bool {
+        live != nil && RecordingNoticePrompt.shows(answered: noticeAnswered, state: state, failed: recorderFailure != nil)
+    }
+
+    /// The recording notice was copied during the call, from its screen or the Recording menu, or the
+    /// line asking for it was dismissed: it isn't asked for again this call.
+    func answerNotice() {
+        guard let live, !noticeAnswered else { return }
+        noticeAnswered = true
+        // Not said if it can't be kept: the line would only come back if Oatcake reopened mid-call.
+        try? RecordingNoticePrompt.answer(live.dir)
     }
 
     func startRecording(title: String, folder: String, options: Recordings.StartOptions) throws {
@@ -260,6 +277,7 @@ final class RecordingController {
         callSeen = false
         callOverSince = nil
         resetLiveState()
+        noticeAnswered = RecordingNoticePrompt.answered(rec.dir)
         statusTimer?.invalidate()
         statusTimer = Timer.common(every: 0.5) { _ in
             Task { @MainActor in
@@ -350,6 +368,7 @@ final class RecordingController {
         callSilence = CallSilence()
         pauseAsk = nil
         keepsRecording = false
+        noticeAnswered = false
         withdrawStopWarning()
     }
 
@@ -693,7 +712,7 @@ final class RecordingController {
         guard active.isEmpty else { return selection = .live }
         do {
             if let event = noticedCallEvent {
-                let folder = try folderForEvent(event.title, event.seriesId != nil)
+                let folder = try folderForEvent(event)
                 try startRecording(title: event.title, folder: folder, options: startOptions(event))
             } else {
                 try startRecording(title: "Untitled meeting", folder: "", options: .init())

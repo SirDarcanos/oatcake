@@ -144,6 +144,14 @@ public func readText(_ url: URL) -> String {
     return String(data: data, encoding: .utf8) ?? String(decoding: data, as: UTF8.self)
 }
 
+/// Runs `work`, which reads files, on a thread of its own: a read that waits for the disk would
+/// hold up one of the few threads Swift's tasks share.
+public func offTaskThreads<T: Sendable>(_ work: @escaping @Sendable () -> T) async -> T {
+    await withCheckedContinuation { continuation in
+        DispatchQueue.global(qos: .userInitiated).async { continuation.resume(returning: work()) }
+    }
+}
+
 /// Keeps a file that can't be read beside itself ("config.unreadable.json") before a new one takes
 /// its place. Returns where it went.
 @discardableResult

@@ -53,7 +53,7 @@ import Testing
 
     /// Two names swap: the labels, the summary and the to-dos change, never what was said.
     @Test func swapsNamesInThisMeetingOnly() throws {
-        let (m, meetings) = try meeting(#"{"title": "Weekly", "participants": ["Tester", "Jane", "John"]}"#)
+        let (m, meetings) = try meeting(#"{"title": "Weekly", "participants": ["Tester", "Jane", "John"], "series": "series-weekly"}"#)
         defer { m.remove() }
         let rel = "Team/2026-11-19 1000 Weekly"
         // A chapter's title can name someone too.
@@ -70,6 +70,8 @@ import Testing
         #expect(files.todo == "- [ ] Send the budget — John — due Friday — [00:31]\n")
         #expect(files.draft == "## Next\n- John sends the budget on Friday.\n")
         #expect(files.meta.participants == ["Tester", "John", "Jane"])
+        // meeting.json's other keys stay as they were: the calendar series it was recorded from, say.
+        #expect(files.meta.series == "series-weekly")
         // A meeting with no recording (an import) has no fingerprint to move.
         #expect(!FileManager.default.fileExists(atPath: m.root.appendingPathComponent("voiceprints.json").path))
     }
