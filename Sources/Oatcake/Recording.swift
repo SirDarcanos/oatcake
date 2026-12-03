@@ -273,7 +273,11 @@ final class RecordingController {
         startLiveTranscript(rec)
         updateMenuBar()
         // The language model is fetched while the first call is recorded, to be there when it ends.
-        if let chosenModel = downloads.chosenModel, !LocalModels.isDownloaded(chosenModel) { downloads.downloadModel(chosenModel) }
+        // Not when Ollama's identical copy will do, which is looked at in a task: the first look reads
+        // all of it, and the recording shouldn't wait for that.
+        if let chosenModel = downloads.chosenModel {
+            Task { if !(await LocalModels.isReady(chosenModel)) { downloads.downloadModel(chosenModel) } }
+        }
     }
 
     /// Recordings left from an earlier run: a recorder still going is picked up again; a dead one is finished off.

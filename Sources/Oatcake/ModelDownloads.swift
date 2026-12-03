@@ -96,16 +96,17 @@ final class ModelDownloads {
         }
     }
 
-    /// Waits for the chosen model to be on this Mac, downloading it if it isn't. A server of your
-    /// own needs nothing.
+    /// Waits for the chosen model to be on this Mac, downloading it if it isn't. Ollama's identical
+    /// copy will do, even while Oatcake's own is still on its way. A server of your own needs nothing.
     func ensureModel() async throws {
-        guard let chosenModel, !LocalModels.isDownloaded(chosenModel) else { return }
+        guard let chosenModel, !(await LocalModels.isReady(chosenModel)) else { return }
         let download = downloadModel(chosenModel)
         // Looked at again every so often, so that whatever is waiting (a question, say) can be
-        // stopped without stopping the download.
+        // stopped without stopping the download, and can go ahead with Ollama's copy if it arrives.
         while modelDownloadTasks[chosenModel.id] != nil {
             try Task.checkCancellation()
             try await Task.sleep(for: .milliseconds(300))
+            if await LocalModels.isReady(chosenModel) { return }
         }
         do {
             try await download.value

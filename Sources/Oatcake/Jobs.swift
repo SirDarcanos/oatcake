@@ -200,7 +200,7 @@ final class Jobs {
         // asks nothing of the model: the call is saved without its guesses anyway (suggestedDecisions),
         // and waiting for them held the save up. Naming its voices later starts without them.
         if outcome?.done == true, Recordings.get(id) != nil, !Task.isCancelled, hasUnnamedVoices(rec.dir) {
-            if let chosenModel = downloads.chosenModel, !LocalModels.isDownloaded(chosenModel) { downloads.downloadModel(chosenModel) }
+            if let chosenModel = downloads.chosenModel, !(await LocalModels.isReady(chosenModel)) { downloads.downloadModel(chosenModel) }
             if config.afterCall != .saveTranscript {
                 progress[id] = JobProgress(stage: .suggestingNames)
                 await suggestNames(rec.dir, config: config)

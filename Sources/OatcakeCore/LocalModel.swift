@@ -180,6 +180,15 @@ public enum LocalModels {
         ((try? FileManager.default.attributesOfItem(atPath: file(model, in: directory).path))?[.size] as? Int64) == model.bytes
     }
 
+    /// Whether the model can be started without downloading it: Oatcake's own copy is here, or Ollama
+    /// has the identical file. Asked before starting a download or waiting for one, so neither
+    /// happens when Ollama's copy will do. The first look at Ollama's copy reads all of it, so this
+    /// isn't for a view's body.
+    public static func isReady(_ model: LocalModel, in directory: URL = directory, ollama: OllamaModels = .shared) async -> Bool {
+        if isDownloaded(model, in: directory) { return true }
+        return await ollama.verifiedFile(model) != nil
+    }
+
     /// Whether a download of the model was left part-way: its file so far is still on the disk.
     public static func hasPartialDownload(_ model: LocalModel, in directory: URL = directory) -> Bool {
         FileManager.default.exists(partialFile(model, in: directory))

@@ -467,6 +467,32 @@ import Testing
         #expect(await store().verifiedFile(model) == blob)
     }
 
+    /// A model can start without a download when Oatcake has its own copy, or Ollama's is the same file.
+    @Test func readyWithItsOwnCopyOrOllamasIdenticalOne() async throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("oatcake-ollama-ready-\(UUID().uuidString)")
+        let blobs = dir.appendingPathComponent("ollama/blobs"), own = dir.appendingPathComponent("oatcake")
+        try FileManager.default.createDirectory(at: blobs, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let content = Data("a model to be ready".utf8)
+        let model = testModel(url: "https://example.com/test.gguf", sha256: SHA256.hash(data: content).map { String(format: "%02x", $0) }.joined(),
+                              bytes: Int64(content.count))
+        let blob = blobs.appendingPathComponent("sha256-\(model.sha256)")
+        let store = OllamaModels(directory: dir.appendingPathComponent("ollama"), notes: own)
+        #expect(await LocalModels.isReady(model, in: own, ollama: store) == false)
+
+        // Ollama's file has the name, but not the bytes.
+        try Data(repeating: 2, count: content.count).write(to: blob)
+        #expect(await LocalModels.isReady(model, in: own, ollama: store) == false)
+        try content.write(to: blob, options: .atomic)
+        #expect(await LocalModels.isReady(model, in: own, ollama: store))
+        try FileManager.default.removeItem(at: blob)
+        #expect(await LocalModels.isReady(model, in: own, ollama: store) == false)
+
+        try FileManager.default.createDirectory(at: own, withIntermediateDirectories: true)
+        try content.write(to: LocalModels.file(model, in: own))
+        #expect(await LocalModels.isReady(model, in: own, ollama: store))
+    }
+
     /// Opt in with an isolated Ollama store containing the exact pinned Qwen3 4B GGUF and a llama.cpp build.
     @Test(.enabled(if: ProcessInfo.processInfo.environment["OATCAKE_TEST_OLLAMA_REUSE"] == "1"))
     func realOllamaModelReuse() async throws {
