@@ -696,8 +696,11 @@ view beside it. From Home, ask across saved meetings without opening one first (
 first raise the launch date?"). Beside a meeting, Ask starts with that call alone, so you can ask
 "what did we decide about hiring?" without naming the meeting. The model
 gets the open call’s summary, to-dos, notes and transcript (or the closest parts of a long transcript).
-If the question reaches beyond the open call, Oatcake also searches other meetings and favours ones
-in the same folder. From Home it searches the whole library without favouring a folder. Search results
+If the question reaches beyond the open call, the model chooses up to four phrases to search other
+meetings for, and Oatcake gives it up to five that match them best. A word few meetings have counts
+for more than one most of them have, a meeting that says it more often counts for more, and a long
+meeting needs to say it more often than a short one. Meetings in the same folder as the open call
+count for more. From Home it searches the whole library without favouring a folder. Search results
 include summaries, to-dos and matching transcript lines. The model never opens a file or runs
 anything itself. Answers link to the meetings they
 draw on, and a time in an answer opens the transcript at that moment, on another meeting if that's

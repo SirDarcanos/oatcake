@@ -213,7 +213,9 @@ public final class Meetings: @unchecked Sendable {
             return ""
         }
         if let cached = lock.withLock({ texts[file.path] }), cached.modified == modified { return cached.folded }
-        let folded = foldedForSearch(readText(file))
+        var folded = foldedForSearch(readText(file))
+        // Kept as UTF-8 in one piece, so counting words in it (wordCounts) doesn't copy it each time.
+        folded.makeContiguousUTF8()
         lock.withLock {
             let before = texts.removeValue(forKey: file.path)?.folded.utf8.count ?? 0
             textBytes -= before
@@ -261,6 +263,25 @@ public final class Meetings: @unchecked Sendable {
             }
             return SearchHit(path: meeting.path)
         }
+    }
+
+    /**
+     * For ranking what a search finds (Ask's otherMeetings): how many times each of `words` starts a
+     * word in each meeting, in its `label` and in the files `search` reads, and how many bytes those
+     * files have. Words are folded as search folds them. A meeting whose folder has gone is left out.
+     */
+    func wordCounts(_ words: [String], in meetings: [(path: String, label: String)], todos: Bool = true) -> [String: (counts: [Int], length: Int)] {
+        let words = words.map(foldedForSearch)
+        let order: [MeetingFile] = todos ? [.summary, .todo, .notes, .transcript] : [.summary, .notes, .transcript]
+        var counts: [String: (counts: [Int], length: Int)] = [:]
+        for meeting in meetings {
+            guard !Task.isCancelled, let dir = try? resolveInside(root, meeting.path) else { continue }
+            let files = order.map { fileInside(root, dir, $0.rawValue).map { searchable($0) } ?? "" }
+            let label = foldedForSearch(meeting.label)
+            counts[meeting.path] = (words.map { word in files.reduce(wordStarts(word, in: label)) { $0 + wordStarts(word, in: $1) } },
+                                    files.reduce(0) { $0 + $1.utf8.count })
+        }
+        return counts
     }
 
     /// One change to a meeting's files at a time, whichever `Meetings` makes it: a file that's read,
@@ -665,6 +686,31 @@ func plainLine(_ line: String) -> String {
 /// Text with case and accents folded away, so a search for "cafe" finds "Café".
 func foldedForSearch(_ text: String) -> String {
     text.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
+}
+
+/**
+ * How many times `word` starts a word in `text`: "plan" counts in "plan" and "planning", not in
+ * "explain". Only ASCII letters and digits join onto a word, so in a script written without spaces
+ * between words (Chinese, Japanese) it's every time the word is there.
+ */
+func wordStarts(_ word: String, in text: String) -> Int {
+    var word = word, text = text
+    return word.withUTF8 { w in
+        text.withUTF8 { t in
+            guard let wordStart = w.baseAddress, let textStart = t.baseAddress, !w.isEmpty else { return 0 }
+            var count = 0, from = 0
+            while t.count - from >= w.count, let found = memmem(textStart + from, t.count - from, wordStart, w.count) {
+                let at = UnsafeRawPointer(textStart).distance(to: UnsafeRawPointer(found))
+                if at == 0 || !isASCIIWordByte(t[at - 1]) { count += 1 }
+                from = at + 1
+            }
+            return count
+        }
+    }
+}
+
+private func isASCIIWordByte(_ byte: UInt8) -> Bool {
+    (0x30...0x39).contains(byte) || (0x41...0x5A).contains(byte) || (0x61...0x7A).contains(byte)
 }
 
 /// Whether `text` has every word of `query`, folded as `Meetings.search` folds them: how search

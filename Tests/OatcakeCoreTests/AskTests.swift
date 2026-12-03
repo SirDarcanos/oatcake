@@ -162,10 +162,10 @@ import Testing
         #expect(inFolder == "Nine thousand [Pricing · Nov 10 · 02:00](Clients/Acme/2026-11-10%201000%20Pricing#02:00).")
         var read = try #require(server.requests.last).messages.user
         #expect(read.hasPrefix("[M1] Pricing") && read.contains("[M2] Kickoff") && !read.contains("Old pricing") && !read.contains("Weekly sync"))
-        // And only the person's.
+        // And only the person's: the one with the word in its title as well first.
         _ = try await OatcakeCore.ask(config, meeting: nil, question: question, meetings: lib, scope: .person("richard roe"))
         read = try #require(server.requests.last).messages.user
-        #expect(read.hasPrefix("[M1] Weekly sync") && read.contains("[M2] Old pricing") && !read.contains("Kickoff") && !read.contains("nine thousand"))
+        #expect(read.hasPrefix("[M1] Old pricing") && read.contains("[M2] Weekly sync") && !read.contains("Kickoff") && !read.contains("nine thousand"))
 
         // The open meeting is read first whatever is chosen: the rest come from the scope.
         _ = try await OatcakeCore.ask(config, meeting: sync, question: question, meetings: lib, scope: .folder("Clients/Acme"))
@@ -265,6 +265,72 @@ import Testing
         #expect(otherMeetings(lib, others: others, besides: sync, phrases: ["deck"], tokens: 2_000, todos: false).isEmpty)
         let found = otherMeetings(lib, others: others, besides: sync, phrases: ["tokens"], tokens: 2_000, todos: false)
         #expect(found.map(\.path) == [review] && !found[0].text.contains("To-dos"))
+    }
+
+    /// What a search finds is ranked by how well it matches, not by how many phrases match: a word few
+    /// meetings have counts for more than one most of them have, and a meeting that says it more
+    /// often comes first. Ties still go to the newest.
+    @Test func otherMeetingsRanking() throws {
+        let meetings = TestMeetings()
+        defer { meetings.remove() }
+        // Six newer meetings match "budget review"; only the oldest has the venue, once.
+        for day in 2...7 {
+            try meetings.write("Team/2026-11-0\(day) 1000 Sync", .summary, "- The budget review is next week.\n", meta: #"{"title":"Sync"}"#)
+        }
+        let venue = "Events/2026-11-01 1000 Offsite"
+        try meetings.write(venue, .summary, "- The offsite is at the Zeppelin Hall.\n", meta: #"{"title":"Offsite"}"#)
+        let lib = Meetings(root: meetings.root)
+        let all = lib.tree().allMeetings
+        // Each phrase matched counted the same before, so the newest five were read and the venue wasn't.
+        let found = otherMeetings(lib, others: all, besides: nil, phrases: ["budget review", "Zeppelin"], tokens: 2_000).map(\.path)
+        #expect(found.count == 5 && found.first == venue)
+        // Matching equally, the newest first.
+        #expect(otherMeetings(lib, others: all, besides: nil, phrases: ["budget review"], tokens: 2_000).map(\.path)
+            == (3...7).reversed().map { "Team/2026-11-0\($0) 1000 Sync" })
+
+        // Said three times beats said once, in meetings the same length.
+        let once = "Design/2026-11-08 1000 Review", thrice = "Design/2026-10-30 1000 Review"
+        try meetings.write(once, .summary, "- Zeppelin, then the brochure, then the tickets.\n", meta: #"{"title":"Review"}"#)
+        try meetings.write(thrice, .summary, "- Zeppelin, then Zeppelin, then the Zeppelin.\n", meta: #"{"title":"Review"}"#)
+        let design = lib.tree().allMeetings.filter { $0.path.hasPrefix("Design/") }
+        #expect(otherMeetings(lib, others: design, besides: nil, phrases: ["zeppelin"], tokens: 2_000).map(\.path) == [thrice, once])
+    }
+
+    /// With a meeting open, its folder's meetings count for more, and come after every match when
+    /// they match nothing, as a series' meetings did before.
+    @Test func otherMeetingsFavourTheFolder() throws {
+        let meetings = TestMeetings()
+        defer { meetings.remove() }
+        let open = "Team/2026-11-09 1000 Weekly sync", series = "Team/2026-11-02 1000 Weekly sync"
+        let elsewhere = "Design/2026-11-08 1000 Review", planning = "Team/2026-11-01 1000 Planning"
+        try meetings.write(open, .summary, "- Nothing yet.\n", meta: #"{"title":"Weekly sync"}"#)
+        try meetings.write(series, .summary, "- The budget is set.\n", meta: #"{"title":"Weekly sync"}"#)
+        try meetings.write(elsewhere, .summary, "- The budget is set.\n", meta: #"{"title":"Review"}"#)
+        try meetings.write(planning, .summary, "- Hiring comes first.\n", meta: #"{"title":"Planning"}"#)
+        let lib = Meetings(root: meetings.root)
+        let others = lib.tree().allMeetings.filter { $0.path != open }
+        #expect(otherMeetings(lib, others: others, besides: open, phrases: ["budget"], tokens: 2_000).map(\.path) == [series, elsewhere, planning])
+        // A meeting found only inside a word ("plain" in "explain") scores nothing, and still comes
+        // before a newer one in the folder that wasn't found at all.
+        let explained = "Design/2026-10-20 1000 Walkthrough"
+        try meetings.write(explained, .summary, "- We explain the colours.\n", meta: #"{"title":"Walkthrough"}"#)
+        let withExplained = Meetings(root: meetings.root).tree().allMeetings.filter { $0.path != open }
+        #expect(otherMeetings(lib, others: withExplained, besides: open, phrases: ["plain"], tokens: 2_000).map(\.path).prefix(2) == [explained, series])
+        // From Home no folder is favoured, and a meeting that matches nothing isn't read.
+        #expect(otherMeetings(lib, others: others, besides: nil, phrases: ["budget"], tokens: 2_000).map(\.path) == [elsewhere, series])
+    }
+
+    @Test func wordStartsCounted() {
+        #expect(wordStarts("plan", in: "explain the plan, then planning") == 2)
+        // A dash or a curly quote before a word doesn't join onto it.
+        #expect(wordStarts("plan", in: "—plan “plan”") == 2)
+        // Without spaces between words, every time it's there.
+        #expect(wordStarts("予算", in: "来年度の予算と予算案") == 2)
+        #expect(wordStarts("", in: "plan") == 0 && wordStarts("plan", in: "") == 0 && wordStarts("planning", in: "plan") == 0)
+        #expect(matchScores([:]).isEmpty)
+        // A word every meeting has still counts for a little; one meeting without any word scores 0.
+        let scores = matchScores(["a": ([1, 0], 100), "b": ([1, 2], 100), "c": ([0, 0], 100)])
+        #expect(scores["c"] == 0 && scores["b"]! > scores["a"]! && scores["a"]! > 0)
     }
 
     /// Each other meeting's share of the room is counted in bytes, as the model's tokens are, so it
