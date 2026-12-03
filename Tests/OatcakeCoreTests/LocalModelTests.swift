@@ -356,8 +356,10 @@ import Testing
         case successfulTransfer, failedTransfer, lockedPartial, noMatch
     }
 
+    /// Ollama gets the same file while Oatcake's download is under way. A transfer that failed falls
+    /// back on Ollama's copy; one that finished is kept, since Ollama's can be removed at any time.
     @Test(arguments: OllamaArrival.allCases)
-    func ollamaBlobArrivingDuringDownloadPreventsSecondCopy(arrival: OllamaArrival) async throws {
+    func ollamaBlobArrivingDuringDownload(arrival: OllamaArrival) async throws {
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent("oatcake-ollama-race-\(UUID().uuidString)")
         let blobs = dir.appendingPathComponent("blobs")
         try FileManager.default.createDirectory(at: blobs, withIntermediateDirectories: true)
@@ -400,7 +402,11 @@ import Testing
             #expect(try Data(contentsOf: blob) == content)
         }
         #expect(remote.requests.count == 1)
-        #expect(!FileManager.default.fileExists(atPath: owned.path))
+        if arrival == .successfulTransfer {
+            #expect(try Data(contentsOf: owned) == content)
+        } else {
+            #expect(!FileManager.default.fileExists(atPath: owned.path))
+        }
         if arrival == .lockedPartial || arrival == .noMatch {
             #expect(try Data(contentsOf: partial) == partialBytes)
         } else {

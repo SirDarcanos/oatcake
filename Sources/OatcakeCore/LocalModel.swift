@@ -286,28 +286,24 @@ public final class ModelDownload: NSObject, URLSessionDataDelegate, @unchecked S
             throw OatcakeError("There isn’t room on this Mac to download \(model.title): it needs \(gb(model.bytes - have + 1_000_000_000)) free, and there’s \(gb(max(0, free))). Free some space, then try again.")
         }
         let download = ModelDownload(model, part: part, progress: progress)
-        let transferError: (any Error)?
         do {
             try await download.run()
             guard try sha256(of: part) == model.sha256 else {
                 try? FileManager.default.removeItem(at: part)
                 throw OatcakeError("The download of \(model.title) didn’t match its checksum, so it was thrown away. Try again.")
             }
-            transferError = nil
         } catch {
             if isCancellation(error) { throw error }
-            transferError = error
-        }
-        // Ollama may have finished obtaining this same file while the transfer was running,
-        // even if Oatcake's transfer failed.
-        let newlyShared = await ollama.verifiedFile(model)
-        try Task.checkCancellation()
-        if newlyShared != nil {
+            // Ollama may have got the same file meanwhile, and it does instead. Only a transfer that
+            // failed falls back on it: one that finished is kept, because Ollama's copy can be removed
+            // in Ollama at any time, and gigabytes thrown away would have to come down again.
+            let newlyShared = await ollama.verifiedFile(model)
+            try Task.checkCancellation()
+            guard newlyShared != nil else { throw error }
             // A partial we can't remove shouldn't stop us using a verified model.
             try? FileManager.default.removeItem(at: part)
             return
         }
-        if let transferError { throw transferError }
         try? FileManager.default.removeItem(at: file)
         try FileManager.default.moveItem(at: download.part, to: file)
         LocalModels.noteChecked(model, in: file.deletingLastPathComponent())
