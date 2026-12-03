@@ -295,7 +295,7 @@ private func historyBlock(_ history: [AskExchange]) -> String {
  * The other meetings a question reaches for: those with one of the phrases in them (every word of
  * it, anywhere in the meeting), and the ones in the same folder as the open meeting, which is where
  * a series lives. The ones that match the phrases' words best come first (matchScores), with the
- * same folder's counting for 30% more, then the newest. Each is given as its summary, its to-dos
+ * same folder's counting for 30% more, then those the search found, then the newest. Each is given as its summary, its to-dos
  * (unless `todos` is false: they're turned off) and the transcript lines that match. The tags
  * start at [M2] if a meeting is open and at [M1] otherwise.
  */
@@ -318,9 +318,10 @@ func otherMeetings(_ meetings: Meetings, others: [TreeNode], besides rel: String
     // Scored against every meeting Ask may look through, so a word's rarity is the library's.
     var score = matchScores(meetings.wordCounts(words, in: listed, todos: todos))
     for node in candidates where inFolder(node.path) { score[node.path, default: 0] *= 1.3 }
-    let ranked = candidates
-        .sorted { (score[$0.path] ?? 0, $0.startedAt ?? .distantPast) > (score[$1.path] ?? 0, $1.startedAt ?? .distantPast) }
-        .prefix(otherMeetingsCount)
+    // On the same score, a meeting the search found comes before one that's only in the folder: a
+    // word search finds inside another ("plan" in "explain") counts nothing here, so both can be 0.
+    let order = { (node: TreeNode) in (score[node.path] ?? 0, matched[node.path] == nil ? 0 : 1, node.startedAt ?? .distantPast) }
+    let ranked = candidates.sorted { order($0) > order($1) }.prefix(otherMeetingsCount)
 
     let each = tokens / ranked.count
     var found: [(path: String, text: String)] = []

@@ -310,6 +310,12 @@ import Testing
         let lib = Meetings(root: meetings.root)
         let others = lib.tree().allMeetings.filter { $0.path != open }
         #expect(otherMeetings(lib, others: others, besides: open, phrases: ["budget"], tokens: 2_000).map(\.path) == [series, elsewhere, planning])
+        // A meeting found only inside a word ("plain" in "explain") scores nothing, and still comes
+        // before a newer one in the folder that wasn't found at all.
+        let explained = "Design/2026-10-20 1000 Walkthrough"
+        try meetings.write(explained, .summary, "- We explain the colours.\n", meta: #"{"title":"Walkthrough"}"#)
+        let withExplained = Meetings(root: meetings.root).tree().allMeetings.filter { $0.path != open }
+        #expect(otherMeetings(lib, others: withExplained, besides: open, phrases: ["plain"], tokens: 2_000).map(\.path).prefix(2) == [explained, series])
         // From Home no folder is favoured, and a meeting that matches nothing isn't read.
         #expect(otherMeetings(lib, others: others, besides: nil, phrases: ["budget"], tokens: 2_000).map(\.path) == [elsewhere, series])
     }
