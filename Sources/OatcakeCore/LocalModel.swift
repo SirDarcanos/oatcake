@@ -286,18 +286,28 @@ public final class ModelDownload: NSObject, URLSessionDataDelegate, @unchecked S
             throw OatcakeError("There isn’t room on this Mac to download \(model.title): it needs \(gb(model.bytes - have + 1_000_000_000)) free, and there’s \(gb(max(0, free))). Free some space, then try again.")
         }
         let download = ModelDownload(model, part: part, progress: progress)
-        try await download.run()
-        guard try sha256(of: download.part) == model.sha256 else {
-            try? FileManager.default.removeItem(at: download.part)
-            throw OatcakeError("The download of \(model.title) didn’t match its checksum, so it was thrown away. Try again.")
+        let transferError: (any Error)?
+        do {
+            try await download.run()
+            guard try sha256(of: part) == model.sha256 else {
+                try? FileManager.default.removeItem(at: part)
+                throw OatcakeError("The download of \(model.title) didn’t match its checksum, so it was thrown away. Try again.")
+            }
+            transferError = nil
+        } catch {
+            if isCancellation(error) { throw error }
+            transferError = error
         }
-        // Ollama may have finished obtaining this same file while the transfer was running.
+        // Ollama may have finished obtaining this same file while the transfer was running,
+        // even if Oatcake's transfer failed.
         let newlyShared = await ollama.verifiedFile(model)
         try Task.checkCancellation()
         if newlyShared != nil {
-            try FileManager.default.removeItem(at: part)
+            // A partial we can't remove shouldn't stop us using a verified model.
+            try? FileManager.default.removeItem(at: part)
             return
         }
+        if let transferError { throw transferError }
         try? FileManager.default.removeItem(at: file)
         try FileManager.default.moveItem(at: download.part, to: file)
         LocalModels.noteChecked(model, in: file.deletingLastPathComponent())
@@ -480,10 +490,8 @@ public actor ModelServer {
         if LocalModels.isDownloaded(model, in: models) {
             try LocalModels.verify(model, in: models)
             file = LocalModels.file(model, in: models)
-        } else if let shared = await OllamaModels.shared.verifiedFile(model) {
-            file = shared
         } else {
-            throw OatcakeError(modelNotDownloadedMessage)
+            file = try await OllamaModels.shared.fileForStartup(model)
         }
         try Task.checkCancellation()
 

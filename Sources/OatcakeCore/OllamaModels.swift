@@ -42,6 +42,14 @@ public actor OllamaModels {
         return matches ? file : nil
     }
 
+    /// Startup needs to tell a cancelled checksum read apart from a missing model.
+    func fileForStartup(_ model: LocalModel) throws -> URL {
+        let file = verifiedFile(model)
+        try Task.checkCancellation()
+        guard let file else { throw OatcakeError(modelNotDownloadedMessage) }
+        return file
+    }
+
     private struct Stamp: Equatable {
         let device: dev_t
         let inode: ino_t

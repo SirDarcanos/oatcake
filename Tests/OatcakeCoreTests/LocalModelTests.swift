@@ -331,7 +331,33 @@ import Testing
         #expect(try Data(contentsOf: owned) == content)
     }
 
-    @Test func ollamaBlobArrivingDuringDownloadPreventsSecondCopy() async throws {
+    @Test func cancelledOllamaStartupIsNotReportedAsMissing() async throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("oatcake-ollama-cancel-\(UUID().uuidString)")
+        let blobs = dir.appendingPathComponent("blobs")
+        try FileManager.default.createDirectory(at: blobs, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let content = Data("shared model".utf8)
+        let digest = SHA256.hash(data: content).map { String(format: "%02x", $0) }.joined()
+        let model = testModel(url: "https://example.com/test.gguf", sha256: digest, bytes: Int64(content.count))
+        let store = OllamaModels(directory: dir)
+        let blob = blobs.appendingPathComponent("sha256-\(digest)")
+        try content.write(to: blob)
+        let stopped = Task {
+            withUnsafeCurrentTask { $0?.cancel() }
+            return try await store.fileForStartup(model)
+        }
+        await #expect(throws: CancellationError.self) { _ = try await stopped.value }
+        #expect(try await store.fileForStartup(model) == blob)
+        try FileManager.default.removeItem(at: blob)
+        await #expect(throws: OatcakeError(modelNotDownloadedMessage)) { _ = try await store.fileForStartup(model) }
+    }
+
+    enum OllamaArrival: CaseIterable, Sendable {
+        case successfulTransfer, failedTransfer, lockedPartial, noMatch
+    }
+
+    @Test(arguments: OllamaArrival.allCases)
+    func ollamaBlobArrivingDuringDownloadPreventsSecondCopy(arrival: OllamaArrival) async throws {
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent("oatcake-ollama-race-\(UUID().uuidString)")
         let blobs = dir.appendingPathComponent("blobs")
         try FileManager.default.createDirectory(at: blobs, withIntermediateDirectories: true)
@@ -341,17 +367,45 @@ import Testing
         let blob = blobs.appendingPathComponent("sha256-\(digest)")
         let remote = try await StandIn { _ in
             // Publish only after Oatcake has decided to start the transfer.
-            do { try content.write(to: blob, options: .atomic) }
-            catch { return StandIn.Response(status: 500) }
-            return StandIn.Response(body: content)
+            if arrival != .noMatch {
+                do { try content.write(to: blob, options: .atomic) }
+                catch { return StandIn.Response(status: 500) }
+            }
+            return arrival == .successfulTransfer ? StandIn.Response(body: content) : StandIn.Response(status: 503)
         }
         let model = testModel(url: remote.address + "/test.gguf", sha256: digest, bytes: Int64(content.count))
-        let owned = LocalModels.file(model, in: dir.appendingPathComponent("oatcake"))
-        try await ModelDownload.fetch(model, to: owned, available: .max, ollama: OllamaModels(directory: dir)) { _ in }
+        let ownDirectory = dir.appendingPathComponent("oatcake")
+        let owned = LocalModels.file(model, in: ownDirectory)
+        let partial = owned.appendingPathExtension("part")
+        let partialBytes = Data(content.prefix(4))
+        if arrival != .successfulTransfer {
+            try FileManager.default.createDirectory(at: ownDirectory, withIntermediateDirectories: true)
+            try partialBytes.write(to: partial)
+        }
+        if arrival == .lockedPartial {
+            try FileManager.default.setAttributes([.immutable: true], ofItemAtPath: partial.path)
+        }
+        defer {
+            if arrival == .lockedPartial {
+                try? FileManager.default.setAttributes([.immutable: false], ofItemAtPath: partial.path)
+            }
+        }
+        let store = OllamaModels(directory: dir)
+        if arrival == .noMatch {
+            await #expect(throws: OatcakeError("The download of Test model failed (HTTP 503).")) {
+                try await ModelDownload.fetch(model, to: owned, available: .max, ollama: store) { _ in }
+            }
+        } else {
+            try await ModelDownload.fetch(model, to: owned, available: .max, ollama: store) { _ in }
+            #expect(try Data(contentsOf: blob) == content)
+        }
         #expect(remote.requests.count == 1)
         #expect(!FileManager.default.fileExists(atPath: owned.path))
-        #expect(!LocalModels.hasPartialDownload(model, in: owned.deletingLastPathComponent()))
-        #expect(try Data(contentsOf: blob) == content)
+        if arrival == .lockedPartial || arrival == .noMatch {
+            #expect(try Data(contentsOf: partial) == partialBytes)
+        } else {
+            #expect(!LocalModels.hasPartialDownload(model, in: ownDirectory))
+        }
     }
 
     /// Opt in with an isolated Ollama store containing the exact pinned Qwen3 4B GGUF and a llama.cpp build.
