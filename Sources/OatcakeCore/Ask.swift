@@ -294,7 +294,8 @@ private func historyBlock(_ history: [AskExchange]) -> String {
 /**
  * The other meetings a question reaches for: those with one of the phrases in them (every word of
  * it, anywhere in the meeting), and the ones in the same folder as the open meeting, which is where
- * a series lives. The most phrases first, then the newest. Each is given as its summary, its to-dos
+ * a series lives. The ones that match the phrases' words best come first (matchScores), with the
+ * same folder's counting for 30% more, then the newest. Each is given as its summary, its to-dos
  * (unless `todos` is false: they're turned off) and the transcript lines that match. The tags
  * start at [M2] if a meeting is open and at [M1] otherwise.
  */
@@ -302,21 +303,24 @@ func otherMeetings(_ meetings: Meetings, others: [TreeNode], besides rel: String
     let phrases = phrases.map(\.trimmed).filter { !$0.isEmpty }.prefix(4)
     let folderOf = { (path: String) in (path as NSString).deletingLastPathComponent }
     let listed = others.map { (path: $0.path, label: "\($0.title ?? $0.name) \(folderOf($0.path))") }
-    var score: [String: Int] = [:]
     var matched: [String: [String]] = [:]
     for phrase in phrases {
-        for hit in meetings.search(phrase, in: listed, todos: todos) {
-            score[hit.path, default: 0] += 10
-            matched[hit.path, default: []].append(phrase)
-        }
+        for hit in meetings.search(phrase, in: listed, todos: todos) { matched[hit.path, default: []].append(phrase) }
     }
-    if let folder = rel.map(folderOf), !folder.isEmpty {
-        for node in others where folderOf(node.path) == folder { score[node.path, default: 0] += 3 }
+    let folder = rel.map(folderOf) ?? ""
+    let inFolder = { (path: String) in !folder.isEmpty && folderOf(path) == folder }
+    let candidates = others.filter { matched[$0.path] != nil || inFolder($0.path) }
+    guard !candidates.isEmpty else { return [] }
+    var words: [String] = []
+    for word in phrases.flatMap({ foldedForSearch($0).split(whereSeparator: \.isWhitespace).map(String.init) }) where !words.contains(word) {
+        words.append(word)
     }
-    let ranked = others.filter { score[$0.path] != nil }
-        .sorted { (score[$0.path]!, $0.startedAt ?? .distantPast) > (score[$1.path]!, $1.startedAt ?? .distantPast) }
+    // Scored against every meeting Ask may look through, so a word's rarity is the library's.
+    var score = matchScores(meetings.wordCounts(words, in: listed, todos: todos))
+    for node in candidates where inFolder(node.path) { score[node.path, default: 0] *= 1.3 }
+    let ranked = candidates
+        .sorted { (score[$0.path] ?? 0, $0.startedAt ?? .distantPast) > (score[$1.path] ?? 0, $1.startedAt ?? .distantPast) }
         .prefix(otherMeetingsCount)
-    guard !ranked.isEmpty else { return [] }
 
     let each = tokens / ranked.count
     var found: [(path: String, text: String)] = []
@@ -347,6 +351,33 @@ func otherMeetings(_ meetings: Meetings, others: [TreeNode], besides rel: String
         found.append((node.path, text.prefix(utf8: LocalModels.bytes(forTokens: each))))
     }
     return found
+}
+
+/**
+ * How well each meeting matches a search's words, by BM25: a word counts for more the fewer
+ * meetings have it, each further time a meeting says it counts for less than the last, and a long
+ * meeting needs to say it more often than a short one. `counts` has, for each meeting, how many
+ * times it has each word and how long it is (Meetings.wordCounts). Every meeting in it is scored,
+ * those with none of the words as 0.
+ */
+func matchScores(_ counts: [String: (counts: [Int], length: Int)]) -> [String: Double] {
+    guard !counts.isEmpty else { return [:] }
+    let meetings = Double(counts.count)
+    let averageLength = max(1, counts.values.reduce(0.0) { $0 + Double($1.length) } / meetings)
+    let wordCount = counts.values.map(\.counts.count).max() ?? 0
+    let rarity = (0..<wordCount).map { i in
+        let having = Double(counts.values.filter { i < $0.counts.count && $0.counts[i] > 0 }.count)
+        return log(1 + (meetings - having + 0.5) / (having + 0.5))
+    }
+    // BM25's usual settings: how soon saying a word again stops adding much, and how much length counts.
+    let saturation = 1.2, lengthWeight = 0.75
+    return counts.mapValues { meeting in
+        let length = 1 - lengthWeight + lengthWeight * Double(meeting.length) / averageLength
+        return zip(meeting.counts, rarity).reduce(0.0) { total, word in
+            let times = Double(word.0)
+            return total + word.1 * times * (saturation + 1) / (times + saturation * length)
+        }
+    }
 }
 
 // MARK: - Links in the answer
