@@ -209,6 +209,23 @@ public func isIgnored(_ event: CalendarEvent, _ ignored: [IgnoredEvent]) -> Bool
     }
 }
 
+extension Config {
+    /// A matching title is a hint for Record a call, never a reason to hide an event.
+    public func suggestsIgnoringSeries(of event: CalendarEvent) -> Bool {
+        guard let series = event.seriesId, !dismissedIgnoreSuggestions.contains(series),
+              !isIgnored(event, ignoredCalendarEvents), !ignoredEvent(event.title, ignoredEvents) else { return false }
+        let title = event.title.trimmed
+        return !title.isEmpty && ignoredCalendarEvents.contains {
+            $0.series && $0.id != series && title.caseInsensitiveCompare($0.title.trimmed) == .orderedSame
+        }
+    }
+
+    public mutating func dismissIgnoreSuggestion(for event: CalendarEvent) {
+        guard let series = event.seriesId, suggestsIgnoringSeries(of: event) else { return }
+        dismissedIgnoreSuggestions.append(series)
+    }
+}
+
 func occurrenceID(uid: String, start: String) -> String { "\(uid)@\(start)" }
 
 /// Look up the reminder’s occurrence ID in the current, filtered calendar events.

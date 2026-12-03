@@ -267,6 +267,8 @@ public struct Config: Codable, Equatable, Sendable {
     public static let defaultIgnoredEvents = ["Focus time", "Out of office", "Working location", "Task"]
     /// Events ignored one at a time from Upcoming, or a recurring one's whole series (isIgnored).
     public var ignoredCalendarEvents: [IgnoredEvent] = []
+    /// Series for which the possible-replacement notice was dismissed, without ignoring the events.
+    public var dismissedIgnoreSuggestions: [String] = []
     /// How many minutes before each call its reminders come, one reminder for each (5 and 1, say).
     public var reminderMinutes = [5]
 
@@ -346,6 +348,7 @@ public struct Config: Codable, Equatable, Sendable {
         recordingNotice = (try? c.decodeIfPresent(String.self, forKey: .recordingNotice)) ?? base.recordingNotice
         ignoredEvents = (try? c.decodeIfPresent([String].self, forKey: .ignoredEvents)) ?? base.ignoredEvents
         ignoredCalendarEvents = (try? c.decodeIfPresent([IgnoredEvent].self, forKey: .ignoredCalendarEvents)) ?? base.ignoredCalendarEvents
+        dismissedIgnoreSuggestions = (try? c.decodeIfPresent([String].self, forKey: .dismissedIgnoreSuggestions)) ?? base.dismissedIgnoreSuggestions
         // As Settings offers them: an hour before at most, a minute at least, each once, and one at least.
         var seen = Set<Int>()
         let minutes = ((try? c.decodeIfPresent([Int].self, forKey: .reminderMinutes)) ?? []).map { min(60, max(1, $0)) }.filter { seen.insert($0).inserted }
@@ -383,6 +386,7 @@ public struct Config: Codable, Equatable, Sendable {
         try c.encode(recordingNotice, forKey: .recordingNotice)
         try c.encode(ignoredEvents, forKey: .ignoredEvents)
         try c.encode(ignoredCalendarEvents, forKey: .ignoredCalendarEvents)
+        try c.encode(dismissedIgnoreSuggestions, forKey: .dismissedIgnoreSuggestions)
         try c.encode(reminderMinutes, forKey: .reminderMinutes)
         try c.encode(afterCall, forKey: .afterCall)
         try c.encode(todosEnabled, forKey: .todosEnabled)
@@ -392,7 +396,7 @@ public struct Config: Codable, Equatable, Sendable {
     }
 
     private enum CodingKeys: String, CodingKey {
-        case mcpEnabled, mcpApprovedRoot, recordingNotice, askQuestions, gravatarPhotos
+        case mcpEnabled, mcpApprovedRoot, recordingNotice, askQuestions, gravatarPhotos, dismissedIgnoreSuggestions
         case myName, outputDir, asrModel, llm, keepAudio, mic, callReminders, updateCheck, runInBackground, callNotice, autoStop, liveTranscript, liveVoices, jargon, menuBarNextCall, summaryInstructions, todoInstructions, summaryTemplates, sharingInstructions, ignoredEvents, ignoredCalendarEvents, afterCall, todosEnabled, reminderMinutes
     }
 

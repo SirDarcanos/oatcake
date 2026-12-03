@@ -141,6 +141,44 @@ import Testing
         #expect(try JSONDecoder().decode(Config.self, from: Data("{}".utf8)).ignoredCalendarEvents == [])
     }
 
+    @Test func possibleReplacementForAnIgnoredSeries() throws {
+        func event(_ series: String?, _ day: String, title: String = "Moonbase Supply Check") -> CalendarEvent {
+            let start = "2026-12-\(day)T10:00:00Z"
+            return CalendarEvent(id: "\(series ?? "once")@\(start)", seriesId: series, title: title,
+                                 start: start, end: "2026-12-\(day)T11:00:00Z", allDay: false, attendees: [])
+        }
+        let old = event("series-demo-a", "01"), replacement = event("series-demo-b", "08")
+        let following = event("series-demo-b", "15"), another = event("series-demo-c", "15")
+        let originalIgnore = try #require(IgnoredEvent.series(of: old))
+        var config = try JSONDecoder().decode(Config.self, from: Data("{}".utf8))
+        #expect(!config.suggestsIgnoringSeries(of: replacement))
+        config.ignoredCalendarEvents = [.occurrence(old)]
+        #expect(!config.suggestsIgnoringSeries(of: replacement))
+        config.ignoredCalendarEvents = [originalIgnore]
+        #expect(config.suggestsIgnoringSeries(of: replacement))
+        #expect(!isIgnored(replacement, config.ignoredCalendarEvents))
+        #expect(!config.suggestsIgnoringSeries(of: old))
+        #expect(!config.suggestsIgnoringSeries(of: event(nil, "08")))
+        #expect(!config.suggestsIgnoringSeries(of: event("series-demo-c", "15", title: "Moonbase Supply Check Prep")))
+        #expect(config.suggestsIgnoringSeries(of: event("series-demo-c", "15", title: " moonbase supply check ")))
+
+        var ignored = config
+        ignored.ignoredCalendarEvents.append(try #require(IgnoredEvent.series(of: replacement)))
+        #expect(isIgnored(following, ignored.ignoredCalendarEvents))
+        #expect(!ignored.suggestsIgnoringSeries(of: following))
+
+        config.dismissIgnoreSuggestion(for: replacement)
+        config.dismissIgnoreSuggestion(for: replacement)
+        let json = try encodeJSON(config)
+        let reopened = try JSONDecoder().decode(Config.self, from: Data(json.utf8))
+        #expect(reopened.dismissedIgnoreSuggestions == ["series-demo-b"])
+        #expect(!reopened.suggestsIgnoringSeries(of: replacement))
+        #expect(!reopened.suggestsIgnoringSeries(of: following))
+        #expect(reopened.suggestsIgnoringSeries(of: another))
+        #expect(reopened.ignoredCalendarEvents == [originalIgnore])
+        #expect(!isIgnored(following, reopened.ignoredCalendarEvents))
+    }
+
     /// A call that finishes early and another in its slot: the second isn't named after the first.
     @Test func callAfterAnEarlyFinish() {
         func event(_ id: String, _ start: String, _ end: String, allDay: Bool = false) -> CalendarEvent {

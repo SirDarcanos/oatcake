@@ -35,6 +35,9 @@ struct NewRecordingView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 26) {
                 // No "Record a call" above the form: the toolbar says that, directly above.
+                if let event, model.config.suggestsIgnoringSeries(of: event) {
+                    ignoreSuggestion(for: event)
+                }
                 if let event { Label(eventWhen(event), systemImage: "calendar").foregroundStyle(.secondary) }
                 form
                 if model.config.todosEnabled, !openTodos.isEmpty { previousTodos }
@@ -133,6 +136,27 @@ struct NewRecordingView: View {
 
     private var folderName: String {
         folder == newFolder ? newName.trimmed : folder == topLevel ? "" : baseName(folder)
+    }
+
+    private func ignoreSuggestion(for event: CalendarEvent) -> some View {
+        Notice(tone: .amber) {
+            VStack(alignment: .leading, spacing: 8) {
+                Text("You ignored another event called “\(event.title)”. This may be the same event with a different ID in the calendar.")
+                    .fixedSize(horizontal: false, vertical: true)
+                ViewThatFits(in: .horizontal) {
+                    HStack { ignoreSuggestionActions(for: event) }
+                        .fixedSize(horizontal: true, vertical: false)
+                    VStack(alignment: .leading) { ignoreSuggestionActions(for: event) }
+                }
+            }
+        }
+    }
+
+    @ViewBuilder private func ignoreSuggestionActions(for event: CalendarEvent) -> some View {
+        Button("Ignore This and Following Events") { model.ignore(event, series: true) }
+        Button("Dismiss") {
+            model.saveConfig(with(model.config) { $0.dismissIgnoreSuggestion(for: event) })
+        }
     }
 
     private var form: some View {

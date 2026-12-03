@@ -122,6 +122,9 @@ Settings, with **Open notification settings**.
   in your calendar, and **Stop ignoring** here brings one back (the list shows once there are
   some). An occurrence its organiser moves shows again (its ID includes its start), and so does the
   rest of a series changed with Google's "this and following events" (that gives it a new UID).
+  If a recurring call has the same title as an ignored series but a different ID, **Record a call**
+  offers **Ignore This and Following Events** for the new series. **Dismiss** hides the message for
+  that series without hiding the calls.
 
 ## People
 

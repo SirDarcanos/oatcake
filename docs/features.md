@@ -66,7 +66,9 @@ Everything Oatcake does today, with a link to where each is described. Planned w
 - Events that aren't calls left out by their title ("Focus time", "Out of office"…) or by "Oatcake
   ignore" in the title. [Calendar settings](settings.md#calendars)
 - One event, one occurrence, or a series from then on ignored from Upcoming's right-click menu,
-  on Home or in the sidebar, and brought back from Settings. [Calendar settings](settings.md#calendars)
+  on Home or in the sidebar, and brought back from Settings. **Record a call** flags a possible
+  replacement for an ignored series; you can ignore the new series or dismiss the message.
+  [Calendar settings](settings.md#calendars)
 - Private calendar addresses kept in a file only your account can read.
   [Security](security.md)
 
