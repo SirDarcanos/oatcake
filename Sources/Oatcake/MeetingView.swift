@@ -511,84 +511,104 @@ struct MeetingView: View {
                 findBar(found, stepping: stepping)
                 Divider()
             }
-            scrolling(files, rows: rows, found: found)
+            if markdown {
+                meetingPage(files, bottomPadding: 40) { markdownEditors }
+            } else {
+                scrolling(files, rows: rows, found: found)
+            }
         }
+        .environment(\.openURL, OpenURLAction { url in
+            if url.scheme == stampScheme {
+                jumpTo(String(url.absoluteString.dropFirst(stampScheme.count + 1)))
+                return .handled
+            }
+            if let rel = meetingPath(from: url) {
+                model.openMeeting(rel)
+                return .handled
+            }
+            // A web link in the summary or the draft doesn't come this way: it goes to openWebLink
+            // with its text. Nothing else here is opened.
+            return .discarded
+        })
+    }
+
+    private func meetingPage<Body: View>(_ files: [FileKey: String], bottomPadding: CGFloat,
+                                         @ViewBuilder body: () -> Body) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(alignment: .top, spacing: 16) {
+                PageTitle(text: meta.title ?? meetingTitle(node)).frame(maxWidth: .infinity, alignment: .leading)
+                viewSwitch.padding(.top, 5)
+            }
+            Text(when.joined(separator: " · ")).foregroundStyle(.secondary).padding(.top, 8)
+            if !others.isEmpty {
+                // Each of them opens that person's page: the page of the name as it's written here.
+                FlowLayout(spacing: 6) {
+                    Text("With").foregroundStyle(.secondary).frame(minHeight: 24)
+                    ForEach(others, id: \.self) { name in
+                        PersonLink(name: plainName(name), boxed: true) {
+                            Avatar(name: name, size: 20)
+                            Text(plainName(name)).lineLimit(1)
+                        }
+                    }
+                }
+                .padding(.top, 6)
+            }
+            RecordingPlayerView(url: recordingAudio, playback: playback, chapters: chapters,
+                                showInFinder: { model.library.reveal(path) },
+                                // Handed on to the view made in this one's place (MeetingPlace).
+                                keepsPlaying: { [model] in model.foldedPlace?.playback === $0 })
+            if granola {
+                Notice(tone: .grey) { Text(granolaNotice(files)) }.padding(.top, 14)
+            }
+            if let id = meta.recording, model.jobs.unchecked.contains(where: { $0.id == id }) {
+                uncheckedNotice(id, unnamed: (meta.participants ?? []).contains { $0.range(of: #"^Voice \d+$"#, options: .regularExpression) != nil })
+                    .padding(.top, 14)
+            }
+            Spacer().frame(height: 22)
+            if tab == .summary, model.jobs.changing[path] != nil {
+                changeNotice
+            } else if tab == .summary, let part = model.jobs.regenerating[path] {
+                let what = part == .summary ? "summary" : "to-dos"
+                if model.jobs.summarising.contains(path) {
+                    Notice(tone: .blue) {
+                        Text("Regenerating the \(what)…").fontWeight(.semibold)
+                        Text(part == .summary ? "Your summary stays until the new one is ready." : "Your to-dos stay until the new ones are ready.")
+                    }.padding(.bottom, 16)
+                } else if let error = model.jobs.summaryErrors[path] {
+                    Notice(tone: .red) {
+                        ModelError(raw: error, prefix: "Couldn’t regenerate the \(what). ")
+                        Text(part == .summary ? "Your previous summary was kept." : "Your previous to-dos were kept.")
+                        HStack(spacing: 10) {
+                            Button("Try again") { regenerate(part, template: model.jobs.regeneratingWith[path] ?? .meetings) }
+                                .disabled((files[.transcript] ?? "").trimmed.isEmpty)
+                            SettingsPaneLink(pane: .models, title: "Open Settings").buttonStyle(.link)
+                        }
+                        .padding(.top, 6)
+                    }.padding(.bottom, 16)
+                }
+            }
+            if tab == .draft { draftNotice }
+            body()
+        }
+        .padding(.horizontal, 40)
+        .padding(.top, 16)
+        .padding(.bottom, bottomPadding)
+        .frame(maxWidth: 760, alignment: .leading)
+        .frame(maxWidth: .infinity)
     }
 
     private func scrolling(_ files: [FileKey: String], rows: [Row], found: [Int]) -> some View {
         let current = found.indices.contains(match) ? found[match] : nil
         return ScrollViewReader { proxy in
             ScrollView {
-                VStack(alignment: .leading, spacing: 0) {
-                    HStack(alignment: .top, spacing: 16) {
-                        PageTitle(text: meta.title ?? meetingTitle(node)).frame(maxWidth: .infinity, alignment: .leading)
-                        viewSwitch.padding(.top, 5)
-                    }
-                    Text(when.joined(separator: " · ")).foregroundStyle(.secondary).padding(.top, 8)
-                    if !others.isEmpty {
-                        // Each of them opens that person's page: the page of the name as it's written here.
-                        FlowLayout(spacing: 6) {
-                            Text("With").foregroundStyle(.secondary).frame(minHeight: 24)
-                            ForEach(others, id: \.self) { name in
-                                PersonLink(name: plainName(name), boxed: true) {
-                                    Avatar(name: name, size: 20)
-                                    Text(plainName(name)).lineLimit(1)
-                                }
-                            }
-                        }
-                        .padding(.top, 6)
-                    }
-                    RecordingPlayerView(url: recordingAudio, playback: playback, chapters: chapters,
-                                        showInFinder: { model.library.reveal(path) },
-                                        // Handed on to the view made in this one's place (MeetingPlace).
-                                        keepsPlaying: { [model] in model.foldedPlace?.playback === $0 })
-                    if granola {
-                        Notice(tone: .grey) { Text(granolaNotice(files)) }.padding(.top, 14)
-                    }
-                    if let id = meta.recording, model.jobs.unchecked.contains(where: { $0.id == id }) {
-                        uncheckedNotice(id, unnamed: (meta.participants ?? []).contains { $0.range(of: #"^Voice \d+$"#, options: .regularExpression) != nil })
-                            .padding(.top, 14)
-                    }
-                    Spacer().frame(height: 22)
-                    if tab == .summary, model.jobs.changing[path] != nil {
-                        changeNotice
-                    } else if tab == .summary, let part = model.jobs.regenerating[path] {
-                        let what = part == .summary ? "summary" : "to-dos"
-                        if model.jobs.summarising.contains(path) {
-                            Notice(tone: .blue) {
-                                Text("Regenerating the \(what)…").fontWeight(.semibold)
-                                Text(part == .summary ? "Your summary stays until the new one is ready." : "Your to-dos stay until the new ones are ready.")
-                            }.padding(.bottom, 16)
-                        } else if let error = model.jobs.summaryErrors[path] {
-                            Notice(tone: .red) {
-                                ModelError(raw: error, prefix: "Couldn’t regenerate the \(what). ")
-                                Text(part == .summary ? "Your previous summary was kept." : "Your previous to-dos were kept.")
-                                HStack(spacing: 10) {
-                                    Button("Try again") { regenerate(part, template: model.jobs.regeneratingWith[path] ?? .meetings) }
-                                        .disabled((files[.transcript] ?? "").trimmed.isEmpty)
-                                    SettingsPaneLink(pane: .models, title: "Open Settings").buttonStyle(.link)
-                                }
-                                .padding(.top, 6)
-                            }.padding(.bottom, 16)
-                        }
-                    }
-                    if tab == .draft { draftNotice }
-                    if markdown {
-                        markdownEditors(files)
-                    } else {
-                        switch tab {
-                        case .summary: summary(files)
-                        case .transcript: transcript(rows, current: current)
-                        case .notes: notes(files)
-                        case .draft: draft(files)
-                        }
+                meetingPage(files, bottomPadding: 120) {
+                    switch tab {
+                    case .summary: summary(files)
+                    case .transcript: transcript(rows, current: current)
+                    case .notes: notes(files)
+                    case .draft: draft(files)
                     }
                 }
-                .padding(.horizontal, 40)
-                .padding(.top, 16)
-                .padding(.bottom, 120)
-                .frame(maxWidth: 760, alignment: .leading)
-                .frame(maxWidth: .infinity)
             }
             .scrollPosition($scrollPosition)
             // Where you are, kept for a view made again in this one's place (MeetingPlace).
@@ -619,19 +639,6 @@ struct MeetingView: View {
                 }
             }
         }
-        .environment(\.openURL, OpenURLAction { url in
-            if url.scheme == stampScheme {
-                jumpTo(String(url.absoluteString.dropFirst(stampScheme.count + 1)))
-                return .handled
-            }
-            if let rel = meetingPath(from: url) {
-                model.openMeeting(rel)
-                return .handled
-            }
-            // A web link in the summary or the draft doesn't come this way: it goes to openWebLink
-            // with its text. Nothing else here is opened.
-            return .discarded
-        })
     }
 
     /// A click on a web link in the summary or the draft, which the model wrote from what was said on
@@ -711,7 +718,7 @@ struct MeetingView: View {
             .compactMap { $0 }.joined(separator: " ")
     }
 
-    private func markdownEditors(_ files: [FileKey: String]) -> some View {
+    private var markdownEditors: some View {
         VStack(alignment: .leading, spacing: 18) {
             ForEach(editorKeys, id: \.self) { key in
                 VStack(alignment: .leading, spacing: 6) {
@@ -737,12 +744,13 @@ struct MeetingView: View {
                             // Named for VoiceOver by its file, as the line above it names it: with two on
                             // the Summary tab, "text area" alone didn't say which was which.
                             .accessibilityLabel(key.file.rawValue)
-                            .scrollDisabled(true)
-                            .frame(minHeight: key == .todos ? 70 : 300)
+                            // Keep the to-dos compact; the main editor uses the space left below the header.
+                            .frame(maxHeight: key == .todos ? 70 : .infinity)
+                            .frame(minHeight: key == .todos ? 70 : nil)
                             .padding(8)
                             .background(RoundedRectangle(cornerRadius: 8).strokeBorder(Color.line))
                             .overlay(alignment: .topLeading) {
-                                if key == .todos && (files[key] ?? "").isEmpty {
+                                if key == .todos && (files?[key] ?? "").isEmpty {
                                     Text("- [ ] What to do — Owner — due Fri, Oct 30 — [12:34]")
                                         .font(.system(size: 12.5 * scale, design: .monospaced)).foregroundStyle(.tertiary)
                                         .padding(.horizontal, 13).padding(.vertical, 8).allowsHitTesting(false)

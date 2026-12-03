@@ -516,7 +516,9 @@ she/her/hers it writes is changed to they/them/their afterwards, with the verb a
 Tabs, in the toolbar over the meeting: Summary (with the meeting's to-dos at the top), Transcript
 and My notes (⌘1–⌘3), and Draft (⌘4) in a meeting that has a [draft for sharing](#draft-for-sharing), each
 laid out (**Read**) or as editable Markdown (**Edit**) from the switch at the top right of the tab (saved as you type;
-Summary shows `todo.md` and `summary.md`). In **Read**, a summary or draft is one piece of text: a
+Summary shows `todo.md` and `summary.md`). In **Edit**, the main editor fills the space below the
+meeting header, and long files scroll inside their editors rather than scrolling the meeting pane.
+In **Read**, a summary or draft is one piece of text: a
 selection can run across its paragraphs, headings, lists and tables, and copies with its
 formatting. If the file changes while you type (its summary
 arrives, or it's edited in another app), Oatcake doesn't save over it: it shows the file as it is
