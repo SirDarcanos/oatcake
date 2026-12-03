@@ -15,6 +15,9 @@ public struct Recording: Codable, Identifiable, Equatable, Hashable, Sendable {
     /// Meetings folder (relative path) picked when the recording started; "" is the top level.
     public var folder: String?
     public var summaryTemplate: String?
+    /// The recurring calendar event it was started from, by the UID its occurrences share
+    /// (CalendarEvent.seriesId): kept with the meeting, so the series' later calls know it as theirs.
+    public var series: String?
     /// The calendar event it was started from, if any, and who else was invited to it.
     public var eventId: String?
     public var attendees: [String]?
@@ -76,6 +79,7 @@ struct CallInfo: Codable {
     var folder: String?
     var startedAt: String
     var eventId: String?
+    var series: String?
     var attendees: [String]?
     var attendeeEmails: [String: String]?
     var calendarIDs: [UUID]?
@@ -150,6 +154,8 @@ public enum Recordings {
     public struct StartOptions: Sendable {
         /// The calendar event this call was started from.
         public var eventId: String?
+        /// That event's series, when it recurs (CalendarEvent.seriesId).
+        public var series: String?
         /// Prep notes written before the call; they open the call's notes.
         public var prep: [String] = []
         /// The other people on the event's invite: offered as names in Who's who.
@@ -158,9 +164,10 @@ public enum Recordings {
         public var attendeeEmails: [String: String] = [:]
         public var summaryTemplate: String?
         public var calendarIDs: [UUID]
-        public init(eventId: String? = nil, prep: [String] = [], attendees: [String] = [], attendeeEmails: [String: String] = [:],
+        public init(eventId: String? = nil, series: String? = nil, prep: [String] = [], attendees: [String] = [], attendeeEmails: [String: String] = [:],
                     summaryTemplate: String? = nil, calendarIDs: [UUID] = []) {
             self.eventId = eventId
+            self.series = series
             self.prep = prep
             self.attendees = attendees
             self.attendeeEmails = attendeeEmails
@@ -186,6 +193,7 @@ public enum Recordings {
             let emails = options.attendeeEmails.isEmpty ? nil : options.attendeeEmails
             try writeAtomic(dir.appendingPathComponent("call.json"),
                             try encodeJSON(CallInfo(title: title, folder: folder, startedAt: isoString(startedAt), eventId: options.eventId,
+                                                    series: options.series,
                                                     attendees: options.attendees.isEmpty ? nil : options.attendees, attendeeEmails: emails,
                                                     calendarIDs: calendarIDs, summaryTemplate: options.summaryTemplate)))
             let prep = options.prep.map(\.trimmed).filter { !$0.isEmpty }
@@ -194,7 +202,8 @@ public enum Recordings {
             try writeAtomic(dir.appendingPathComponent(RecorderFile.owner), String(getpid()))
             // The recorder only records for Oatcake: it asks at this socket whether this folder's recording is wanted.
             let socket = try door.expect(dir)
-            let rec = Recording(id: id, dir: dir, title: title, folder: folder, summaryTemplate: options.summaryTemplate, eventId: options.eventId,
+            let rec = Recording(id: id, dir: dir, title: title, folder: folder, summaryTemplate: options.summaryTemplate,
+                                series: options.series, eventId: options.eventId,
                                 attendees: options.attendees.isEmpty ? nil : options.attendees, attendeeEmails: emails,
                                 calendarIDs: calendarIDs, startedAt: startedAt, state: .recording)
             return (rec, socket)
@@ -336,6 +345,7 @@ public enum Recordings {
             let state: Recording.State = has("saved.json") ? .saved : has("analysis.json") ? .processed : has(RecorderFile.meta) ? .recorded : .recording
             let meta = tryJSON(RecorderMeta.self, dir.appendingPathComponent(RecorderFile.meta))
             return Recording(id: id, dir: dir, title: call.title, folder: call.folder, summaryTemplate: call.summaryTemplate,
+                             series: call.series,
                              eventId: call.eventId, attendees: call.attendees, attendeeEmails: call.attendeeEmails, calendarIDs: call.calendarIDs,
                              startedAt: meta.flatMap { parseISO($0.startedAt) } ?? parseISO(call.startedAt) ?? Date(),
                              endedAt: meta.flatMap { parseISO($0.endedAt) }, state: state, imported: call.imported)

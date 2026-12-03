@@ -245,10 +245,11 @@ import Testing
     @Test func eventsGoWhereTheirEarlierMeetingsAre() throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("oatcake-event-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: root) }
-        func meeting(_ rel: String, _ title: String, _ started: String) throws {
+        func meeting(_ rel: String, _ title: String, _ started: String, series: String? = nil) throws {
             let dir = root.appendingPathComponent(rel)
             try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-            try #"{"title":"\#(title)","startedAt":"\#(started)"}"#.write(to: dir.appendingPathComponent("meeting.json"), atomically: true, encoding: .utf8)
+            try #"{"title":"\#(title)","startedAt":"\#(started)"\#(series.map { #","series":"\#($0)""# } ?? "")}"#
+                .write(to: dir.appendingPathComponent("meeting.json"), atomically: true, encoding: .utf8)
         }
         try meeting("Old/2026-10-05 1000 Weekly sync", "Weekly sync", "2026-10-05T10:00:00.000Z")
         try meeting("Team/2026-11-09 1000 Weekly sync", "Weekly Sync!", "2026-11-09T10:00:00.000Z")
@@ -259,6 +260,10 @@ import Testing
         #expect(try meetings.folderForEvent(title: "weekly sync", recurring: false) == "Team")
         // The latest "Coffee" is at the top level, so no folder is made for it.
         #expect(try meetings.folderForEvent(title: "Coffee", recurring: true) == "")
+        // A meeting recorded from another series with the same title isn't this event's.
+        try meeting("Other/2026-11-16 1000 Weekly sync", "Weekly sync", "2026-11-16T10:00:00.000Z", series: "series-other")
+        #expect(try meetings.folderForEvent(title: "Weekly sync", recurring: true, series: "series-weekly") == "Team")
+        #expect(try meetings.folderForEvent(title: "Weekly sync", recurring: true, series: "series-other") == "Other")
         // A folder named like the event still comes first, and a new recurring event still gets its own.
         _ = try meetings.createFolder(in: "Team", named: "Weekly sync")
         #expect(try meetings.folderForEvent(title: "Weekly sync", recurring: false) == "Team/Weekly sync")

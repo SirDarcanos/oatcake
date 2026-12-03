@@ -285,11 +285,13 @@ final class AppModel {
         }
         calendar.changed = { [unowned self] in self.recording.updateMenuBar() }
         calendar.recordingEvent = { [unowned self] in self.recording.live?.eventId }
-        recording.folderForEvent = { [unowned self] title, recurring in
-            try self.library.meetings.folderForEvent(title: title, recurring: recurring, in: self.library.tree)
+        recording.folderForEvent = { [unowned self] event in
+            try self.library.meetings.folderForEvent(title: event.title, recurring: event.seriesId != nil, series: event.seriesId,
+                                                     in: self.library.tree)
         }
-        recording.summaryTemplateForEvent = { [unowned self] title in
-            suggestedSummaryTemplate(for: title, in: self.library.tree ?? self.library.meetings.tree(), config: self.config)
+        recording.summaryTemplateForEvent = { [unowned self] event in
+            suggestedSummaryTemplate(for: event.title, series: event.seriesId, in: self.library.tree ?? self.library.meetings.tree(),
+                                     config: self.config)
         }
         // The call's brief was for before it. It isn't carried into the call, and one still being
         // written would keep the language model busy as the call starts.

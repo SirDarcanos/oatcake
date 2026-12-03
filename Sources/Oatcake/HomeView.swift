@@ -122,26 +122,27 @@ struct HomeView: View {
     private func briefKey(_ calls: [CalendarEvent]) -> String {
         calls.map { event in
             let kept = model.briefs[event.id].map { "\($0.folder)\t\($0.suggested)" } ?? ""
-            return "\(event.id)\t\(event.title)\t\(event.seriesId != nil)\t\(kept)"
+            return "\(event.id)\t\(event.title)\t\(event.seriesId ?? "")\t\(kept)"
         }.joined(separator: "\n") + "\n\(model.library.diskVersion)"
     }
 
-    /// The folder each call's brief would be written for, as Record a call works it out, and which of
-    /// its earlier meetings have a summary, read from their files. All of it off the main thread: the
-    /// whole library is looked through for meetings with the call's title. Nothing is written here,
+    /// The folder each call's brief would be kept with, as Record a call works it out, and which of
+    /// its series' earlier meetings have a summary, read from their files. All of it off the main
+    /// thread: the whole library is looked through for the call's series. Nothing is written here,
     /// and the model isn't loaded: that waits for Write brief.
     private func loadBriefPrep(_ calls: [CalendarEvent]) async {
         guard let tree = model.library.tree else { return }
         let meetings = model.library.meetings
         let kept = calls.map { model.briefs[$0.id] }
-        let found = await Task.detached {
+        let found = await offTaskThreads {
             zip(calls, kept).map { event, brief in
-                let suggested = pickerValue(suggestedFolder(forCall: event.title, recurring: event.seriesId != nil, in: tree))
+                let suggested = pickerValue(suggestedFolder(forCall: event.title, recurring: event.seriesId != nil,
+                                                            series: event.seriesId, in: tree))
                 let folder = folderTaken(suggested: suggested, brief: brief, tree: tree)
-                let earlier = earlierMeetingPaths(in: tree, folder: folder, eventTitle: event.title)
+                let earlier = earlierMeetingPaths(in: tree, folder: folder, event: event)
                 return (event.id, CallBriefPrep(folder: folder, suggested: suggested, sources: briefSources(meetings, earlier: earlier)))
             }
-        }.value
+        }
         // The calls or the Meetings folder changed meanwhile: the look for them is on its way.
         guard !Task.isCancelled else { return }
         briefPrep = Dictionary(found, uniquingKeysWith: { first, _ in first })
@@ -294,12 +295,12 @@ private struct NextCall: View {
         }
     }
 
-    /// From the meetings as they are when it's pressed, for the folder Record a call would open on,
-    /// so the brief is there when that's opened too.
+    /// From the meetings as they are when it's pressed, kept with the folder Record a call would open
+    /// on, so the brief is there when that's opened too.
     private func write() {
         guard let tree = model.library.tree, let prep else { return }
         model.briefs.write(for: event.id, folder: prep.folder, suggested: prep.suggested,
-                           earlier: earlierMeetingPaths(in: tree, folder: prep.folder, eventTitle: event.title),
+                           earlier: earlierMeetingPaths(in: tree, folder: prep.folder, event: event),
                            config: model.config, downloads: model.downloads, meetings: model.library.meetings)
     }
 }

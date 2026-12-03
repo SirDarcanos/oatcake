@@ -15,6 +15,8 @@ public struct TreeNode: Identifiable, Equatable, Hashable, Sendable {
     public var title: String?
     public var summaryTemplate: String?
     public var calendarIDs: [UUID]?
+    /// The recurring calendar event it was recorded from (MeetingMeta.series).
+    public var series: String?
     public var startedAt: Date?
     public var endedAt: Date?
     /// Imported from a Granola export.
@@ -52,6 +54,11 @@ public struct MeetingMeta: Codable, Equatable, Sendable {
     public var participants: [String]?
     /// Local calendar identifiers only; never store feed addresses or calendar names with a meeting.
     public var calendarIDs: [UUID]?
+    /// For a call recorded from a recurring calendar event, that event's UID, which its occurrences
+    /// share (CalendarEvent.seriesId), so the series' later calls know their meetings by it, whatever
+    /// they're called and wherever they're kept. The invite's own identifier and nothing more: never
+    /// a calendar's address or name.
+    public var series: String?
     public var source: String?
     /// The recording it was saved from (Oatcake's own recordings only).
     public var recording: String?
@@ -134,7 +141,7 @@ public final class Meetings: @unchecked Sendable {
         // A hand-edited meeting.json shouldn't hide the meeting.
         let meta = tryJSON(MeetingMeta.self, file)
         let node = TreeNode(name: "", path: "", kind: .meeting, title: meta?.title, summaryTemplate: meta?.template,
-                            calendarIDs: meta?.calendarIDs, startedAt: parseISO(meta?.startedAt),
+                            calendarIDs: meta?.calendarIDs, series: meta?.series, startedAt: parseISO(meta?.startedAt),
                             endedAt: parseISO(meta?.endedAt), granola: meta?.source == "granola",
                             participants: meta?.participants ?? [])
         lock.withLock { metas[file.path] = (modified, node) }
@@ -456,15 +463,15 @@ public final class Meetings: @unchecked Sendable {
     /**
      * The folder a calendar event's recording goes in: the folder named like the event (punctuation
      * ignored, so "John & Jane 1:1" finds "John & Jane 1-1"), by its own name or its whole path. With no
-     * such folder, it goes where the latest meeting of the same name is (a "Weekly sync" kept in
-     * Team stays in Team). Failing that, a recurring event gets a new top-level folder named after
-     * it, and a one-off goes at the top level. `tree` is the one the app has just read, when it has:
-     * the Meetings folder isn't walked again while the call waits to be recorded.
+     * such folder, it goes where the latest meeting of its series is (a "Weekly sync" kept in Team
+     * stays in Team; see latestMeeting). Failing that, a recurring event gets a new top-level folder
+     * named after it, and a one-off goes at the top level. `tree` is the one the app has just read,
+     * when it has: the Meetings folder isn't walked again while the call waits to be recorded.
      */
-    public func folderForEvent(title: String, recurring: Bool, in tree: TreeNode? = nil) throws -> String {
+    public func folderForEvent(title: String, recurring: Bool, series: String? = nil, in tree: TreeNode? = nil) throws -> String {
         let tree = tree ?? self.tree()
         if let match = matchingFolder(title, in: tree) { return match }
-        if let earlier = latestMeeting(titled: title, in: tree) { return (earlier.path as NSString).deletingLastPathComponent }
+        if let earlier = latestMeeting(titled: title, series: series, in: tree) { return (earlier.path as NSString).deletingLastPathComponent }
         if !recurring { return "" }
         let name = safeName(title).isEmpty ? "Calls" : safeName(title)
         return FileManager.default.exists(try resolveInside(root, name)) ? name : try createFolder(in: "", named: name)
@@ -505,21 +512,39 @@ public func matchingFolder(_ title: String, in tree: TreeNode) -> String? {
     return folders.first { loose(($0 as NSString).lastPathComponent) == key } ?? folders.first { loose($0) == key }
 }
 
-/// The most recent meeting with this title, compared as loosely as folder names are.
-public func latestMeeting(titled title: String, in tree: TreeNode) -> TreeNode? {
+/**
+ * Whether a meeting recorded from the recurring event `recorded` (MeetingMeta.series) is of the
+ * series `series`. Google's "this and following events" splits a series in two, and the later
+ * part's identifier is the first's with "_R" and the date and time it starts from
+ * ("abc_R20261209T160000@google.com"): moving a weekly call to another time does that, and it's
+ * still the same call, so that ending is left out of both.
+ */
+public func sameSeries(_ recorded: String?, _ series: String) -> Bool {
+    let unsplit = { (id: String) in id.replacingOccurrences(of: #"_R\d{8}T\d{6}Z?"#, with: "", options: .regularExpression) }
+    return recorded.map(unsplit) == unsplit(series)
+}
+
+/**
+ * The most recent meeting of a call's series: the latest recorded from the same recurring calendar
+ * event (`series`, MeetingMeta.series), whatever it's called, when there's one. Otherwise the latest
+ * with this title, compared as loosely as folder names are, and for a call with a series not one
+ * recorded from another: a title like "1:1" can be several people's.
+ */
+public func latestMeeting(titled title: String, series: String? = nil, in tree: TreeNode) -> TreeNode? {
+    let latest = { (meetings: [TreeNode]) in meetings.max { ($0.startedAt ?? .distantPast, $0.name) < ($1.startedAt ?? .distantPast, $1.name) } }
+    if let series, let same = latest(tree.allMeetings.filter { sameSeries($0.series, series) }) { return same }
     let key = loose(title)
     guard !key.isEmpty else { return nil }
     let named = { (m: TreeNode) in m.title ?? withoutFolderDate(m.name) }
-    return tree.allMeetings.filter { loose(named($0)) == key }
-        .max { ($0.startedAt ?? .distantPast, $0.name) < ($1.startedAt ?? .distantPast, $1.name) }
+    return latest(tree.allMeetings.filter { loose(named($0)) == key && (series == nil || $0.series == nil) })
 }
 
-/// The summary template a call with this title starts with: the one its latest saved meeting was
-/// written with, while that's still a template. nil is the summary instructions. Asked wherever a
-/// calendar call's recording starts (Record a call, a reminder's button, the "On a call?" notice),
-/// so a weekly call gets the same summary however it was started.
-public func suggestedSummaryTemplate(for title: String, in tree: TreeNode?, config: Config) -> String? {
-    guard let tree, let earlier = latestMeeting(titled: title, in: tree) else { return nil }
+/// The summary template a call with this title starts with: the one its series' latest saved meeting
+/// was written with (latestMeeting), while that's still a template. nil is the summary instructions.
+/// Asked wherever a calendar call's recording starts (Record a call, a reminder's button, the "On a
+/// call?" notice), so a weekly call gets the same summary however it was started.
+public func suggestedSummaryTemplate(for title: String, series: String? = nil, in tree: TreeNode?, config: Config) -> String? {
+    guard let tree, let earlier = latestMeeting(titled: title, series: series, in: tree) else { return nil }
     return config.summaryTemplate(named: earlier.summaryTemplate)?.name
 }
 
