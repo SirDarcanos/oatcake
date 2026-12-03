@@ -39,7 +39,12 @@
 - The language model and the program that runs it are fixed builds. The model's file is checked
   against its SHA-256 when it's downloaded, and again before the model is started whenever the
   file's size or modification date has changed since it last passed; a file changed without
-  changing either isn't noticed. llama.cpp's server comes from a release archive checked against
+  changing either isn't noticed. Until Oatcake has its own copy, it may run the model's file from
+  Ollama's folder instead (`~/.ollama/models`, or `OLLAMA_MODELS`), where it is: only reading it,
+  never changing or removing it, and only once its SHA-256 matches the pinned value. It's read
+  through again whenever the file's size, dates or place on the disk change, and the note of what
+  was found is kept in Oatcake's own folder, not Ollama's.
+  llama.cpp's server comes from a release archive checked against
   its SHA-256 when Oatcake is built (`Scripts/bundle.sh`), and is checked again before each start
   as part of the app (below). It listens only on this Mac's own address, at a port picked each
   time, behind a key made up each time, and is told nothing but text: it can't open files, run

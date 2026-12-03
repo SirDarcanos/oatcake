@@ -2,9 +2,11 @@
 // It's one of Qwen's or Google's open models (Oatcake starts with the best of Qwen's that fits this
 // Mac's memory), run by llama.cpp's server: a
 // small program inside Oatcake that is started on this Mac's own address (127.0.0.1) when there's
-// something to write and stopped when there's been nothing for a while. The model's file is downloaded once, from a fixed revision on
-// Hugging Face, and checked against its SHA-256 when it arrives and again whenever its size or
-// modification date has changed since. Nothing is sent anywhere.
+// something to write and stopped when there's been nothing for a while. The model's file comes from a
+// fixed revision on Hugging Face, and is checked against its SHA-256 when it arrives and again whenever
+// its size or modification date has changed since. Until Oatcake has its own copy, Ollama's copy of the
+// identical file is used where it is, read but never changed, once its SHA-256 matches. Nothing is
+// sent anywhere.
 
 import CryptoKit
 import Foundation

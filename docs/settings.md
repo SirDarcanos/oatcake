@@ -159,7 +159,11 @@ renamed, merged or forgotten, someone's colour is chosen and an email address is
   16,384. Under the list of models, whether the chosen one is on this Mac (or a server's details),
   and **Check it works**: **Download now** fetches the
   chosen model straight away rather than at your first call, **Stop** stops a download, **Remove…**
-  deletes it (or **Remove partial download…**), each asking first, and **Test** asks it for one word. A model on a
+  deletes it (or **Remove partial download…**), each asking first, and **Test** asks it for one word.
+  When Oatcake has no copy of its own and Ollama has the identical file, the row says **Using
+  Ollama's copy** of the model and shows the file's full path, rather than offering a download;
+  **Checking the copy in Ollama…** shows while Oatcake reads the file to make sure it's identical
+  (see [Reusing an Ollama model](models.md#language-model)). A model on a
   server of your own that reasons first can still be reasoning when the test's room for that word
   runs out: it answered, so that's a pass too. Choosing one of Oatcake's models sets the
   reasoning switches in Settings › Summaries to what suits it, and a note under the chosen model
