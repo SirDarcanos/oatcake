@@ -93,7 +93,8 @@ import Testing
     @Test func statesFromFiles() throws {
         let recordings = try folder()
         defer { try? FileManager.default.removeItem(at: recordings) }
-        let meta = try encodeJSON(RecorderMeta(startedAt: "2026-11-10T14:00:00Z", endedAt: "2026-11-10T14:30:00Z", micOffset: 0.2, systemOffset: 0.1))
+        // Its audio started a minute and 21 seconds after Record was pressed (macOS asked about the microphone).
+        let meta = try encodeJSON(RecorderMeta(startedAt: "2026-11-10T14:01:21Z", endedAt: "2026-11-10T14:30:00Z", micOffset: 0.2, systemOffset: 0))
         _ = try make("2026-11-10T14-00-00-000Z", in: recordings)
         _ = try make("2026-11-11T14-00-00-000Z", in: recordings, files: ["meta.json": meta])
         _ = try make("2026-11-12T14-00-00-000Z", in: recordings, files: ["meta.json": meta, "analysis.json": "{}"])
@@ -107,6 +108,8 @@ import Testing
         #expect(all.map(\.state) == [.saved, .processed, .recorded, .recording])
         #expect(all.first?.id == "2026-11-13T14-00-00-000Z" && all.first?.folder == "Team" && all.first?.attendees == ["Jane"])
         #expect(all.first?.endedAt == parseISO("2026-11-10T14:30:00Z") && all.last?.endedAt == nil)
+        // One that's over started when its audio did, as its meeting will say; one still recording, when Record was pressed.
+        #expect(all.first?.startedAt == parseISO("2026-11-10T14:01:21Z") && all.last?.startedAt == parseISO("2026-11-10T14:00:00.000Z"))
         #expect(Recordings.get("2026-11-11T14-00-00-000Z", recordings: recordings)?.state == .recorded)
         #expect(Recordings.get("2026-11-14T14-00-00-000Z", recordings: recordings) == nil)
         #expect(Recordings.list(recordings: recordings.appendingPathComponent("nowhere")).isEmpty)
@@ -163,16 +166,17 @@ import Testing
         Recordings.finishInterrupted(rec)
         #expect(readText(dir.appendingPathComponent("meta.json")) == "{}")
 
-        // Its last status said where each track starts: the tracks line up, and nothing is a guess.
+        // Its last status said where each track starts, and when the first did: the tracks line up,
+        // nothing is a guess, and the recording starts with its audio.
         let id2 = "2026-11-10T15-00-00-000Z"
         let dir2 = try make(id2, in: recordings, files: [
-            "status.json": try encodeJSON(RecorderStatus(state: .recording, elapsed: 1500, micOffset: 1200.5, systemOffset: 0.2)),
+            "status.json": try encodeJSON(RecorderStatus(state: .recording, elapsed: 1500, micOffset: 1200.5, systemOffset: 0, startedAt: "2026-11-10T15:01:21Z")),
         ])
         try Data(count: 3200).write(to: dir2.appendingPathComponent("mic.pcm"))
         try Data(count: 3200).write(to: dir2.appendingPathComponent("system.pcm"))
         Recordings.finishInterrupted(try #require(Recordings.get(id2, recordings: recordings)))
         let known = try readJSON(RecorderMeta.self, dir2.appendingPathComponent("meta.json"))
-        #expect(known.micOffset == 1200.5 && known.systemOffset == 0.2 && known.interrupted == nil)
+        #expect(known.micOffset == 1200.5 && known.systemOffset == 0 && known.interrupted == nil && known.startedAt == "2026-11-10T15:01:21Z")
     }
 
     /// Pause and Resume are asked for through the recording's folder, and where the recorder says it

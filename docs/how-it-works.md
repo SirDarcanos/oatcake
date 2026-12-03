@@ -249,7 +249,9 @@ inside Oatcake; macOS asks for microphone and system-audio permission in Oatcake
 yet**; if it hasn't started after a few seconds, the call's screen says to look for that prompt,
 with **Open System Settings** for the Microphone settings in case it was turned down before. Until
 then, **Cancel** throws the recording away (and **Close** does, if it never starts); either asks
-first if you've typed notes.
+first if you've typed notes. The recording starts when the first audio arrives, and so do the
+call's clock and every time in it: time spent on macOS's questions isn't in the transcript, the
+saved audio or the meeting's start time, and a point typed before then is stamped 00:00.
 
 Pick the microphone on the record screen, from the mic button during the call, or in Settings ›
 General: "Same as Mac" follows System Settings › Sound; a chosen mic is used until it's unplugged,

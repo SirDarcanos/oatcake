@@ -474,7 +474,8 @@ case .mustMeet(let requirement):
 }
 try? "\(getpid())".write(toFile: "\(outDir)/\(RecorderFile.pid)", atomically: true, encoding: .utf8)
 
-let startedAt = Date()
+/// Only for a recording that never gets any audio: the times of one that does start with its first (RecordingStart).
+let launchedAt = Date()
 let micTrack: Track
 let systemTrack: Track
 do {
@@ -526,13 +527,9 @@ do {
 mic.wanted = wantedMic()
 mic.check()
 
-/// Seconds from the start to a track's first sample, once it has one, by the recording's clock.
-@MainActor func offset(_ track: Track) -> Double? {
-    track.writer.firstBufferAt.map { max(0, $0.timeIntervalSince(startedAt)) }
-}
-
 /// The recording's clock, which the two tracks' own clocks are kept in step with (setPaused).
 var clock = RecordingClock()
+let iso = ISO8601DateFormatter()
 
 /// Pauses the recording or carries on with it. The captures stay open either way, so the tracks
 /// can't lose their place to a device that's slow to start again: while paused, the tracks throw
@@ -558,14 +555,14 @@ var clock = RecordingClock()
 
 /// The offsets and pauses go in every status too, so a recorder that's killed or crashes still leaves them.
 @MainActor func writeStatus() {
-    writeJSON(RecorderStatus(state: .recording, elapsed: clock.elapsed(since: startedAt, at: Date()),
+    let start = RecordingStart(mic: micTrack.writer, system: systemTrack.writer)
+    writeJSON(RecorderStatus(state: .recording, elapsed: start.elapsed(by: clock, at: Date()),
                              micLevel: Double(micTrack.writer.takePeak()), systemLevel: Double(systemTrack.writer.takePeak()),
                              micDevice: mic.device.map { MicChoice(uid: $0.uid, name: $0.name) },
-                             micOffset: offset(micTrack), systemOffset: offset(systemTrack),
+                             micOffset: start.micOffset, systemOffset: start.systemOffset, startedAt: start.startedAt.map { iso.string(from: $0) },
                              paused: clock.isPaused ? true : nil, micPauses: pauses(micTrack), systemPauses: pauses(systemTrack)), to: statusPath)
 }
 
-let iso = ISO8601DateFormatter()
 var watch = RecorderWatch()
 let statusTimer = DispatchSource.makeTimerSource(queue: .main)
 statusTimer.schedule(deadline: .now() + 1, repeating: 1)
@@ -619,8 +616,9 @@ pauseTimer.resume()
     pauseTimer.cancel()
     micTrack.writer.close()
     systemTrack.writer.close()
-    writeJSON(RecorderMeta(startedAt: iso.string(from: startedAt), endedAt: iso.string(from: Date()),
-                           micOffset: offset(micTrack) ?? 0, systemOffset: offset(systemTrack) ?? 0,
+    let start = RecordingStart(mic: micTrack.writer, system: systemTrack.writer)
+    writeJSON(RecorderMeta(startedAt: iso.string(from: start.startedAt ?? launchedAt), endedAt: iso.string(from: Date()),
+                           micOffset: start.micOffset ?? 0, systemOffset: start.systemOffset ?? 0,
                            micPauses: pauses(micTrack), systemPauses: pauses(systemTrack)),
               to: "\(outDir)/\(RecorderFile.meta)")
     mic.stop()

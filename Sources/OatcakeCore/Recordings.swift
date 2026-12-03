@@ -22,6 +22,8 @@ public struct Recording: Codable, Identifiable, Equatable, Hashable, Sendable {
     /// one). Read once, when the call is saved, to give a person Oatcake recognises their address.
     public var attendeeEmails: [String: String]?
     public var calendarIDs: [UUID]?
+    /// When its audio started (the recorder's meta.json), as its meeting will say, once it's over;
+    /// until then, when it was started (call.json), however long macOS's permission questions took.
     public var startedAt: Date
     /// When recording stopped (from the recorder's meta.json).
     public var endedAt: Date?
@@ -271,9 +273,9 @@ public enum Recordings {
      * A recording whose recorder stopped without writing meta.json: it crashed, was killed, or never got
      * past the permission prompt. Writes a meta.json from what's on disk, so the audio it did capture is
      * processed like any other recording (and can be discarded from Needs review if there's nothing).
-     * Where each track starts, and where it was paused, is in the recorder's last status; a track
-     * with audio that it doesn't give a start for is taken as starting with the recording, a guess
-     * Who's who mentions.
+     * Where each track starts (and when the first of them did), and where it was paused, is in the
+     * recorder's last status; a track with audio that it doesn't give a start for is taken as
+     * starting with the recording, a guess Who's who mentions.
      */
     public static func finishInterrupted(_ rec: Recording) {
         let fm = FileManager.default
@@ -285,7 +287,8 @@ public enum Recordings {
         let mic = status?.micOffset, system = status?.systemOffset
         let guessed = (mic == nil && size(rec.dir.appendingPathComponent(RecorderFile.micTrack)) > 0)
             || (system == nil && size(rec.dir.appendingPathComponent(RecorderFile.systemTrack)) > 0)
-        let meta = RecorderMeta(startedAt: isoString(rec.startedAt), endedAt: isoString(modified),
+        // A status from a recorder that didn't say counts its offsets from when it started, which is about when Record was pressed.
+        let meta = RecorderMeta(startedAt: status?.startedAt ?? isoString(rec.startedAt), endedAt: isoString(modified),
                                 micOffset: mic ?? 0, systemOffset: system ?? 0, interrupted: guessed ? true : nil,
                                 micPauses: status?.micPauses, systemPauses: status?.systemPauses)
         if let text = try? encodeJSON(meta) { try? writeAtomic(rec.dir.appendingPathComponent(RecorderFile.meta), text) }
@@ -331,10 +334,11 @@ public enum Recordings {
             guard let call = tryJSON(CallInfo.self, dir.appendingPathComponent("call.json")) else { return nil }
             let has = { fm.exists(dir.appendingPathComponent($0)) }
             let state: Recording.State = has("saved.json") ? .saved : has("analysis.json") ? .processed : has(RecorderFile.meta) ? .recorded : .recording
-            let endedAt = tryJSON(RecorderMeta.self, dir.appendingPathComponent(RecorderFile.meta)).flatMap { parseISO($0.endedAt) }
+            let meta = tryJSON(RecorderMeta.self, dir.appendingPathComponent(RecorderFile.meta))
             return Recording(id: id, dir: dir, title: call.title, folder: call.folder, summaryTemplate: call.summaryTemplate,
                              eventId: call.eventId, attendees: call.attendees, attendeeEmails: call.attendeeEmails, calendarIDs: call.calendarIDs,
-                             startedAt: parseISO(call.startedAt) ?? Date(), endedAt: endedAt, state: state, imported: call.imported)
+                             startedAt: meta.flatMap { parseISO($0.startedAt) } ?? parseISO(call.startedAt) ?? Date(),
+                             endedAt: meta.flatMap { parseISO($0.endedAt) }, state: state, imported: call.imported)
         }
     }
 

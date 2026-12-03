@@ -1,7 +1,7 @@
 // The recorder's decisions, kept apart from its audio devices so they can be tested: how a track is
-// written and kept lined up with the other, when a capture is started again, and when the recording
-// stops by itself. The recorder (Sources/OatcakeRecorder) is top-level code in an app of its own,
-// which tests can't reach.
+// written and kept lined up with the other, where the recording's times start, when a capture is
+// started again, and when the recording stops by itself. The recorder (Sources/OatcakeRecorder) is
+// top-level code in an app of its own, which tests can't reach.
 
 import Foundation
 
@@ -79,6 +79,7 @@ public final class TrackWriter: @unchecked Sendable {
     private let lock = NSLock()
     private var samplesWritten = 0
     private var _firstBufferAt: Date?
+    private var _firstArrivedAt: Date?
     private var _lastBufferAt: Date?
     private var gapPending = false
     private var peak: Float = 0
@@ -132,6 +133,7 @@ public final class TrackWriter: @unchecked Sendable {
                 }
             } else {
                 _firstBufferAt = heard
+                _firstArrivedAt = now
             }
             gapPending = false
             _lastBufferAt = now
@@ -149,6 +151,8 @@ public final class TrackWriter: @unchecked Sendable {
     /// When the first buffer that was kept arrived, by the recording's clock: time spent paused
     /// before it isn't counted.
     public var firstBufferAt: Date? { lock.withLock { _firstBufferAt } }
+    /// When that buffer arrived by the Mac's clock: later than firstBufferAt by any time spent paused before it.
+    public var firstArrivedAt: Date? { lock.withLock { _firstArrivedAt } }
     /// When the last buffer arrived, kept or not, by the Mac's clock.
     public var lastBufferAt: Date? { lock.withLock { _lastBufferAt } }
     /// Seconds of audio written so far.
@@ -197,6 +201,40 @@ public final class TrackWriter: @unchecked Sendable {
             closed = true
             output.close()
         }
+    }
+}
+
+/**
+ * Where a recording's times count from: the first audio to arrive on either track. The recorder can
+ * wait a long while after it's launched before any does (on macOS's permission questions, the first
+ * time), and that wait isn't part of the call: counted, it would start the call's clock that far on,
+ * stamp every line of the transcript that late and open the saved audio with that much silence. So a
+ * track's offset is only how much later than the other track it started, and one of them is 0.
+ */
+public struct RecordingStart: Equatable, Sendable {
+    /// Seconds from the start to each track's first sample, once it has one.
+    public let micOffset: Double?
+    public let systemOffset: Double?
+    /// When the first audio arrived, by the Mac's clock (meta.json's startedAt); nil until some has.
+    public let startedAt: Date?
+    /// The same moment by the recording's clock, which the tracks are lined up by and the elapsed time counts from.
+    private let zero: Date?
+
+    /// Where the two tracks have got to now.
+    public init(mic: TrackWriter, system: TrackWriter) {
+        // firstArrivedAt is set with firstBufferAt and never changes after, so it's there whenever that is.
+        let firsts = [mic, system].map { track in track.firstBufferAt.flatMap { heard in track.firstArrivedAt.map { (heard: heard, arrived: $0) } } }
+        let earliest = firsts.compactMap { $0 }.min { $0.heard < $1.heard }
+        zero = earliest?.heard
+        startedAt = earliest?.arrived
+        let offsets = firsts.map { first in first.flatMap { f in earliest.map { f.heard.timeIntervalSince($0.heard) } } }
+        micOffset = offsets[0]
+        systemOffset = offsets[1]
+    }
+
+    /// Seconds recorded so far, by the recording's clock: none until the first audio has arrived.
+    public func elapsed(by clock: RecordingClock, at now: Date) -> Double {
+        zero.map { clock.elapsed(since: $0, at: now) } ?? 0
     }
 }
 
