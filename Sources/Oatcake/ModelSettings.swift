@@ -58,7 +58,7 @@ extension SettingsView {
         // in the same group as the models, its status read as one more model to choose.
         Section {
             if let chosen = LocalModels.find(llm.model) {
-                ModelRow(chosen: chosen)
+                ModelRow(chosen: chosen).id(chosen.id)
             } else {
                 TextField(text: bindLlm(\.own.baseUrl), prompt: Text("e.g. http://localhost:11434/v1")) {
                     Text("Endpoint").font(.body)
@@ -98,8 +98,8 @@ extension SettingsView {
                          : "Each task’s Reasoning switch in Settings › Summaries is sent this way. A model that can’t turn reasoning off uses its lowest setting.")
                         .settingsHint()
                 }
+                TestRow(missing: testBlocker(llm)).id(llm.model)
             }
-            TestRow(missing: testBlocker(llm)).id(llm.model)
         }
     }
 
@@ -126,8 +126,6 @@ extension SettingsView {
 
     /// Why Test can't be pressed yet, if it can't.
     private func testBlocker(_ llm: LlmConfig) -> String? {
-        let _ = model.downloads.modelsVersion
-        if let chosen = LocalModels.find(llm.model) { return LocalModels.isDownloaded(chosen) ? nil : "Download the model first." }
         if llm.own.baseUrl.trimmed.isEmpty || llm.own.model.trimmed.isEmpty { return "Fill in the endpoint and model first." }
         return isLocalEndpoint(llm.own.baseUrl) ? nil : "The endpoint has to be on this Mac or your own network."
     }
@@ -184,9 +182,36 @@ private struct ModelRow: View {
     @Environment(AppModel.self) private var model
     let chosen: LocalModel
     @ViewState private var removing = false
+    @ViewState private var ollamaFile: URL?
+    @ViewState private var checkedOllama = false
 
     var body: some View {
-        let _ = model.downloads.modelsVersion
+        let version = model.downloads.modelsVersion
+        let downloaded = LocalModels.isDownloaded(chosen)
+        let checking = !downloaded && !checkedOllama && OllamaModels.shared.hasCandidate(chosen)
+        Group {
+            status(downloaded: downloaded, checking: checking)
+            TestRow(missing: downloaded || ollamaFile != nil ? nil : checking ? "Checking the copy in Ollama…" : "Download the model first.")
+                .task(id: version) { await refreshOllama(downloaded: downloaded) }
+        }
+    }
+
+    private func refreshOllama(downloaded: Bool) async {
+        checkedOllama = false
+        ollamaFile = nil
+        guard !downloaded else { return }
+        // Ollama can add or remove a model while this pane is open. Checking again only
+        // stats the file unless it has changed; SwiftUI cancels this when the row goes away.
+        while !Task.isCancelled {
+            let file = await OllamaModels.shared.verifiedFile(chosen)
+            guard !Task.isCancelled else { return }
+            if ollamaFile != file { ollamaFile = file }
+            if !checkedOllama { checkedOllama = true }
+            do { try await Task.sleep(for: .seconds(2)) } catch { return }
+        }
+    }
+
+    @ViewBuilder private func status(downloaded: Bool, checking: Bool) -> some View {
         if let fraction = model.downloads.modelDownloads[chosen.id] {
             LabeledContent {
                 Button("Stop") { model.downloads.stopModelDownload(chosen) }
@@ -195,7 +220,7 @@ private struct ModelRow: View {
                 ProgressView(value: fraction).accessibilityLabel("Download progress")
                 Text("\(Int(fraction * 100))% of \(chosen.downloadSize). It carries on from here if it’s stopped.")
             }
-        } else if LocalModels.isDownloaded(chosen) {
+        } else if downloaded {
             LabeledContent {
                 Button("Remove…") { removing = true }
             } label: {
@@ -206,23 +231,29 @@ private struct ModelRow: View {
                 Button("Remove", role: .destructive) { model.downloads.removeModel(chosen) }
                 Button("Cancel", role: .cancel) {}
             } message: {
-                Text("Frees \(chosen.downloadSize). It’s downloaded again the next time it’s needed.")
+                Text("Frees \(chosen.downloadSize) by removing Oatcake’s copy. This won’t change anything in Ollama.")
+            }
+        } else if let file = ollamaFile {
+            LabeledContent {
+                removePartial
+            } label: {
+                Text("Using Ollama’s copy of \(chosen.title)")
+                Text(verbatim: file.path)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .textSelection(.enabled)
+            }
+        } else if checking {
+            LabeledContent {
+                ProgressView().controlSize(.small).accessibilityLabel("Checking the copy in Ollama")
+            } label: {
+                Text("Checking the copy in Ollama…")
             }
         } else {
             let error = model.downloads.modelDownloadErrors[chosen.id]
             LabeledContent {
                 HStack {
-                    // A download that was stopped, or failed, leaves what it had fetched: gigabytes that only this removes.
-                    if LocalModels.hasPartialDownload(chosen) {
-                        Button("Remove partial download…") { removing = true }
-                            .help("Deletes the part of \(chosen.title) that has been downloaded so far")
-                            .alert("Remove the part of \(chosen.title) downloaded so far?", isPresented: $removing) {
-                                Button("Remove", role: .destructive) { model.downloads.removeModel(chosen) }
-                                Button("Cancel", role: .cancel) {}
-                            } message: {
-                                Text("Its download starts again from the beginning the next time it’s needed.")
-                            }
-                    }
+                    removePartial
                     Button(error == nil ? "Download now" : "Try again") { model.downloads.downloadModel(chosen) }
                 }
             } label: {
@@ -230,6 +261,19 @@ private struct ModelRow: View {
                 Text(error ?? "\(chosen.downloadSize), from Hugging Face. It downloads by itself during your first call, or when it’s first needed.")
                     .foregroundStyle(error == nil ? Color.secondary : Color.red)
             }
+        }
+    }
+
+    @ViewBuilder private var removePartial: some View {
+        if LocalModels.hasPartialDownload(chosen) {
+            Button("Remove partial download…") { removing = true }
+                .help("Deletes only the part that Oatcake downloaded")
+                .alert("Remove the part of \(chosen.title) downloaded so far?", isPresented: $removing) {
+                    Button("Remove", role: .destructive) { model.downloads.removePartialDownload(chosen) }
+                    Button("Cancel", role: .cancel) {}
+                } message: {
+                    Text("This only removes Oatcake’s partial download, not anything in Ollama.")
+                }
         }
     }
 }

@@ -46,8 +46,10 @@ struct NewRecordingView: View {
                     // brings a download of several gigabytes with it.
                     let _ = model.downloads.modelsVersion
                     if let chosen = model.downloads.chosenModel, !LocalModels.isDownloaded(chosen), model.downloads.modelDownloads[chosen.id] == nil {
-                        Label("The language model that writes summaries (\(chosen.downloadSize)) starts downloading when you start recording.",
-                              systemImage: "arrow.down.circle")
+                        let detail = OllamaModels.shared.hasCandidate(chosen)
+                            ? "Oatcake will use the model it found in Ollama if it’s an exact match. Otherwise, it downloads \(chosen.downloadSize)."
+                            : "The language model that writes summaries (\(chosen.downloadSize)) starts downloading when you start recording."
+                        Label(detail, systemImage: "arrow.down.circle")
                             .fixedSize(horizontal: false, vertical: true)
                     }
                     let returnStarts = !starting && focus != .prep && !model.searching

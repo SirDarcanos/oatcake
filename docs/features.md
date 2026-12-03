@@ -133,7 +133,8 @@ Everything Oatcake does today, with a link to where each is described. Planned w
   instead; Qwen3 8B and 4B are still there for those who chose them), downloaded and run by
   Oatcake, or a model server of your own on your Mac or network, sent as much at once as its
   context holds. Choosing a model sets the reasoning switches that suited it, and says which
-  changed. [Language model](models.md#language-model)
+  changed. If Ollama already has the exact GGUF, Oatcake can use it without downloading a second
+  copy. [Language model](models.md#language-model)
 
 ## Meetings
 

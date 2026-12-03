@@ -94,7 +94,14 @@ words, how it did in the tests below.
   SHA-256 when it has downloaded, and again before the model is started whenever its size or
   modification date has changed since it last passed; one that doesn't match is thrown away and
   downloaded again the next time it's needed. A download that's interrupted carries on from where
-  it stopped. Settings › Models shows how far it has got, downloads it on request and removes it.
+  it stopped. Settings › Models shows download progress and lets you download or remove Oatcake’s copy.
+- **Reusing an Ollama model.** If Oatcake doesn’t have its own copy, it checks Ollama’s model folder
+  (`~/.ollama/models`, or `OLLAMA_MODELS` if set for Oatcake). It uses the file in place only if its
+  SHA-256 matches the exact GGUF Oatcake would download. A matching model name is not enough: a
+  different quantization or an MLX build won’t match. Settings › Models shows the full path of a
+  reused file. Ollama doesn’t need to be running, and Oatcake never removes its files. If you
+  remove the model in Ollama while Oatcake is starting it, the start may fail; try again after
+  restoring it or letting Oatcake download its own copy.
 - **What runs it.** llama.cpp's server, inside Oatcake.app (MIT; the build is named in
   `Scripts/bundle.sh`, which checks it against its SHA-256; before each start Oatcake checks that
   its signature over the app still covers the server and its libraries: see
