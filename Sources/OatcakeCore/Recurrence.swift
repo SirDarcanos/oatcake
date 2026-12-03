@@ -106,7 +106,7 @@ func parseCalendar(_ calendar: ICalComponent, from: Date, to: Date) -> [Calendar
         let title = event.summary
         let stampedStart = isoString(start)
         events.append(CalendarEvent(
-            id: occurrenceID(uid: event.uid, start: stampedStart), seriesId: seriesId, title: title.isEmpty ? "Untitled event" : title,
+            id: occurrenceID(uid: event.uid, start: stampedStart), seriesId: seriesId, title: title.isEmpty ? CalendarEvent.untitled : title,
             start: stampedStart, end: isoString(end), allDay: isDate,
             attendees: attendees.map {
                 CalendarEvent.Attendee(name: $0.name == $0.email ? nil : $0.name, email: $0.email, declined: $0.declined ? true : nil, resource: $0.resource ? true : nil)

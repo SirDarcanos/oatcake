@@ -122,6 +122,12 @@ Settings, with **Open notification settings**.
   in your calendar, and **Stop ignoring** here brings one back (the list shows once there are
   some). An occurrence its organiser moves shows again (its ID includes its start), and so does the
   rest of a series changed with Google's "this and following events" (that gives it a new UID).
+  If you open a recurring call with the same title as a series you ignored, but it isn't that
+  series (the calendar may have replaced it), **Record a call** says so. Nothing is ignored unless
+  you choose **Ignore this and following events** there, which ignores the new series and takes you
+  back to where you were. **Dismiss** hides the message for the new series without ignoring it.
+  Oatcake forgets that once you stop ignoring the old series, or ignore the new one, so the message
+  can show again later.
 
 ## People
 
