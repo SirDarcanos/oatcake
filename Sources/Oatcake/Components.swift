@@ -224,6 +224,8 @@ enum NoticeTone {
 struct Notice<Content: View>: View {
     enum Tone { case amber, red, grey, blue }
     let tone: Tone
+    /// A grey notice's symbol, for what it's about: a page of text suits a missing summary, not every hint.
+    var symbol = "doc.text"
     @ViewBuilder var content: Content
     @Environment(\.colorSchemeContrast) private var contrast
 
@@ -241,7 +243,7 @@ struct Notice<Content: View>: View {
             if let shared {
                 Image(systemName: shared.symbol()).foregroundStyle(shared.symbolColor)
             } else if tone == .grey {
-                Image(systemName: "doc.text").foregroundStyle(.secondary)
+                Image(systemName: symbol).foregroundStyle(.secondary)
             } else {
                 ProgressView().controlSize(.small)
             }

@@ -138,25 +138,31 @@ struct NewRecordingView: View {
         folder == newFolder ? newName.trimmed : folder == topLevel ? "" : baseName(folder)
     }
 
+    /// Grey, a hint rather than a warning: a matching title doesn't show that this series replaced the ignored one.
     private func ignoreSuggestion(for event: CalendarEvent) -> some View {
-        Notice(tone: .amber) {
-            VStack(alignment: .leading, spacing: 8) {
-                Text("You ignored another event called “\(event.title)”. This may be the same event with a different ID in the calendar.")
-                    .fixedSize(horizontal: false, vertical: true)
-                ViewThatFits(in: .horizontal) {
-                    HStack { ignoreSuggestionActions(for: event) }
-                        .fixedSize(horizontal: true, vertical: false)
-                    VStack(alignment: .leading) { ignoreSuggestionActions(for: event) }
-                }
+        Notice(tone: .grey, symbol: "eye.slash") {
+            Text("You ignored another recurring event called “\(event.title)”, and this one may have replaced it. It stays in Upcoming unless you ignore it too.")
+                .fixedSize(horizontal: false, vertical: true)
+            // Side by side, or one above the other where a narrow window has no room for both.
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 10) { ignoreSuggestionActions(for: event) }
+                    .fixedSize(horizontal: true, vertical: false)
+                VStack(alignment: .leading, spacing: 6) { ignoreSuggestionActions(for: event) }
             }
+            .padding(.top, 6)
         }
     }
 
     @ViewBuilder private func ignoreSuggestionActions(for event: CalendarEvent) -> some View {
-        Button("Ignore This and Following Events") { model.ignore(event, series: true) }
+        // The call has gone from Upcoming, so its page goes too rather than offering to record an ignored call.
+        Button("Ignore this and following events") {
+            model.ignore(event, series: true)
+            model.cancelNewRecording()
+        }
         Button("Dismiss") {
             model.saveConfig(with(model.config) { $0.dismissIgnoreSuggestion(for: event) })
         }
+        .buttonStyle(.link)
     }
 
     private var form: some View {
