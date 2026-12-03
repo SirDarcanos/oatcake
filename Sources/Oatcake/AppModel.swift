@@ -635,6 +635,8 @@ final class AppModel {
     func copyRecordingNotice() {
         NSPasteboard.general.clearContents()
         NSPasteboard.general.setString(config.recordingNoticeText, forType: .string)
+        // Copied during a call, from wherever: its screen stops asking for it.
+        recording.answerNotice()
         toast("Copied. Paste it into the call’s chat.")
     }
 

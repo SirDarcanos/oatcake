@@ -26,7 +26,8 @@ Everything Oatcake does today, with a link to where each is described. Planned w
   clicking a line, followed for the rest of the call and carried into Who's who.
   [Live transcript](how-it-works.md#live-transcript)
 - A sentence saying the call is being recorded, in your own words if you like, to copy into the
-  call's chat. [The menu bar](how-it-works.md#the-menu-bar), [General](settings.md#general)
+  call's chat, asked for on the call's screen as each recording starts until you copy it or
+  dismiss it. [The menu bar](how-it-works.md#the-menu-bar), [General](settings.md#general)
 - Microphone choice, following the Mac's or a chosen mic, changeable mid-call without a gap in the
   recording. [Record](how-it-works.md#1-record)
 - Warnings for a silent microphone, no call audio, or a recorder that stopped or never started, on

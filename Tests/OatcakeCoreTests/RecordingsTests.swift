@@ -240,4 +240,29 @@ import Testing
         // The longer track's length: three seconds.
         #expect(Recordings.audioSeconds(waiting[0]) == 3 && Recordings.audioSeconds(waiting[1]) == 0)
     }
+
+    /// The line asking you to let everyone know is there from the start of each recording until the
+    /// notice is copied or the line dismissed. That's kept in the recording, so it stays answered when
+    /// the recording is picked up again after a relaunch, and the recording is still being recorded.
+    @Test func recordingNoticePrompt() throws {
+        let recordings = try folder()
+        defer { try? FileManager.default.removeItem(at: recordings) }
+        let id = "2026-11-10T14-00-00-000Z"
+        let dir = try make(id, in: recordings)
+        let other = try make("2026-11-10T15-00-00-000Z", in: recordings)
+        #expect(!RecordingNoticePrompt.answered(dir))
+        #expect(RecordingNoticePrompt.shows(answered: false, state: .starting, failed: false))
+        #expect(RecordingNoticePrompt.shows(answered: false, state: .recording, failed: false))
+        // Nothing is being recorded: the recorder couldn't start, or has stopped.
+        #expect(!RecordingNoticePrompt.shows(answered: false, state: .starting, failed: true))
+        #expect(!RecordingNoticePrompt.shows(answered: false, state: .error, failed: false))
+        #expect(!RecordingNoticePrompt.shows(answered: false, state: .stopped, failed: false))
+
+        try RecordingNoticePrompt.answer(dir)
+        #expect(RecordingNoticePrompt.answered(dir) && !RecordingNoticePrompt.answered(other))
+        #expect(!RecordingNoticePrompt.shows(answered: true, state: .recording, failed: false))
+        try RecordingNoticePrompt.answer(dir)
+        #expect(RecordingNoticePrompt.answered(dir))
+        #expect(Recordings.get(id, recordings: recordings)?.state == .recording)
+    }
 }
