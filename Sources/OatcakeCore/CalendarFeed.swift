@@ -38,6 +38,10 @@ public struct CalendarEvent: Codable, Identifiable, Equatable, Hashable, Sendabl
     public private(set) var startDate: Date
     public private(set) var endDate: Date
 
+    /// The title an event without one is given. Unrelated events share it, so two events called this
+    /// aren't a hint that one replaced the other (suggestsIgnoringSeries).
+    public static let untitled = "Untitled event"
+
     init(id: String, seriesId: String? = nil, title: String, start: String, end: String, allDay: Bool, attendees: [Attendee], meetUrl: String? = nil) {
         self.id = id
         self.seriesId = seriesId
@@ -214,8 +218,9 @@ extension Config {
     public func suggestsIgnoringSeries(of event: CalendarEvent) -> Bool {
         guard let series = event.seriesId, !dismissedIgnoreSuggestions.contains(series),
               !isIgnored(event, ignoredCalendarEvents), !ignoredEvent(event.title, ignoredEvents) else { return false }
+        // Every event without a title is given the same one, so sharing it says nothing about where one came from.
         let title = event.title.trimmed
-        return !title.isEmpty && ignoredCalendarEvents.contains {
+        return !title.isEmpty && title.caseInsensitiveCompare(CalendarEvent.untitled) != .orderedSame && ignoredCalendarEvents.contains {
             $0.series && $0.id != series && title.caseInsensitiveCompare($0.title.trimmed) == .orderedSame
         }
     }

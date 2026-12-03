@@ -179,6 +179,20 @@ import Testing
         #expect(!isIgnored(following, reopened.ignoredCalendarEvents))
     }
 
+    /// Every event without a title gets the same one, so ignoring one untitled series doesn't flag the others.
+    @Test func untitledSeriesAreNotSuggested() throws {
+        let from = parseISO("2026-11-01T00:00:00Z")!, to = parseISO("2026-12-01T00:00:00Z")!
+        let untitled = feed("DTSTART:20261110T100000Z", "DTEND:20261110T103000Z", "RRULE:FREQ=WEEKLY;COUNT=2")
+            .replacingOccurrences(of: "SUMMARY:Sync\n", with: "")
+        let events = parseCalendar(untitled, from: from, to: to)
+            + parseCalendar(untitled.replacingOccurrences(of: "UID:e", with: "UID:other"), from: from, to: to)
+        #expect(events.count == 4 && events.allSatisfy { $0.title == CalendarEvent.untitled })
+        let ours = try #require(events.first { $0.seriesId == "e" }), other = try #require(events.first { $0.seriesId == "other" })
+        var config = Config.defaults()
+        config.ignoredCalendarEvents = [try #require(IgnoredEvent.series(of: ours))]
+        #expect(!config.suggestsIgnoringSeries(of: other))
+    }
+
     /// A call that finishes early and another in its slot: the second isn't named after the first.
     @Test func callAfterAnEarlyFinish() {
         func event(_ id: String, _ start: String, _ end: String, allDay: Bool = false) -> CalendarEvent {

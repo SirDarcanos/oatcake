@@ -77,7 +77,7 @@ public func calendarEvent(_ event: MacEvent) -> CalendarEvent? {
     let stampedStart = isoString(start)
     let title = event.title?.trimmed ?? ""
     return CalendarEvent(id: occurrenceID(uid: event.uid, start: stampedStart), seriesId: event.recurring ? event.uid : nil,
-                         title: title.isEmpty ? "Untitled event" : title, start: stampedStart, end: isoString(end),
+                         title: title.isEmpty ? CalendarEvent.untitled : title, start: stampedStart, end: isoString(end),
                          allDay: event.allDay, attendees: attendees,
                          meetUrl: findCallLink([event.url, event.location, event.notes].compactMap { $0 }.joined(separator: " ")))
 }
