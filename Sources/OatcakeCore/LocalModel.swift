@@ -430,17 +430,19 @@ public actor ModelServer {
     }
 
     /// Where the note of its process ID and its log go, and where the models' files are: Oatcake's
-    /// own folders, except in tests.
+    /// own folders (and Ollama's), except in tests.
     private let pidFile: URL
     let log: URL
     private let data: URL
     private let models: URL
+    private let ollama: OllamaModels
 
-    public init(data: URL = Paths.data, models: URL = LocalModels.directory) {
+    public init(data: URL = Paths.data, models: URL = LocalModels.directory, ollama: OllamaModels = .shared) {
         self.data = data
         pidFile = Self.pidFile(in: data)
         log = data.appendingPathComponent("model-server.log")
         self.models = models
+        self.ollama = ollama
     }
 
     private static func pidFile(in data: URL) -> URL { data.appendingPathComponent("model-server.pid") }
@@ -487,7 +489,7 @@ public actor ModelServer {
             try LocalModels.verify(model, in: models)
             file = LocalModels.file(model, in: models)
         } else {
-            file = try await OllamaModels.shared.fileForStartup(model)
+            file = try await ollama.fileForStartup(model)
         }
         try Task.checkCancellation()
 
