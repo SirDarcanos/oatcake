@@ -213,21 +213,47 @@ public func isIgnored(_ event: CalendarEvent, _ ignored: [IgnoredEvent]) -> Bool
     }
 }
 
+/// Record a call's suggestion to ignore a series, put aside with Dismiss. It only stands while a series
+/// with the same title is still ignored (pruneDismissedIgnoreSuggestions).
+public struct DismissedIgnoreSuggestion: Codable, Equatable, Hashable, Sendable {
+    /// The seriesId of the event it was dismissed on.
+    public var series: String
+    /// The title it shared with an ignored series.
+    public var title: String
+}
+
+/// Titles that count as the same for suggestsIgnoringSeries: case and surrounding spaces don't matter.
+private func sameTitle(_ a: String, _ b: String) -> Bool { a.trimmed.caseInsensitiveCompare(b.trimmed) == .orderedSame }
+
 extension Config {
     /// A matching title is a hint for Record a call, never a reason to hide an event.
     public func suggestsIgnoringSeries(of event: CalendarEvent) -> Bool {
-        guard let series = event.seriesId, !dismissedIgnoreSuggestions.contains(series),
+        guard let series = event.seriesId,
+              !dismissedIgnoreSuggestions.contains(where: { $0.series == series && sameTitle($0.title, event.title) }),
               !isIgnored(event, ignoredCalendarEvents), !ignoredEvent(event.title, ignoredEvents) else { return false }
         // Every event without a title is given the same one, so sharing it says nothing about where one came from.
         let title = event.title.trimmed
-        return !title.isEmpty && title.caseInsensitiveCompare(CalendarEvent.untitled) != .orderedSame && ignoredCalendarEvents.contains {
-            $0.series && $0.id != series && title.caseInsensitiveCompare($0.title.trimmed) == .orderedSame
+        return !title.isEmpty && !sameTitle(title, CalendarEvent.untitled) && ignoredCalendarEvents.contains {
+            $0.series && $0.id != series && sameTitle(title, $0.title)
         }
     }
 
     public mutating func dismissIgnoreSuggestion(for event: CalendarEvent) {
         guard let series = event.seriesId, suggestsIgnoringSeries(of: event) else { return }
-        dismissedIgnoreSuggestions.append(series)
+        dismissedIgnoreSuggestions.append(DismissedIgnoreSuggestion(series: series, title: event.title.trimmed))
+    }
+
+    /**
+     * Forgets dismissals that no longer stand, for whenever ignoredCalendarEvents changes: one whose
+     * own series is now ignored, and one whose title no ignored series has any more (its series was
+     * brought back with Stop ignoring). Otherwise a series dismissed once would never be suggested
+     * again, even after its title was ignored afresh, and nothing would show why.
+     */
+    public mutating func pruneDismissedIgnoreSuggestions() {
+        let series = ignoredCalendarEvents.filter(\.series)
+        dismissedIgnoreSuggestions.removeAll { dismissal in
+            series.contains { $0.id == dismissal.series } || !series.contains { sameTitle($0.title, dismissal.title) }
+        }
     }
 }
 

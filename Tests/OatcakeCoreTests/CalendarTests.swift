@@ -142,13 +142,8 @@ import Testing
     }
 
     @Test func possibleReplacementForAnIgnoredSeries() throws {
-        func event(_ series: String?, _ day: String, title: String = "Moonbase Supply Check") -> CalendarEvent {
-            let start = "2026-12-\(day)T10:00:00Z"
-            return CalendarEvent(id: "\(series ?? "once")@\(start)", seriesId: series, title: title,
-                                 start: start, end: "2026-12-\(day)T11:00:00Z", allDay: false, attendees: [])
-        }
-        let old = event("series-demo-a", "01"), replacement = event("series-demo-b", "08")
-        let following = event("series-demo-b", "15"), another = event("series-demo-c", "15")
+        let old = seriesEvent("series-demo-a", "01"), replacement = seriesEvent("series-demo-b", "08")
+        let following = seriesEvent("series-demo-b", "15"), another = seriesEvent("series-demo-c", "15")
         let originalIgnore = try #require(IgnoredEvent.series(of: old))
         var config = try JSONDecoder().decode(Config.self, from: Data("{}".utf8))
         #expect(!config.suggestsIgnoringSeries(of: replacement))
@@ -158,9 +153,11 @@ import Testing
         #expect(config.suggestsIgnoringSeries(of: replacement))
         #expect(!isIgnored(replacement, config.ignoredCalendarEvents))
         #expect(!config.suggestsIgnoringSeries(of: old))
-        #expect(!config.suggestsIgnoringSeries(of: event(nil, "08")))
-        #expect(!config.suggestsIgnoringSeries(of: event("series-demo-c", "15", title: "Moonbase Supply Check Prep")))
-        #expect(config.suggestsIgnoringSeries(of: event("series-demo-c", "15", title: " moonbase supply check ")))
+        #expect(!config.suggestsIgnoringSeries(of: seriesEvent(nil, "08")))
+        #expect(!config.suggestsIgnoringSeries(of: seriesEvent("series-demo-c", "15", title: "Moonbase Supply Check Prep")))
+        #expect(config.suggestsIgnoringSeries(of: seriesEvent("series-demo-c", "15", title: " moonbase supply check ")))
+        // A title Settings already leaves out by name isn't suggested.
+        #expect(!with(config) { $0.ignoredEvents = ["Moonbase"] }.suggestsIgnoringSeries(of: replacement))
 
         var ignored = config
         ignored.ignoredCalendarEvents.append(try #require(IgnoredEvent.series(of: replacement)))
@@ -171,12 +168,59 @@ import Testing
         config.dismissIgnoreSuggestion(for: replacement)
         let json = try encodeJSON(config)
         let reopened = try JSONDecoder().decode(Config.self, from: Data(json.utf8))
-        #expect(reopened.dismissedIgnoreSuggestions == ["series-demo-b"])
+        #expect(reopened.dismissedIgnoreSuggestions == [DismissedIgnoreSuggestion(series: "series-demo-b", title: "Moonbase Supply Check")])
         #expect(!reopened.suggestsIgnoringSeries(of: replacement))
         #expect(!reopened.suggestsIgnoringSeries(of: following))
         #expect(reopened.suggestsIgnoringSeries(of: another))
         #expect(reopened.ignoredCalendarEvents == [originalIgnore])
         #expect(!isIgnored(following, reopened.ignoredCalendarEvents))
+        // Older settings have none, and series IDs kept on their own (as test builds of this did) are dropped, not the settings.
+        let dismissals = { (json: String) in try JSONDecoder().decode(Config.self, from: Data(json.utf8)).dismissedIgnoreSuggestions }
+        #expect(try dismissals("{}") == [] && dismissals(#"{"dismissedIgnoreSuggestions":["series-demo-b"]}"#) == [])
+    }
+
+    /// Dismiss puts aside only a suggestion that's there, and is forgotten once it no longer stands:
+    /// the dismissed series is ignored after all, or no ignored series has its title any more.
+    @Test func dismissedSuggestionsAreForgotten() throws {
+        let old = seriesEvent("series-demo-a", "01"), replacement = seriesEvent("series-demo-b", "08")
+        let originalIgnore = try #require(IgnoredEvent.series(of: old))
+        let weekly = try #require(IgnoredEvent.series(of: seriesEvent("series-demo-d", "09", title: "Weekly sync")))
+        // Nothing to suggest, so nothing to dismiss.
+        var config = Config.defaults()
+        config.dismissIgnoreSuggestion(for: replacement)
+        config.dismissIgnoreSuggestion(for: seriesEvent(nil, "08"))
+        #expect(config.dismissedIgnoreSuggestions == [])
+
+        config.ignoredCalendarEvents = [originalIgnore]
+        config.dismissIgnoreSuggestion(for: replacement)
+        let dismissed = config
+        #expect(dismissed.dismissedIgnoreSuggestions.count == 1 && !dismissed.suggestsIgnoringSeries(of: replacement))
+
+        // Ignoring one of its occurrences, or a series with another title, leaves it as it is. It's for
+        // the title it matched, though: under the other ignored series' title, the series is suggested.
+        var unrelated = dismissed
+        unrelated.ignoredCalendarEvents += [.occurrence(replacement), weekly]
+        unrelated.pruneDismissedIgnoreSuggestions()
+        #expect(unrelated.dismissedIgnoreSuggestions == dismissed.dismissedIgnoreSuggestions)
+        #expect(unrelated.suggestsIgnoringSeries(of: seriesEvent("series-demo-b", "15", title: "Weekly sync")))
+
+        // Stop ignoring the old series and it's forgotten, so ignoring that title again asks again.
+        var stopped = dismissed
+        stopped.ignoredCalendarEvents = []
+        stopped.pruneDismissedIgnoreSuggestions()
+        #expect(stopped.dismissedIgnoreSuggestions == [])
+        stopped.ignoredCalendarEvents = [originalIgnore]
+        stopped.pruneDismissedIgnoreSuggestions()
+        #expect(stopped.suggestsIgnoringSeries(of: replacement))
+
+        // The dismissed series ignored after all: forgotten, so bringing it back asks again.
+        var ignoredToo = dismissed
+        ignoredToo.ignoredCalendarEvents.append(try #require(IgnoredEvent.series(of: replacement)))
+        ignoredToo.pruneDismissedIgnoreSuggestions()
+        #expect(ignoredToo.dismissedIgnoreSuggestions == [])
+        ignoredToo.ignoredCalendarEvents = [originalIgnore]
+        ignoredToo.pruneDismissedIgnoreSuggestions()
+        #expect(ignoredToo.suggestsIgnoringSeries(of: replacement))
     }
 
     /// Every event without a title gets the same one, so ignoring one untitled series doesn't flag the others.
@@ -329,6 +373,13 @@ import Testing
         for address in ["http://calendar.example.com/private.ics", "file:///etc/hosts", "ftp://localhost/x.ics"] {
             #expect(throws: OatcakeError("the calendar address has to start with https://")) { try calendarURL(address) }
         }
+    }
+
+    /// An occurrence of a recurring event in December, or with no series a one-off, for Record a call's suggestion.
+    private func seriesEvent(_ series: String?, _ day: String, title: String = "Moonbase Supply Check") -> CalendarEvent {
+        let start = "2026-12-\(day)T10:00:00Z"
+        return CalendarEvent(id: "\(series ?? "once")@\(start)", seriesId: series, title: title,
+                             start: start, end: "2026-12-\(day)T11:00:00Z", allDay: false, attendees: [])
     }
 
     /// One event, as a feed: `lines` are its own properties. (Every feed below is written here, to RFC 5545's shape.)

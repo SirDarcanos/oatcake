@@ -709,12 +709,18 @@ final class AppModel {
     /// forgotten as this is saved.
     func ignore(_ event: CalendarEvent, series: Bool) {
         guard let item = series ? IgnoredEvent.series(of: event) : .occurrence(event) else { return }
-        saveConfig(with(config) { $0.ignoredCalendarEvents = withoutEnded($0.ignoredCalendarEvents, now: Date()).filter { !$0.covers(item) } + [item] })
+        saveConfig(with(config) {
+            $0.ignoredCalendarEvents = withoutEnded($0.ignoredCalendarEvents, now: Date()).filter { !$0.covers(item) } + [item]
+            $0.pruneDismissedIgnoreSuggestions()
+        })
         toast(series ? "Ignoring “\(event.title)” from now on" : "Ignoring “\(event.title)” on \(dayAndTime(event.startDate))")
     }
 
     func stopIgnoring(_ item: IgnoredEvent) {
-        saveConfig(with(config) { $0.ignoredCalendarEvents = withoutEnded($0.ignoredCalendarEvents, now: Date()).filter { !$0.covers(item) } })
+        saveConfig(with(config) {
+            $0.ignoredCalendarEvents = withoutEnded($0.ignoredCalendarEvents, now: Date()).filter { !$0.covers(item) }
+            $0.pruneDismissedIgnoreSuggestions()
+        })
     }
 
     /// Saves the microphone choice and switches any running recording to it.
